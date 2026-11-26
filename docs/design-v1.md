@@ -1,0 +1,1202 @@
+# WinSSH Pro App · V1 设计文档
+
+| | |
+|---|---|
+| 版本 | v0.6（评审稿 · UI 框架定为 Flutter，产品/视觉/数据设计不变） |
+| 日期 | 2026-11-27 |
+| 范围 | 第一版 App：基本 SSH + SFTP |
+| 平台 | **仅 iOS / Android（手机 + 平板）**；桌面端已有 WinSSH Pro，不在 App 版范围 |
+| 品牌 | **与桌面端同一产品、共用品牌资产**（`assets/` 源自 `../winssh-pro/assets/`，见 7.6） |
+| 数据 | **与桌面端 `winssh-pro` 完全同格式**：同一 SQLite schema + 同一 `.wspbak` 备份容器（见第 6 章） |
+| 一致性 | **iOS/Android 视觉与操作完全一致，平板同理**（硬规则，见 [CLAUDE.md](../CLAUDE.md) 与 7.0） |
+| 技术 | **Flutter**（Dart UI + Impeller 自绘）· Rust 协议引擎（russh 生态，经 flutter_rust_bridge 桥接 + 复用桌面数据 crate） |
+| 视觉稿 | [visual-v1.html](visual-v1.html)（手机 + 平板，深/浅双外观，悬浮圆角 dock） |
+| 状态 | UI 框架已定（Flutter，选型依据 [tech-selection-v1.md](tech-selection-v1.md)）；待 M0 真机验证，未开始实现 |
+
+> **一句话方案**：全部界面用 Flutter（Dart + Impeller 自绘）按第 7 章设计系统实现（仅 iOS/Android，
+> 手机优先、平板自适应），SSH/SFTP 协议引擎放在 Rust 侧（russh 生态，经 frb 桥接），
+> 终端用 xterm.dart（自维护 fork）原生 VT 渲染（能力要求见 2.1 / 3.4），主机密钥 TOFU 校验；
+> **数据层直接复用桌面端 `winssh-db` crate（同一 SQLite schema），备份用同一 `.wspbak`
+> 容器（`winssh-backup` crate），与桌面端备份/同步无缝互通**。
+> V1 只做「连得上、敲得爽、传得明白」三件事。
+
+---
+
+## 1. 产品定位与目标
+
+### 1.1 定位
+
+WinSSH Pro 的 App 版：面向开发者与运维人员的**移动端 SSH 客户端**。
+与桌面端是**同一产品的不同形态**，共用品牌资产（logo / 应用图标 / 图标集，7.6），
+延续 WinSSH Pro「专业、可靠、顺手」的工具定位。手机上是应急运维终端（服务器上出问题时，人在外面也能
+连上去处理），平板上是日常轻量终端与文件传输工具。桌面场景由既有的 WinSSH Pro 覆盖，
+App 版与桌面版分工明确、不做重复建设。**数据格式与桌面端完全一致**（同一 SQLite
+schema、同一备份容器），用户在桌面攒下的主机、凭据、信任记录，备份导入 App 即可用，
+反之亦然——这是 App 版相对独立客户端的核心优势。
+
+### 1.2 V1 目标（按优先级）
+
+1. **连得上**：密码 / 私钥 / keyboard-interactive 三种认证，主机密钥指纹校验，断线可感知、可重连。
+2. **敲得爽**：完整 VT 终端仿真、中文输入、手机键盘上方的功能键扩展栏（Esc/Ctrl/Tab/方向键）。
+3. **传得明白**：SFTP 浏览、上传、下载、基本文件操作，传输进度可见、可取消、完成可分享。
+
+### 1.3 平台策略
+
+| 平台 | V1 定位 |
+|---|---|
+| iOS / Android（手机） | **主目标**，全部功能按触屏优先设计 |
+| iPad / Android 平板 | 自适应布局（SplitView 双栏），功能与手机一致 |
+| 桌面（macOS / Windows / Linux） | **不在范围**——桌面端已有 WinSSH Pro |
+| Web / 终端 TUI | 不在范围 |
+
+平台范围是产品决策（与桌面端分工）。Flutter 覆盖 iOS/Android 手机 + 平板，
+Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
+
+### 1.4 假设与待确认
+
+- **已确认**：平台仅 iOS + Android（含平板）；桌面端由既有 WinSSH Pro 覆盖，App 版不做桌面。
+- **已确认**：数据格式必须与桌面端 `../winssh-pro` 保持一致（为备份与同步互通）；
+  dock 栏采用悬浮圆角设计（见 7.5）。
+- **已确认**：winssh-app 与 winssh-pro 是同一产品的不同形态，**品牌资产共用**；
+  已从桌面端复制 logo / 应用图标 / 图标集到本目录 `assets/`（7.6）。
+- **已确认（硬规则）**：iOS 与 Android 必须保持一致的视觉与操作体验，不搞平台差异；
+  iPad 与 Android 平板同理。手机与平板的区别只是形态（单栏 vs 双栏）。
+  规范全文见 [CLAUDE.md](../CLAUDE.md)，设计落地见 7.0。
+- 发布路径以 TestFlight / Play 内测起步。
+- 最低系统版本按 Flutter 当前 stable 与 Impeller 覆盖确定（Android API 29+ 默认 Vulkan，旧设备 OpenGL 回退），M0 阶段确认。
+
+---
+
+## 2. V1 功能范围
+
+### 2.1 P0 —— 必须有（V1 发布门槛）
+
+**主机管理**
+- 主机列表：搜索（名称/地址/用户名）、按最近连接排序
+- 主机编辑：名称、地址、端口、用户名、认证方式（密码 / 私钥 / 每次询问）
+- 密码保存、私钥导入（OpenSSH 格式：ed25519 / ECDSA / RSA，支持带口令的私钥）；
+  凭据随主机存同一 SQLite 库（与桌面端同格式，保护策略见 6.3）
+- 删除主机（二次确认，同时清理其保存的凭据字段）
+- **数据备份**：导出 / 导入 `.wspbak`（与桌面端互认，支持 AES-256-GCM 密码加密，见 6.5）
+
+**SSH 终端**
+- 连接状态机：连接中 → 主机密钥确认 → 认证 → 就绪 / 失败，全程可见
+- 主机密钥 TOFU：首次连接展示 SHA256 指纹确认；密钥变更红色警告（默认拒绝）
+- 认证：密码、私钥（+口令）、keyboard-interactive（服务器驱动的问答，覆盖 OTP/2FA）
+- 终端：xterm.dart（自维护 fork）原生 VT 组件（1000 行回滚、ANSI 16/256/24bit 色、光标、响铃；数据流要求见 3.4）
+- 键盘扩展栏：Esc、Tab、Ctrl（粘滞）、Alt（粘滞）、方向键、常用符号、粘贴、收起键盘
+- 窗口尺寸自适应（onResize → SSH window-change）
+- 保活（keepalive）与断线检测；断线横幅 + 手动重连；回前台自动探活
+- 会话输出复制（整屏/回滚文本）、粘贴
+- 多会话并存：会话列表页切换，每个会话独立页面与连接
+
+**SFTP**
+- 远程文件浏览：列表（名称/大小/修改时间）、目录导航、面包屑、下拉刷新
+- 上传：系统文件选择器 → 传输队列
+- 下载：到 App 数据目录 → 完成通知 → 系统分享面板导出
+- 文件操作：新建目录、重命名、删除（文件/目录，目录递归删除强确认）、详情（权限/属主/时间/符号链接）
+- 传输页：进度、速度、取消、失败重试、已完成列表（分享/删除）
+- 从终端页一键打开同一连接的 SFTP（复用 SSH 连接，独立 channel）
+
+**设置**
+- 外观：跟随系统 / 浅色 / 深色
+- 终端：字号（10–20pt）、回滚行数（500/1000/5000）、响铃触感开关
+- 连接：保活间隔（关/15/30/60s）
+- 安全：已知主机管理（查看/删除）、私钥管理（查看指纹/重命名/删除）
+- 备份与同步：导出备份（分享面板）、导入备份（文件选择器，整库恢复 + 确认）
+- 已下载文件管理（分享/删除）
+- 关于：版本信息
+- 多语言：简体中文 + 英文（跟随系统）
+
+### 2.2 P1 —— 应该有（V1 内尽量做，可裁剪）
+
+- 主机收藏（星标置顶）、复制主机配置、分组管理（桌面端 `host_groups` 数据 V1 即兼容导入）
+- **WebDAV / S3 自动备份同步**（复用桌面端 `BackupConfig`，同键 `backup.config`，见 6.5）
+- 主机列表长按菜单（连接、仅 SFTP、编辑、删除）
+- SFTP 多选批量下载/删除；显示隐藏文件开关；排序（名称/大小/时间）
+- 会话页「最近连接」历史（仅元数据）
+- 传输完成系统通知（App 在后台时）
+- 终端页字号快捷调节（双指捏合或菜单）
+
+### 2.3 明确不做（V2+，见第 13 章）
+
+端口转发、跳板机/ProxyJump、SSH agent、证书认证、Snippets/命令片段、远程文件编辑、
+本地-远程双栏文件管理、增量同步与多设备合并（V1 备份为整库快照）、生物识别应用锁、
+终端配色主题、平板分屏终端、OTA 热更新（商店版禁用动态代码下发，见 9.5）。
+桌面端其余协议主机（FTP/S3/WebDAV/VNC/RDP/Telnet/串口/EasyTier）V1 只兼容存储、不提供连接。
+
+---
+
+## 3. 技术架构
+
+### 3.1 总览
+
+> **UI 框架已定：Flutter**（Dart + Impeller 自绘渲染；选型依据 [tech-selection-v1.md](tech-selection-v1.md)，
+> 2026-11-27 评审定案）。Impeller 自绘同源满足 7.0 一致性硬规则；终端用 xterm.dart 自维护 fork
+> （ServerBox 先例）。**Rust 协议引擎与数据层复用决策不变**（数据格式硬规则锚定，见 3.2 与第 6 章）。
+
+```
+┌────────────────────────────────────────────────────────────┐
+│  UI 层（Flutter / Dart，Impeller 自绘）                      │
+│  ui/        设计系统层（全 App 唯一控件来源，第 7 章）        │
+│  features/  hosts / terminal / sftp / transfers / …         │
+│  state/     全局状态：会话表、传输表、设置                    │
+│  native/    frb 生成的 Dart 绑定 + 封装（唯一桥接入口）       │
+├────────────────────────────────────────────────────────────┤
+│  Flutter 框架 / OS 能力（缺项 ui 层自绘补齐）                │
+│  终端渲染 · 导航栈/双栏 · 列表 · 弹层/Toast                  │
+│  KV 存储 · 文件系统 · Picker/Share/Clipboard                │
+│  键盘帧 / lifecycle / network / Haptics                     │
+├────────────────────────────────────────────────────────────┤
+│  Rust 协议引擎（原生信任域，编译进 App）                     │
+│  SshSession   连接/认证/shell channel（russh）               │
+│  Sftp         目录与文件操作（russh-sftp，独立 channel）      │
+│  Transfers    上传/下载任务引擎（每任务独立 channel）         │
+│  Data         复用桌面端 winssh-db（同一 SQLite schema）     │
+│  Backup       .wspbak 容器（与桌面端同格式，见 6.5）         │
+│  ── 异步 runtime + 有界队列桥接（要求见 3.3）──              │
+└────────────────────────────────────────────────────────────┘
+```
+
+### 3.2 为什么协议引擎用 Rust
+
+1. **数据格式硬规则锚定**：必须复用桌面端 `winssh-db` crate（Rust）才能保证同一
+   SQLite schema 与迁移（第 6 章），数据/协议层放 Rust 是自然结论。
+2. **SSH 是二进制协议 + 完整密码学**：密钥交换与加密需要 AES、Curve25519、Ed25519
+   等经审计的实现；russh 生态纯 Rust 异步、成熟可用，UI 层脚本环境不宜自造传输层。
+3. **性能关键路径**：加解密与 IO 在异步 runtime 线程，不占 UI 线程；洪水输出在
+   Rust 侧批处理合帧（3.4），UI 只消费合并后的文本。
+
+| crate | 用途 |
+|---|---|
+| `russh` | 纯 Rust 异步 SSH2 客户端（密钥交换、认证、channel 多路复用） |
+| `russh-sftp` | SFTP 客户端（基于 russh channel） |
+| `russh-keys` | OpenSSH 私钥解析/解密、指纹计算（0.49.x 更新停滞，可评估改用 `ssh-key`，见 tech-selection §2） |
+| `winssh-db`（复用桌面端） | SeaORM + sqlx（静态编译 SQLite）：与桌面端**同一份建表语句与迁移**，数据格式天然一致 |
+| `.wspbak` 容器（与桌面端 `winssh-backup` 同源） | WSPBAK 魔数、AES-256-GCM / PBKDF2 加密、WebDAV/S3 落点（P1）；整 crate 含远端依赖，复用预案见 6.5 与 R3 |
+| `tokio` | russh 所需的异步运行时（引擎 crate 自持，frb 集成，见 3.3） |
+
+复用方式：引擎 crate 以 path/git 依赖引入 `../winssh-pro/crates/winssh-db`
+（锁定版本，随桌面端 schema 演进同步升级）。注意 `winssh-domain`
+依赖 `gpui_kit`（桌面 UI 框架），**不复用**；App 侧类型按 DB 列自行镜像（见 6.2）。
+`winssh-db` 的 rust-i18n 语言表按该 crate 自己的 `CARGO_MANIFEST_DIR` 解析，
+path 依赖下原样可用，**无需适配**（主机侧已验证）。`winssh-backup` 整 crate
+经 s3/webdav → domain → gpui_kit 依赖桌面 GUI，移动端编不过；容器格式
+`encrypt_backup` / `decrypt_backup` 两函数逐字复制 + 同版本加密依赖（6.5 / R3）。
+
+UI ↔ Rust 边界经 **flutter_rust_bridge（frb）**：Rust `async fn`→Dart `Future`、
+`StreamSink<T>`→Dart `Stream<T>`，codegen 类型化、可评审（接口契约见 3.5）；须满足 3.3 的硬性要求。
+
+### 3.3 UI ↔ Rust 桥接要求（frb 传输 + 引擎侧语义）
+
+russh `Handler` 回调跑在异步 runtime 的 worker 线程，而 Dart UI 回调只能在 UI isolate
+投递。frb 负责传输，下列语义在引擎侧实现：
+
+- **下行**：连接/认证/write/resize/close 等 `async fn` 经 frb 导出为 Dart `Future`，
+  直接在 runtime 上下文 await russh，加解密与 IO 不占 UI isolate。
+- **上行**：Handler 事件经**有界队列**投递（背压一路传回 TCP 窗口，绝不无界缓冲）；
+  在 UI 线程侧取出、合并后交付。
+- **UTF-8 组帧**：跨包的多字节字符保留尾字节到下一批；非法字节 → U+FFFD。
+- **合帧是硬要求**：洪水输出下每个 UI 帧至多一次 data 交付（见 3.4）。
+
+此形态（有界 mpsc + 事件泵 + 合帧交付）已在主机侧 headless 全链路验证可行；
+Flutter 栈定型，M0 真机重验（frb Stream 背压、xterm fork 合帧）。
+
+### 3.4 终端数据流（性能关键路径）
+
+```
+SSH 服务器字节流
+  → russh channel data（tokio 线程）
+  → 流式 UTF-8 解码（跨包保留半个码点；非法字节 → U+FFFD）
+  → 8–16ms 窗口批处理合并（防止 yes/cat 大文件刷爆事件桥）
+  → frb Stream → Dart session.on("data")
+  → xterm Terminal.write(text)（fork，原生 VT 仿真与渲染）
+
+用户键入（含扩展栏合成键）
+  → Terminal.onData({data}) → session.write(data) → UTF-8 字节 → SSH
+
+终端尺寸变化 → Terminal.onResize({cols,rows}) → session.resize()
+标题变化     → Terminal.onTitleChange → 会话页副标题
+响铃         → Terminal.onBell → Haptics.notification("warning")
+```
+
+设计约束：
+- **批处理是硬要求**：`data` 事件频率上限约 60–120 次/秒，单次 payload 无上限
+  （Rust 侧合并），保证 UI 线程不被事件风暴打满。
+- 会话在 Rust 侧保留**最近 256KB 输出环形缓冲**：页面被弹出后重新进入时回放，
+  解决「切走再切回丢屏」问题（页面在导航栈内保持挂载，但跨 tab 重开会话页
+  是新实例）。
+- `Terminal.write` 接受字符串，二进制输出（如 `cat` 二进制文件）按 U+FFFD 呈现，
+  与主流终端行为一致，V1 接受。
+
+### 3.5 Rust 引擎对外接口（设计草案，非实现）
+
+> 以下是接口契约草案（TS 记法示意），用于评审边界。落地由 **frb 从 Rust 签名生成 Dart 接口**：
+> 异步调用 → `Future`；事件流 → `Stream`（`StreamSink`）；语义不变，命名按 Dart 约定适配。
+
+```ts
+// ── SSH 会话 ──────────────────────────────────────────────
+type SessionState =
+  | "connecting" | "hostkey" | "auth" | "ready"
+  | "disconnected" | "failed";
+
+interface ConnectOptions {
+  host: string; port: number; username: string;
+  keepaliveSecs: number; connectTimeoutMs: number;
+}
+
+class SshSession {
+  /** 建立 TCP + 密钥交换；主机密钥状态经 "hostkey" 事件给出 */
+  static connect(opts: ConnectOptions): Promise<SshSession>;
+  readonly id: string;
+
+  /** 主机密钥事件后调用：信任（写入 trusted_hosts 表）或拒绝（断开） */
+  respondHostKey(trust: boolean): void;
+  /** 认证：三选一，按 "auth" 事件给出的可用方法调用 */
+  authPassword(password: string): Promise<void>;
+  authKey(privateKeyPem: string, passphrase?: string): Promise<void>;
+  respondInteractive(answers: string[]): Promise<void>;
+
+  /** shell channel（认证就绪后） */
+  openShell(cols: number, rows: number): Promise<void>;
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  /** 重连：沿用同一 id 与配置，重新走状态机 */
+  reconnect(): Promise<void>;
+  disconnect(): void;
+  /** 重开页面时回放最近输出（≤256KB） */
+  backlog(): Promise<string>;
+  dispose(): void;
+
+  on(e: "hostkey", cb: (v: {
+    status: "unknown" | "changed";
+    keyType: string; fingerprintSha256: string;
+  }) => void): () => void;
+  on(e: "auth", cb: (v: {
+    methods: ("password" | "publickey" | "keyboard-interactive")[];
+    failure?: string;          // 上一次尝试失败原因
+  }) => void): () => void;
+  on(e: "interactive", cb: (v: {
+    name: string; instruction: string;
+    prompts: { prompt: string; echo: boolean }[];
+  }) => void): () => void;
+  on(e: "state", cb: (v: { state: SessionState; reason?: string }) => void): () => void;
+  on(e: "data", cb: (v: { data: string }) => void): () => void;
+  on(e: "exit", cb: (v: { code: number | null }) => void): () => void;
+}
+
+// ── SFTP（同一 SSH 连接上的独立 channel）────────────────────
+interface RemoteEntry {
+  name: string; kind: "file" | "dir" | "link" | "other";
+  size: number; mtimeMs: number; mode: number;
+  uid: number; gid: number; linkTarget?: string;
+}
+
+class Sftp {
+  static open(sessionId: string): Promise<Sftp>;
+  realPath(path: string): Promise<string>;
+  list(path: string): Promise<RemoteEntry[]>;
+  stat(path: string): Promise<RemoteEntry>;
+  mkdir(path: string): Promise<void>;
+  rename(from: string, to: string): Promise<void>;
+  remove(path: string): Promise<void>;
+  removeDir(path: string, recursive: boolean): Promise<void>;
+  close(): void; dispose(): void;
+}
+
+// ── 传输引擎（全局；每任务独立 SFTP channel，避免阻塞浏览）──
+interface TransferProgress {
+  id: string; direction: "up" | "down";
+  sessionId: string; remotePath: string; localPath: string;
+  done: number; total: number; bytesPerSec: number;
+  state: "queued" | "running" | "done" | "failed" | "cancelled";
+  error?: string;
+}
+
+const Transfers: {
+  /** 下载：Rust 直写本地路径，不经 UI 桥 */
+  download(sessionId: string, remotePath: string, localPath: string): Promise<string>;
+  /** 上传两段式：先分块暂存到本地临时文件，再走 SFTP */
+  uploadStage(sessionId: string, remotePath: string, totalSize: number): Promise<string>;
+  uploadChunk(stageId: string, dataBase64: string): Promise<void>;
+  uploadCommit(stageId: string): Promise<string>;   // → transferId
+  uploadAbort(stageId: string): void;
+  cancel(transferId: string): void;
+  retry(transferId: string): Promise<string>;
+  list(): Promise<TransferProgress[]>;
+  on(e: "progress" | "done", cb: (v: TransferProgress) => void): () => void;
+};
+
+// ── 数据层（复用桌面端 winssh-db，同一 SQLite schema，见第 6 章）──
+// 列名与桌面端 hosts / credentials / trusted_hosts / settings 表逐字一致。
+interface HostRow {
+  id: string; groupId: number; name: string;
+  user: string; hostname: string; port: number;
+  kind: "ssh" | "sftp" | string;      // 其余协议只读兼容（2.3）
+  authMethod: "password" | "key" | "agent";
+  promptEveryTime: boolean;           // App 侧标记（app.prompt_hosts，见 6.2）
+  password: string;                  // 凭据随库（6.3），UI 侧不缓存不落日志
+  keyContent: string;                // 私钥 PEM 本体（桌面端语义：存内容不存路径）
+  keyPassphrase: string;
+  tags: string[]; sortOrder: number;
+  // forwards/proxy/各协议 settings 等 JSON 列：App 原样透传，不解析不丢弃
+}
+
+const Hosts: {
+  list(): Promise<HostRow[]>;
+  create(draft: Omit<HostRow, "id">): Promise<HostRow>;
+  update(row: HostRow): Promise<void>;
+  remove(id: string): Promise<void>;           // 级联删行内凭据字段
+  groups(): Promise<{ id: number; name: string; sortOrder: number }[]>;
+};
+
+const Credentials: {                            // 桌面端「保险箱」credentials 表
+  list(): Promise<{ id: string; name: string;
+    kind: "password" | "private_key" | "token"; fingerprint: string }[]>;
+  /** 导入并校验私钥；写入 credentials 表（PEM 本体 + 指纹 + 算法） */
+  importKey(name: string, pem: string, passphrase?: string): Promise<{
+    id: string; algorithm: string; fingerprint: string; encrypted: boolean;
+  }>;
+  remove(id: string): Promise<void>;            // 不影响 hosts（桌面端语义：无外键）
+};
+
+const TrustedHosts: {                           // 桌面端 trusted_hosts 表
+  list(): Promise<{ hostname: string; port: number; keyType: string;
+    fingerprint: string; createdAt: string; lastSeen: string }[]>;
+  remove(hostname: string, port: number): Promise<void>;
+};
+
+const Settings: {                               // settings 键值表（值一律字符串/JSON）
+  get(key: string): Promise<string | null>;     // 沿用桌面端键：terminal.font 等
+  set(key: string, value: string): Promise<void>;
+};
+
+// ── 备份（复用桌面端 winssh-backup，.wspbak 容器，见 6.5）────
+const Backup: {
+  /** VACUUM INTO 一致性快照 → .wspbak（password 非空则 AES-256-GCM） */
+  export(password?: string): Promise<{ path: string; size: number }>;
+  /** 校验魔数/版本/解密 → 预览摘要（主机数等），不落库 */
+  inspect(path: string, password?: string): Promise<{
+    hosts: number; credentials: number; trustedHosts: number; encrypted: boolean;
+  }>;
+  /** 整库恢复：旧库加时间戳后缀保留（与桌面端一致），确认后替换 */
+  restore(path: string, password?: string): Promise<void>;
+};
+
+```
+
+**桥接数据量约束**（设计决策）：
+- 上传分块 base64，每块原始 768KB（编码后 ≈1MB 字符串），`await` 逐块形成背压；
+  V1 单文件上限 **256MB**（暂存盘占用上限），超限在选择器处提示。
+- 下载完全在 Rust 侧落盘（App 数据目录下），UI 只收进度事件，无桥接流量。
+- 进度事件节流 ≤4 次/秒/任务。
+
+### 3.6 目录结构（Flutter 工程草案）
+
+```
+winssh-app/
+├── assets/                  Lucide SVG 图标、应用图标、内嵌字体（品牌单源，7.6）
+├── docs/                    design-v1.md / visual-v1.html / tech-selection-v1.md
+├── lib/
+│   ├── ui/                  设计系统层（第 7 章组件清单，全 App 唯一控件来源）
+│   ├── state/               hosts / sessions / transfers / settings
+│   ├── features/            hosts / terminal / sftp / transfers / settings
+│   ├── shell/               compact/regular 两套壳与路由（Navigator / Router）
+│   └── native/              frb 生成的 Dart 绑定 + 封装与错误归一（唯一桥接入口）
+├── engine/（Rust crate）    session / sftp / transfers / data（winssh-db 接线）/
+│                            backup（.wspbak 容器）；frb 桥接；path 依赖桌面端 winssh-db
+├── third_party/xterm/       xterm.dart 自维护 fork（ServerBox 式 vendored，见 R12）
+├── locales/                 zh-Hans / en
+└── test/                    flutter test（widget/单元）+ 引擎 cargo test
+```
+
+「ui 层唯一控件来源、native 唯一桥接入口」两条原则不变；
+入口 main.dart mount Root，frb codegen 生成 lib/native/ 绑定。
+
+---
+
+## 4. 信息架构与导航
+
+### 4.1 两套壳，一套页面
+
+导航栈用 Flutter Navigator / Router（预测返回经 `PopScope`，iOS 边缘返回经 Cupertino 路由），
+页面在栈内保持挂载与状态。**一致性硬规则（7.0）**：两端导航语义必须对齐
+（返回手势/返回键行为一致）；双栏（SplitView）若两端行为/观感有分叉（iPad 系统分栏
+控制器 vs Android 双栏），由 ui 层自绘统一双栏（同一宽度断点与拖拽逻辑），M0 验证。
+
+**紧凑壳（手机、平板窄分屏）** —— 宽度断点判定 compact（MediaQuery）：
+
+```
+FloatingDock（ui 层自绘：悬浮圆角 dock，见 7.5）
+├─ 主机   导航栈: hosts → host-edit / session → sftp → transfers
+├─ 会话   导航栈: sessions → session → sftp → transfers
+└─ 设置   导航栈: settings → known-hosts / keys / backup / downloads / about
+```
+
+**常规壳（iPad、Android 平板横屏）**：
+
+```
+SplitView
+├─ 侧栏（固定）      搜索 + 主机列表；底部入口：会话 / 传输 / 设置
+└─ 内容栏导航栈   session / sftp / host-edit / transfers / settings…
+```
+
+- 常规壳下 FloatingDock 隐藏，侧栏入口用 `ui/SidebarItem` 呈现；
+  平板终端多会话标签（P1）。
+- FloatingDock 悬浮于内容之上（内容底部留白避免遮挡），三页各自的导航栈根页显示，
+  push 二级页后隐藏；切换 tab 用 Haptics.selection()。
+- 传输页从 SFTP 工具栏（带进行中角标）与会话页工具栏进入；不占一级 tab，
+  保持「基本版」的克制。
+
+### 4.2 路由表（设计草案）
+
+```ts
+type Route =
+  | { t: "hosts" }
+  | { t: "host-edit"; id?: string }          // 无 id = 新建
+  | { t: "sessions" }
+  | { t: "session"; sessionId: string }      // 终端页（可绑定已有会话）
+  | { t: "sftp"; sessionId: string; path?: string }
+  | { t: "transfers" }
+  | { t: "settings" }
+  | { t: "known-hosts" } | { t: "keys" } | { t: "backup" }
+  | { t: "downloads" } | { t: "about" };
+```
+
+### 4.3 会话与页面的关系（重要设计决策）
+
+- **会话是全局对象**（Rust `SshSession` + UI store 条目），页面只是会话的视图。
+- 从主机列表点按 → 创建会话 → 在当前栈 push 终端页。
+- 返回（手势/返回键）**只离开页面，不断开连接**；会话仍在「会话」tab 可见。
+- 从会话 tab 重开 → push 新终端页实例 → `session.backlog()` 回放最近输出。
+- 显式断开只在：终端页菜单「断开」、会话列表滑动「断开」、认证失败放弃。
+- 同一主机允许多个会话（各自独立连接），V1 不做数量上限（russh 轻量）。
+
+---
+
+## 5. 屏幕与交互设计
+
+> 线框为手机紧凑布局（左侧竖线为屏幕边界，非等宽对齐图）。
+> 所有控件来自 `src/ui/`（第 7 章），此处只描述组合与行为。
+
+### 5.1 主机列表（hosts）
+
+```
+┌─────────────────────────────────
+│  主机                      [+]
+│  [ 搜索名称 / 地址 / 用户…    ]
+│  ───────────────────────────────
+│  ★ prod-web-01
+│    root@10.0.0.8:22 · 私钥
+│    昨天 22:41
+│  ───────────────────────────────
+│    staging-db
+│    deploy@stg.example.com:22 · 密码
+│    3 天前
+│  ───────────────────────────────
+│    （空态）
+│    还没有主机
+│    点右上角 + 添加第一台服务器
+└─────────────────────────────────
+```
+
+- 行：名称（主）+ `user@host:port · 认证方式`（次）+ 最近连接时间（弱）。
+- 点按行 → 连接并 push 终端页；P1：长按 → 菜单（连接 / 仅 SFTP / 编辑 / 复制 / 删除），
+  iOS 滑动尾随「编辑」「删除」。
+- 搜索即时过滤（名称/地址/用户名，不区分大小写）；收藏置顶（P1），其余按最近连接倒序。
+- 空态、搜索无结果态分别给文案与动作。
+- [+] → push 主机编辑器。
+
+### 5.2 主机编辑器（host-edit）
+
+```
+┌─────────────────────────────────
+│  ‹ 返回        新建主机    [保存]
+│  ───────────────────────────────
+│  名称（可选）
+│  [ prod-web-01                ]
+│  地址 *
+│  [ 10.0.0.8                   ]
+│  端口            用户名 *
+│  [ 22    ]       [ root       ]
+│  ───────────────────────────────
+│  认证方式
+│  ( 密码 | 私钥 | 每次询问 )     ← SegmentedControl
+│
+│  ▸ 密码分支：
+│    密码
+│    [ ••••••••••        ] [显示]
+│    [x] 保存密码
+│
+│  ▸ 私钥分支：
+│    私钥
+│    [ id_ed25519 · ED25519  ▾ ]  ← Select（已导入密钥）
+│    [ 导入私钥… ]                ← Picker.pickFiles
+│    口令（若私钥加密）
+│    [ ••••••••••        ]
+│    [x] 记住口令
+│  ───────────────────────────────
+│  [ 删除此主机 ]（编辑态，danger）
+└─────────────────────────────────
+```
+
+- 校验：地址非空；端口 1–65535；用户名非空。错误内联在字段下（Field 的 error 态）。
+- 「每次询问」= 不保存任何凭据，连接时现场输入（认证卡片，见 5.3）。
+- 导入私钥：Picker 选文件 → 读文本 → `Credentials.importKey` 校验解析；失败给明确原因
+  （格式不支持 / 已加密需口令）。导入成功后自动选中（PEM 内容随主机行保存，桌面端语义）。
+- 保存即写 SQLite `hosts` 行（含凭据字段，6.3），Toast「已保存」。
+- 删除：AlertDialog 确认，文案注明「同时删除保存的密码/口令」；`trusted_hosts` 记录**保留**
+  （安全考虑：不因删主机而遗忘密钥警告）；保险箱 `credentials` 条目不受影响（无外键）。
+
+### 5.3 连接与认证（终端页内的状态流）
+
+终端页是一个状态机容器，连接过程**不阻塞页面**，各状态在终端区域内联呈现：
+
+```
+connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ ready
+     │              │ changed → 红色警告（默认拒绝）
+     │              └ 拒绝 → failed
+     ├─→ hostkey(trusted) 静默通过
+     └─→ auth：
+          ├ profile 有保存凭据 → 自动尝试（密码或私钥）
+          ├ 无凭据 / 自动失败 → 内联认证卡片
+          ├ keyboard-interactive → 内联问答表单（服务器 prompts）
+          └ 全部失败 → failed（原因 + 重试）
+```
+
+**认证卡片**（终端区域内居中卡片，非全屏弹窗）：
+
+```
+┌─────────────────────────────────
+│  root@10.0.0.8
+│  服务器要求认证
+│  ┌───────────────────────────┐
+│  │ 密码                      │
+│  │ [ ••••••••••••     ]      │
+│  │ [x] 保存密码              │
+│  │        [ 连接 ]           │
+│  └───────────────────────────┘
+│  上次失败：密码错误（仅失败后显示）
+└─────────────────────────────────
+```
+
+- keyboard-interactive：按服务器 prompts 渲染 1..n 个输入框（`echo:false` → 密码框），
+  标题/说明来自服务器（name/instruction），OTP 场景即单框问答。
+- 私钥口令：同上单框卡片。
+- 认证成功后卡片消失，`openShell` → 终端就绪，Haptics.notification("success")（轻）。
+
+**主机密钥确认**（Dialog，role=alertdialog）：
+
+```
+┌─────────────────────────────────
+│  首次连接此服务器
+│  10.0.0.8:22 的主机密钥尚未记录。
+│  请与你已知的指纹核对后再信任。
+│
+│  ED25519
+│  SHA256:xK9…（等宽字体，可复制）
+│
+│  [ 取消 ]        [ 信任并继续 ]
+└─────────────────────────────────
+```
+
+**密钥变更**（高危，红色 destructive 主题）：标题「主机密钥已变更！」，正文警示
+可能中间人攻击，默认按钮「取消」；「仍然连接」为次级危险按钮，点按后更新记录。
+
+### 5.4 终端页（session）—— 核心屏幕
+
+```
+┌─────────────────────────────────
+│  ‹  prod-web-01        [⌨] [⋯]
+│     root@10.0.0.8 · 已连接
+│  ───────────────────────────────
+│  Last login: Tue Nov 25 …
+│  root@prod-web-01:~# systemctl
+│  status nginx
+│  ● nginx.service - …
+│     Active: active (running)…
+│  root@prod-web-01:~# ▊
+│
+│  （终端 surface：恒深色，见 7.4）
+│
+│  ───────────────────────────────
+│  [Esc][Tab][Ctrl][Alt] [←][↓][↑][→]
+│  [ | ][ ~ ][ - ][ / ][ 粘贴 ]  [⌄]   ← 键盘扩展栏
+│  ───────────────────────────────
+│  （系统软键盘）
+└─────────────────────────────────
+```
+
+**头部**：标题 = 主机名（`onTitleChange` 更新副标题）；状态点（绿=就绪 / 灰=断开 /
+黄=连接中）；[⌨] 聚焦终端唤起键盘（终端组件聚焦）；[⋯] 菜单：
+打开 SFTP、断开 / 重连、复制全部输出、字号、会话信息。
+
+**键盘扩展栏**（移动端核心体验，详见附录 A）：
+- 位置：软键盘正上方。iOS 用 `InputAccessoryView`（系统级随键盘移动）；
+  Android/其余用 `keyboardFrame()` 响应式定位。键盘收起时扩展栏贴底或隐藏（设置项，V1 隐藏）。
+- 按键：Esc、Tab、Ctrl、Alt、←↓↑→、`|` `~` `-` `/`、粘贴、收起键盘。横向可滚动容纳更多符号（P1）。
+- **Ctrl/Alt 粘滞**：点按进入「待组合」高亮态，下一个字符合成控制序列后自动复位；
+  再点一次取消。Ctrl+C → ETX，Ctrl+D → EOT，Alt+x → ESC 前缀。
+- 方向键长按连发；所有按键 Haptics.selection()。
+- 扩展栏本身不抢终端焦点：点按键后键盘保持打开。
+
+**生命周期与网络**：
+- `lifecycle()` → background：不做假保活；连接交给系统（iOS 会冻结 socket）。
+- 回前台（active）：立即探活（keepalive 探针）；死链 → 顶部横幅「连接已断开」+ [重连]。
+- `network()` 离线：横幅「网络不可用」，恢复在线后自动探活。
+- 重连 = 新连接沿用会话 id 与配置，重走状态机；成功后 Toast「已重连」，
+  旧输出保留在屏（Rust backlog 不清空）。
+- 断线期间键入：忽略并轻提示（不缓存 keystroke，避免重连后误执行）。
+
+**复制/粘贴**：菜单「复制全部输出」→ 终端组件全文 → Clipboard；
+扩展栏「粘贴」→ `Clipboard.readText()` → `session.write`（bracketed paste 由
+Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验证（风险 R2）。
+
+### 5.5 SFTP 文件浏览器（sftp）
+
+```
+┌─────────────────────────────────
+│  ‹ prod-web-01   [⇅传输②] [⋯]
+│  / home / deploy / app ▸        ← 面包屑（横向滚动）
+│  ───────────────────────────────
+│  📁 ..（返回上级，首行固定）
+│  📁 releases            11-20
+│  📁 shared              10-02
+│  📄 current → releases/42  链接
+│  📄 .env            2.1 KB 11-25
+│  📄 deploy.log      84 MB  今天
+│  ───────────────────────────────
+│  （加载中：Skeleton 行 ×8）
+│  （空目录：空态文案）
+│  （失败：错误 + [重试]）
+│                          [ + ]  ← 悬浮：上传文件/新建目录
+└─────────────────────────────────
+```
+
+- 行：类型图标（Lucide：folder / file / link）+ 名称（主）+ 大小·修改时间（次）；
+  目录不显示大小；符号链接显示 `→ 目标`（P1）。
+- 点按目录 → **原地进入**（不 push 新页）：面包屑更新，列表替换，页内维护路径历史；
+  系统返回键/手势 = 回上级目录（`NavPage.onBackPress` / BackHandler 拦截），
+  到根目录再返回才弹出页面。
+- 点按文件 → 详情 Sheet（见下）；P1 多选模式：工具栏「选择」→ 勾选 → 批量下载/删除。
+- 长按 → 上下文菜单：下载、重命名、删除、详情、复制路径。
+- 下拉刷新（List.onRefresh）；排序与隐藏文件在 [⋯] 菜单（P1）。
+- [+]/上传：`Picker.pickFiles`（multiple，限 256MB/文件）→ 逐文件
+  `Transfers.uploadStage/Chunk/Commit` → Toast「已加入传输」。
+- 新建目录：Dialog + Input，校验非空、不含 `/`、不与现有条目重名。
+- 重命名：Dialog + Input（预填原名，选中主干名）。
+- 删除：AlertDialog；目录递归删除时文案「将删除目录及其全部内容，无法恢复」，
+  确认按钮 destructive。
+- 详情 Sheet：全路径（可复制）、大小、权限（`rwxr-xr-x` + 八进制）、属主 uid/gid、
+  修改时间、链接目标；底部动作：下载 / 重命名 / 删除。
+- 传输角标：工具栏 [⇅] 上显示进行中数量；点按 push 传输页。
+
+### 5.6 传输页（transfers）
+
+```
+┌─────────────────────────────────
+│  ‹ 返回          传输    [清空]
+│  ───────────────────────────────
+│  ↓ deploy.log        prod-web-01
+│    ████████░░░░  62%  52/84 MB
+│    6.2 MB/s · 剩余 5s      [取消]
+│  ───────────────────────────────
+│  ↑ backup.tar.gz     staging-db
+│    排队中…                 [取消]
+│  ───────────────────────────────
+│  ✓ config.yml      prod-web-01
+│    已完成 · 2.1 KB   [分享][删除]
+│  ───────────────────────────────
+│  ✗ big.iso         prod-web-01
+│    失败：连接中断       [重试]
+└─────────────────────────────────
+```
+
+- 并发：同一连接最多 2 个并行传输，其余排队（设计常量，可调）。
+- 进度行：方向图标、文件名、主机、Progress 条、百分比、已传/总量、速度、剩余时间。
+- 完成（下载）：[分享] → `Share.show({files:[localPath]})`；[删除] → 删本地文件。
+- 失败：原因文案 + [重试]（重新入队）。
+- App 在后台时完成 → 系统通知（P1，`Notifications`，需用户授权）。
+- 历史仅存元数据（KV），文件本体在 `dataDir/downloads/`；「清空」只清记录不删文件。
+
+### 5.7 会话页（sessions）
+
+```
+┌─────────────────────────────────
+│  会话
+│  ───────────────────────────────
+│  ● prod-web-01   root · 12 分钟
+│    已连接                  [断开]
+│  ● staging-db    deploy · 3 分钟
+│    已连接                  [断开]
+│  ○ old-server   已断开 · 昨天
+│    [重连]
+│  ───────────────────────────────
+│  （空态）没有进行中的会话
+│  去「主机」tab 连接一台服务器
+└─────────────────────────────────
+```
+
+- 活跃会话置顶（状态点实时），断开的会话保留条目供重连/查看 backlog，
+  显式「关闭」移除条目并 dispose Rust 会话。
+- P1：最近连接历史（来自 KV 元数据，点按 = 新建会话）。
+
+### 5.8 设置页（settings）
+
+分组列表（ui 层自绘的统一分组样式，iOS/Android 同一观感，非平台原生分组控件）：
+
+- **外观**：跟随系统 / 浅色 / 深色（SegmentedControl 或 Select）
+- **终端**：字号（Slider 10–20，实时预览一行样例）、回滚行数（Select）、响铃触感（Switch）
+- **连接**：保活间隔（Select：关/15/30/60s）
+- **安全**：已知主机（→ 列表页：host:port、类型、指纹、信任时间；滑动删除）；
+  私钥（→ 列表页：名称、类型、指纹；重命名/删除）
+- **备份与同步**：导出备份（可选密码加密 → 分享面板）、导入备份（Picker → 预览摘要 →
+  确认整库恢复）；WebDAV / S3 自动备份（P1，与桌面端同配置字段）
+- **存储**：已下载文件（→ 列表：名称、大小、时间、来源主机；分享/删除；总占用）
+- **关于**：版本（`appInfo()`）、开源许可、反馈（openUrl）
+
+### 5.9 全局反馈规范
+
+| 事件 | 反馈 |
+|---|---|
+| 保存/复制/加入传输等即时动作 | Toast（短，不打断） |
+| 连接成功 / 断线 / 传输完成 | 会话页内状态变化 + 轻触感；后台传输完成 → 通知（P1） |
+| 删除、密钥变更、断开进行中传输 | AlertDialog（destructive 明确） |
+| 表单校验 | 字段内联错误，不用 Toast |
+| 网络离线 | 相关页面顶部横幅，恢复自动消失 |
+| 加载中 | 首屏 Skeleton；刷新保留旧内容 + 刷新指示；按钮 loading 态 |
+
+---
+
+## 6. 数据与存储设计
+
+> **第一原则：数据格式与桌面端 `winssh-pro` 完全一致**（已确认的产品约束，为备份与同步互通）。
+> 桌面端数据层是 SQLite（SeaORM/sqlx，`winssh-db` crate，库文件 `winssh-pro/winssh-pro.db`），
+> 备份是 `.wspbak` 容器包裹 SQLite 快照（`winssh-backup` crate）。
+> App **复用 `winssh-db` crate 与同一 `.wspbak` 容器格式**（backup 复用预案见 6.5），不另造 JSON/KV 存储格式。
+
+### 6.1 存储分层
+
+| 层 | 介质 | 内容 | 约束 |
+|---|---|---|---|
+| 主存储 | SQLite `dataDir/winssh-pro.db`（复用 `winssh-db`） | 主机、分组、凭据、信任记录、设置 | **与桌面端同一 schema 与迁移**；Rust 侧独占读写 |
+| UI 本地态 | Flutter KV（shared_preferences） | 表单草稿、列表展开态等瞬态 | 不进备份，不存业务数据与秘密 |
+| 下载文件 | `dataDir/downloads/<hostId>/<remotePath>` | 文件本体 | 设置页可清理 |
+| 上传暂存 | `dataDir/staging/<stageId>` | 分块暂存 | commit/abort 后即删 |
+| 会话输出 | Rust 内存环形缓冲 256KB/会话 | 最近终端输出 | 不持久化（V1） |
+
+### 6.2 Schema 对齐（以桌面端为准）
+
+桌面端共 13 张表（`SCHEMA` + `MIGRATIONS`，`CREATE TABLE IF NOT EXISTS` 幂等建表）。
+V1 App 读写其中 5 张，**其余表原样保留、不删不改**，备份往返不丢数据：
+
+| 表 | V1 App 行为 |
+|---|---|
+| `host_groups` | 读 + 默认分组；分组管理 P1 |
+| `hosts` | 完整 CRUD；仅 `kind=ssh/sftp` 可打开连接，其余 kind 只读兼容（2.3） |
+| `credentials` | 保险箱：私钥导入/管理（与 hosts 无外键，桌面端语义） |
+| `trusted_hosts` | TOFU 记录（6.4） |
+| `settings` | 键值设置（沿用桌面端键名） |
+| `snippets` / `command_history` / `ai_*` / `clash_subscriptions` | 不读不写，原样保留 |
+
+`hosts` 关键列（与桌面端逐字一致，括号为默认值）：
+
+```
+id TEXT PK · group_id INTEGER FK→host_groups · name · user · hostname · port(22)
+platform('') · sort_order(0) · kind('ssh') · auth_method('password')
+password('') · key_content('') · key_passphrase('') · jump_host_id(NULL)
+monitor_interval_secs(3) · status_interval_secs(8)
+forwards('') · tags('') · proxy('') · vnc/rdp/serial/easytier/s3/ftp/webdav_settings('')
+shell_integration(0) · favorites('') · sftp_settings('') · terminal_scheme('')
+```
+
+- **枚举字符串口径**：`kind` = ssh/sftp/ftp/s3/webdav/vnc/rdp/telnet/serial/easytier；
+  `auth_method` = password/key/agent（读回按小写匹配，容忍历史写法——沿用桌面端解析函数）。
+- **「每次询问」是 App 侧扩展，不新增枚举值**：`auth_method` 仍为 password/key、
+  凭据字段留空，另在 settings 记 `app.prompt_hosts`（host id 的 JSON 数组）。
+  桌面端读到的就是「没存凭据」，行为兼容。
+- **JSON 列**（tags/forwards/proxy/各 `*_settings`/favorites）：空串 = 出厂档；
+  App 不解析的列**原样透传，绝不置空覆盖**。
+- **凭据随主机存行内**（桌面端语义：存内容不存路径/引用，配置同步到任何设备都自完备）；
+  `credentials` 表是独立保险箱（kind = password/private_key/token），删凭据不牵动主机。
+- 时间字符串 `YYYY-MM-DD HH:MM:SS`（credentials/trusted_hosts），与桌面端一致。
+
+`settings` 键值（值一律字符串，结构化自编码 JSON）：沿用桌面端已有键
+`terminal.font` / `terminal.scheme` / `terminal.cursor_blink` / `ui.theme` / `ui.font` /
+`proxy.global` / `backup.config` 等；App 专属键一律 **`app.` 前缀**
+（`app.keepalive_secs`、`app.scrollback`、`app.bell_haptics`、`app.prompt_hosts`…），
+未知键原样保留。UI 侧类型镜像 DB 列（3.5 的 `HostRow` 等）；
+**不复用 `winssh-domain`**（它依赖桌面 UI 框架 gpui_kit）。
+
+### 6.3 凭据存储与保护（格式一致性优先的取舍）
+
+桌面端当前将凭据以明文列存库（源码注释明确：生产应迁系统钥匙串/加密存储）。
+App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭据，同步恢复的主机连不上，
+违背格式一致的产品约束。补偿性保护（App 侧）：
+
+| 平台 | 措施 |
+|---|---|
+| iOS | App 沙箱 + Data Protection（CompleteUntilFirstUserAuthentication）；DB 目录排除 iCloud/iTunes 备份 |
+| Android | 应用私有目录（无需存储权限）；`allowBackup=false` 排除系统备份；磁盘加密由系统提供 |
+| 双端 | 日志/崩溃报告永不出现秘密；密码框默认掩码；导出备份建议加密（6.5） |
+
+桌面端未来迁移加密存储时，**两端同步升级格式**（`.wspbak` 版本位已预留），App 不单方面先行。
+生物识别应用锁 V2。
+
+### 6.4 信任主机（`trusted_hosts` 表）
+
+- 匹配键 `hostname:port` 联合唯一（与桌面端一致；不做别名合并）。
+- 首次连接（无记录）：TOFU 确认后写行（`key_type`、`fingerprint` SHA256:…、`created_at`）。
+- 密钥变更：默认拒绝、红色警告；用户显式选择才更新记录；每次成功连接刷新 `last_seen`。
+- 设置页可删单条（删后下次连接重新 TOFU）。记录随备份与桌面端共享。
+
+### 6.5 备份与同步（`.wspbak`，与桌面端同格式）
+
+容器格式（与桌面端 `winssh-backup` 字节级一致）：
+
+```
+偏移  长度  内容
+0     6    魔数 "WSPBAK"
+6     1    版本 = 1
+7     1    标志：0 = 明文裸备份 / 1 = AES-256-GCM
+8     …    明文：SQLite 快照本体
+           加密：salt(16) + nonce(12) + 密文（含 16B GCM tag）
+           密钥派生：PBKDF2-SHA256，100,000 轮，32B 密钥
+```
+
+- **复用预案（主机侧已验证）**：`winssh-backup` 整 crate 经 s3/webdav → domain → gpui_kit
+  依赖桌面 GUI，移动端不可整包复用；容器 `encrypt_backup` / `decrypt_backup` 两函数
+  逐字复制进引擎 crate，加密依赖钉与桌面 workspace 同版本（aes-gcm 0.11.1 / pbkdf2 0.13 /
+  sha2 0.11 / rand 0.10），文件头注明出处与同步规则；推动上游拆出无远端依赖的
+  `winssh-backup-format` 小 crate 后恢复单一事实来源（R3）。
+- 快照：`VACUUM INTO` 一致性只读快照（兜底 `wal_checkpoint(TRUNCATE)` 后读文件），与桌面端同。
+- 文件名 `winssh_backup_YYYYMMDD_HHMMSS.wspbak`；导入兼容裸 SQLite 文件（桌面端同款兼容）。
+- **V1（P0）手动备份**：导出 → 系统分享面板；导入 → Picker → `Backup.inspect` 预览
+  （主机数/是否加密）→ AlertDialog 确认 → **整库恢复**（旧库加时间戳后缀保留，桌面端同语义）。
+- **P1 自动同步**：WebDAV / S3 定时备份，复用桌面端 `BackupConfig`（settings 键 `backup.config`，
+  协议/频率/保留份数/加密开关同字段）；App 不做后台常驻，回前台/到期触发。
+- 冲突策略：V1 整库覆盖（用户确认），不做字段级合并；增量同步与多设备合并 V2。
+- 前向兼容：未知表/列/设置键原样保留；备份 schema 新于 App 支持 → 拒绝导入并提示升级，
+  不做破坏性写入。
+
+---
+
+## 7. 视觉设计系统
+
+> 工程要求：**先建 ui 层再写页面**；
+> token 先于字面值；图标用 Lucide SVG（禁止字符/emoji 当图标）。
+> **「平台习惯优先」的通行惯例被产品硬规则覆盖**：本产品要求双端一致（7.0），
+> 凡平台观感分叉的系统控件一律 ui 层自绘统一件。
+
+### 7.0 跨平台一致性（硬规则，全文见 CLAUDE.md）
+
+1. iOS 与 Android **同一套 token、同一套 ui 组件、同一布局/导航/手势/动效**，
+   不做 Material 3 / iOS 双轨设计。iPad 与 Android 平板同理。
+2. 手机 vs 平板**只是形态差异**：紧凑单栏（FloatingDock）vs 常规双栏（统一侧栏），
+   组件与 token 完全同源。
+3. 落地手段：
+   - 系统控件两端不一致的（TabBar / SegmentedControl / Switch / Select 弹层 /
+     分组列表 / SplitView 行为）→ ui 层自绘或行为对齐，行为/焦点/无障碍自行保证。
+   - 字体统一内嵌：UI = Inter + Noto Sans SC；终端 = JetBrains Mono（CJK 回退
+     Noto Sans SC）。均为 OFL 授权；内嵌加载，M0 验证体积与渲染。
+   - 图标统一 Lucide，与桌面端 `assets/icons` 同源（7.6）。
+4. 唯一允许的差异 = App 无法干预的 OS 层：状态栏、系统软键盘、系统分享面板、
+   权限弹窗。设计稿中此类差异注明「OS 层」。
+5. 验收含双端对照走查（11.1）。
+
+### 7.1 视觉语言
+
+品牌基因来自共用 logo（7.6）：**深空海军蓝 + 电光蓝 + 陶瓷白**。
+深色外观以海军蓝为底（logo 的 Deep Space Navy），主行动色用电光青蓝（logo 霓虹
+渐变的起点色），浅色外观用品牌蓝实色；青→蓝→紫渐变是品牌签名，只出现在 logo
+与克制的品牌时刻（关于页、启动图），日常控件一律实色 token。
+绿色专用于「已连接/成功」状态语义。安静、精确、密度适中——工具感，不表演。
+
+### 7.2 主题 token（落地为 Flutter ThemeData / ThemeExtension）
+
+| Token | Light | Dark | 用途 |
+|---|---|---|---|
+| background | `#F8FAFC` | `#0A1122` | App 底色（深空海军蓝系） |
+| foreground | `#0F172A` | `#F1F5F9` | 主文本（陶瓷白系） |
+| card | `#FFFFFF` | `#101A30` | 卡片/分组面 |
+| popover | `#FFFFFF` | `#16223C` | 弹层/菜单 |
+| primary | `#3B82F6` | `#38BDF8` | 主按钮/选中（品牌蓝/电光青） |
+| primary-foreground | `#FFFFFF` | `#082F49` | 主按钮文本 |
+| secondary | `#F1F5F9` | `#1B2740` | 次按钮 |
+| muted | `#F1F5F9` | `#1B2740` | 弱面 |
+| muted-foreground | `#64748B` | `#94A3B8` | 次级文本（slate） |
+| accent | `#EFF6FF` | `#1E2A4A` | hover/高亮行/dock 选中胶囊 |
+| destructive | `#DC2626` | `#F87171` | 危险/错误 |
+| border | `#E2E8F0` | `#FFFFFF1A` | 分隔线 |
+| input | `#E2E8F0` | `#FFFFFF26` | 输入框边 |
+| ring | `#3B82F6` | `#38BDF8` | 焦点环 |
+| **success**（自定义） | `#16A34A` | `#4ADE80` | 已连接/完成 |
+| **warning**（自定义） | `#D97706` | `#FBBF24` | 连接中/排队 |
+| **terminal-bg**（自定义） | `#050B18` | `#050B18` | 终端面（恒深，海军蓝近黑，见 7.4） |
+| **terminal-fg**（自定义） | `#D6D9E0` | `#D6D9E0` | 终端默认前景 |
+| **brand-gradient**（自定义） | `#38BDF8→#3B82F6→#8B5CF6` | 同 | 品牌签名渐变（仅 logo/品牌时刻） |
+| radius | `8px` | 同 | 圆角（桌面端 6px，移动端触控放宽一档） |
+| font-sans | Inter + Noto Sans SC（内嵌） | 同 | 双端同一字体，杜绝平台字形差异 |
+| font-mono | JetBrains Mono（内嵌，CJK 回退 Noto Sans SC） | 同 | 终端与等宽数据 |
+
+- 全部颜色只允许出现在 token 定义里；页面一律引用主题 token（ThemeExtension），不写字面值。
+- 深浅两套完整定义，默认跟随系统外观；设置页可强制。
+
+### 7.3 字号 / 密度 / 图标 / 动效
+
+| 项 | 规范 |
+|---|---|
+| 字号阶 | 11（caption）/ 13（secondary）/ 15（body）/ 17（title）/ 22（large title） |
+| 终端字号 | 默认 13pt，行高 18pt，设置 10–20pt |
+| 触控目标 | ≥44pt；列表行高 56–64pt（手机）/ 48–56pt（平板） |
+| 间距阶 | 4 / 8 / 12 / 16 / 24 / 32 |
+| 图标 | Lucide SVG，16 / 20 / 24 三档，`ui/Icon` 统一着色 |
+| 动效 | 导航/弹层用系统原生；列表增删 150–200ms；状态点颜色渐变 200ms；进度条原生；`reduceMotion` 时全部直切 |
+
+### 7.4 终端恒深色决策
+
+终端 ANSI 16 色固定采用 VS Code 调色板，按深底设计；浅色底上对比度不达标。
+故终端 surface **两种外观下都用 terminal-bg（近黑）**，App 其余部分正常深浅切换。
+终端页状态栏内容强制浅色。这也是主流移动 SSH 客户端的通行做法。
+自定义终端配色放 V2。
+
+### 7.5 ui 层组件清单（自绘 / 包 Flutter 基件）
+
+> 「Flutter 基件」指 Material/Cupertino 控件（Impeller 下双端渲染同源），ui 层包裹统一；凡两端观感/行为分叉者一律按 7.0 自绘。
+
+| ui 组件 | 实现来源 | 变体/状态 |
+|---|---|---|
+| Button / IconButton | Flutter 基件 | primary / secondary / ghost / outline / danger；sm / md；loading / disabled |
+| Input / Field | Flutter 基件 | label + 控件 + 说明 + error；secure（密码） |
+| Select | Flutter 基件 | 手机 sheet |
+| SegmentedControl | 自绘（两端一致，7.0） | 胶囊分段 + 选中滑块 |
+| Switch / Checkbox | 自绘开关；Flutter 基件 | 统一开关（ON = primary） |
+| Menu / ContextMenu | Flutter 基件 | 长按 |
+| Dialog / AlertDialog / Sheet | Flutter 基件 | alertdialog role、destructive 按钮 |
+| Toast | Flutter 基件 | success / error / info |
+| ListItem / Row | 自绘 + 触摸态 | 主文本 + 次文本 + 尾随件；selected / swipe |
+| Surface / Card | 自绘 | card token |
+| Badge / StatusDot | 自绘 | success / warning / muted / destructive |
+| Empty / Skeleton / Spinner | 自绘 | 空态 / 加载 |
+| Progress | Flutter 基件 | 传输条 |
+| Icon | SVG asset | Lucide 单源 |
+| KeyBar / KeyCap | 自绘（终端扩展栏专用，行为自持） | 粘滞高亮态 |
+| Breadcrumb | 滚动容器 + Button | 路径段 |
+| SidebarItem | 自绘 | regular 壳侧栏 |
+| **FloatingDock** | 自绘（替代系统 TabBar） | 悬浮圆角 dock，active 胶囊态 |
+
+**FloatingDock 规格**（已确认的视觉方向：悬浮圆角）：
+- 悬浮于内容之上：左右边距 20pt，底边 = 安全区 + 10pt；高 64pt；圆角 32pt（胶囊）。
+- 表面：card token + 背景模糊（毛玻璃）+ border token 描边 + 柔和投影；深浅外观各一套。
+- 三个等宽项（主机/会话/设置）：Lucide 图标 24 + 11pt 标签；active 项图标着 primary、
+  下方/背后 accent 胶囊指示；点按 Haptics.selection()。
+- 仅三个根页显示；push 二级页隐藏（随导航栈联动）；键盘弹起时隐藏。
+- iOS / Android 同一自绘组件（系统 TabBar 无法做悬浮形态，故 ui 层自绘；
+  行为——焦点、无障碍标签——自行保证）。
+
+另建 **ui Gallery 调试页**（开发构建入口）：全组件 × 全变体 × 深浅色，评审用。
+
+### 7.6 品牌资产（与桌面端共用）
+
+| 资产 | 来源 | 用途 |
+|---|---|---|
+| `assets/logo.svg` / `logo-slim.svg` | 复制自 `../winssh-pro/assets/` | 关于页/启动图/空态品牌位；slim 版用于小尺寸 |
+| `assets/app-icon.png`（上游另有 .icns/.ico） | 同上 | 应用图标（iOS/Android 按平台裁切规范导出） |
+| `assets/icons/`（Lucide 派生 + logo） | 同上 | 全 App 图标单源；缺项从 Lucide 补齐，风格一致 |
+
+- **上游为事实来源**：品牌更新从 `../winssh-pro/assets/` 同步，不得自行改绘。
+- logo 基因：深空海军蓝底 + 青→蓝→紫霓虹渐变 + 陶瓷白（token 表已派生）。
+- 应用名沿用「WinSSH Pro」；App 图标与桌面端同一图形，仅按移动平台圆角/蒙版规范导出。
+
+---
+
+## 8. 关键流程（时序）
+
+### 8.1 连接
+
+```
+用户点主机行
+ → UI: 创建 SessionEntry，push 终端页（state=connecting）
+ → Rust: SshSession.connect（TCP + KEX）
+ → 事件 hostkey：
+     trusted → 静默继续
+     unknown/changed → UI 弹确认 → respondHostKey(true/false)
+ → 事件 auth{methods}：
+     hosts 行有凭据 → authPassword/authKey（凭据随库，6.3）
+     否则 → 认证卡片 → 用户提交
+     keyboard-interactive → 事件 interactive → 问答表单 → respondInteractive
+ → 事件 state=ready → openShell(cols,rows)（Terminal 首帧 onResize 给出）
+ → 事件 data 流 → Terminal.write
+```
+
+### 8.2 上传
+
+```
+[+] → Picker.pickFiles（≤256MB/文件）
+ → Transfers.uploadStage(sessionId, remotePath, size) → stageId
+ → 循环：文件切片 768KB → base64 → uploadChunk（await 背压）
+ → uploadCommit → transferId（Rust 暂存文件 → 独立 SFTP channel 流式上传）
+ → 事件 progress（≤4/s）→ 传输页/角标
+ → 事件 done → Toast + Haptics；后台 → 通知（P1）
+```
+
+### 8.3 下载
+
+```
+文件菜单 [下载] → Transfers.download(sessionId, remote, dataDir/downloads/…)
+ → Rust 独立 channel 流式写盘 → progress 事件
+ → done → 传输页 [分享] → Share.show({files}) → 系统面板（存到 Files/发给他人）
+```
+
+### 8.4 断线感知与重连
+
+```
+keepalive 超时 / socket 错误 / 回前台探活失败
+ → 事件 state=disconnected{reason}
+ → 终端页横幅 [重连]（输出保留）
+ → reconnect() → 重走 8.1（已存凭据自动，主机密钥已信任则无感）
+```
+
+---
+
+## 9. 安全与隐私
+
+1. **凭据**：与桌面端同库存列（6.3，格式一致性优先）；保护靠 OS 沙箱 + 文件级加密 +
+   排除系统备份；KV/日志/崩溃报告永不出现秘密；认证卡片密码框默认掩码；
+   剪贴板复制密码不做（只允许复制指纹/路径/输出）。
+2. **主机密钥**：TOFU + 变更强警告（6.4），指纹 SHA256 展示。
+3. **传输**：仅 SSH/SFTP（无明文协议）；不实现「忽略主机密钥」选项。
+4. **日志**：Rust 侧日志脱敏（密码/PEM 不落日志）；终端输出不持久化。
+5. **商店合规**：App Store 2.5.2 禁止下发可执行代码——商店构建**禁用 OTA/动态加载**；
+   Flutter UI 为 AOT 编译原生代码、Rust 引擎静态编译进 App，无动态代码下发。
+6. **权限最小化**：不申请相机/位置/通讯录；通知权限仅在用户开启「后台完成通知」时请求；
+   文件选择走系统 Picker（无需存储权限）。
+7. **私钥**：支持加密 PEM；口令可保存（随库）；删除密钥级联清理口令。
+8. **备份**：明文 `.wspbak` 含全部凭据——导出时默认引导设置加密密码（AES-256-GCM，
+   6.5）；分享面板文案提示「备份含敏感凭据」；导入前预览 + 确认，旧库保留可回退。
+
+---
+
+## 10. 错误处理与边界情况
+
+| 场景 | 处理 |
+|---|---|
+| DNS 失败 / 拒绝连接 / 超时 | failed 态 + 具体原因文案（ENOTFOUND/ECONNREFUSED/ETIMEDOUT 映射人话）+ [重试] |
+| 认证失败 | 认证卡片内联错误，保留输入焦点；连续失败不锁定（服务器策略为准） |
+| 私钥格式不支持 / 口令错误 | 导入时/连接时明确区分提示 |
+| SFTP 权限不足（EACCES） | 行内错误 Toast「无权限」，列表保持可用 |
+| SFTP 目录不存在（ENOENT，被外部删除） | 回退上级 + Toast |
+| 传输中会话断开 | 任务 failed「连接中断」，[重试] 复用重连后的会话 |
+| 上传暂存超 256MB / 磁盘不足 | 选择时拦截提示；写盘失败 → 任务 failed |
+| 文件名冲突（下载） | 自动追加 ` (1)` 序号 |
+| 同名远程文件（上传） | V1 直接覆盖前 AlertDialog 确认 |
+| 终端输出洪水（yes / 大文件 cat） | Rust 批处理（3.4）；UI 不掉帧；回滚按设置截断 |
+| 中文/emoji 输入 | xterm fork IME 路径（Flutter 文本输入），M0 验证（R2） |
+| 多字节 UTF-8 跨包 | Rust 流式解码保留半码点（3.4） |
+| 系统深色切换 | token 原生跟随，无重渲染闪烁 |
+| 键盘遮挡终端 | 键盘帧响应式布局，终端可视区随键盘收缩并触发 resize |
+| Android 返回键 | 优先级：弹层 > SFTP 上级目录 > 导航栈 > 退出（BackHandler 约定） |
+| 删除进行中传输的目标主机 | 先取消任务再删主机（确认文案注明） |
+| 导入背包含 App 不支持的协议主机 | 只读保留（列表标注「桌面端专用」），导出时原样带回 |
+| 备份 schema 新于 App 支持版本 | 拒绝导入 + 提示升级 App；不做破坏性写入 |
+| 加密备份密码错误 | GCM 校验失败 → 「密码错误或文件已损坏」（与桌面端同文案口径） |
+
+---
+
+## 11. 测试与验收
+
+### 11.1 测试分层
+
+| 层 | 工具 | 覆盖 |
+|---|---|---|
+| UI 单元/交互 | `flutter test`（widget/单元） | 路由、主机 CRUD、表单校验、认证状态机、传输列表；**在 native 边界 mock frb 绑定（SshSession/Sftp/Transfers/Hosts/Backup）**，无需真服务器 |
+| Rust 引擎 | `cargo test`（引擎 crate 内） | 协议层对本地 sshd（Docker openssh-server）集成测试：三种认证、TOFU、channel 复用、大文件传输、断线；**备份互操作：用桌面端生成的 `.wspbak`（明文/加密）做导入夹具，App 导出物回灌桌面端测试** |
+| 桥接压力 | 手动 + 脚本 | `yes` 洪水、100MB 上传/下载、弱网（Network Link Conditioner） |
+| 设备矩阵 | 手动 | iPhone（小屏+灵动岛）、Android（中端+低端）、iPad / Android 平板分栏；深浅色 × 中英文 |
+| **双端一致性走查** | 手动 + 截图比对 | 同页面 iOS/Android 逐屏对照（7.0）：组件观感、间距、导航手势、双栏行为；差异只允许出现在 OS 层清单内 |
+
+### 11.2 V1 验收清单（DoD）
+
+- [ ] 三种认证方式对 OpenSSH ≥ 8.x 全部连通；keyboard-interactive OTP 场景可用
+- [ ] 首次连接指纹确认、密钥变更警告路径正确
+- [ ] 中文输入、Ctrl+C/Ctrl+D、方向键历史、vim/htop 全屏应用正常
+- [ ] `yes` 洪水 60s UI 不掉帧（帧率监测）；100MB 上传/下载成功且可取消
+- [ ] 杀后台 30s 回前台：断线横幅 + 重连成功，输出保留
+- [ ] **与桌面端备份互通**：桌面 `.wspbak`（明文 + 加密）导入 App 后主机可连；
+  App 导出物桌面端可恢复；未知表/列/键往返不丢
+- [ ] 凭据只在 SQLite 主存储（KV dump / 日志检查无秘密）；DB 排除系统备份；删除主机级联清理
+- [ ] 深浅色、中英文全页面走查；ui Gallery 全组件态完整
+- [ ] **双端一致性**：iOS/Android 同页面截图比对无组件级差异；iPad/Android 平板
+  双栏操作一致；内嵌字体两端渲染一致
+- [ ] VoiceOver / TalkBack 可完成「连接一台主机并执行命令」主路径
+- [ ] flutter test 全绿；cargo test 全绿；TestFlight / Play 内测包可安装
+
+---
+
+## 12. 里程碑与风险
+
+### 12.1 里程碑
+
+| 阶段 | 内容 | 出口标准 |
+|---|---|---|
+| **M0 Flutter 栈真机验证**（先行，不可跳过） | Flutter 工程骨架 + frb 桥接；xterm fork 中文 IME/触摸选择；russh 连真实 sshd；数据打进终端；iOS/Android 真机跑通；frb Stream 背压/合帧；winssh-db/备份容器移动端交叉编译与复用验证（主机侧已通过）；Impeller 双端一致走查 | 手机上敲命令看到回显，洪水测试不掉帧；桌面备份在手机上可解包；中文 IME 真机通过 |
+| **M1 地基** | ui 层全组件 + Gallery（含 FloatingDock）；两套壳与路由；数据层（winssh-db 接线）；主机 CRUD；备份导出/导入 | 主机管理全流程可用（未连网）；与桌面备份互通 |
+| **M2 SSH** | 会话状态机、认证卡片、主机密钥弹窗、扩展栏、生命周期/重连、会话页 | DoD 中 SSH 项全过 |
+| **M3 SFTP** | 浏览器、文件操作、传输引擎与传输页、分享导出 | DoD 中 SFTP 项全过 |
+| **M4 收尾** | 设置全项、i18n、无障碍走查、测试补全、打包内测 | 11.2 全绿 |
+
+### 12.2 风险表
+
+| # | 风险 | 等级 | 缓解 |
+|---|---|---|---|
+| R1 | russh × frb 桥接不顺 | 中（M0 真机重验） | 有界队列 + 背压 + 合帧交付形态已在主机侧验证可行（3.3）；frb Stream 传输，ServerBox 先例；M0 真机重验 |
+| R2 | xterm fork IME/文本选择/控制键细节 | 中 | M0 真机验证（Flutter 文本输入路径）；兜底：隐藏输入框承接 IME + 自绘选择层（仍用 fork 渲染） |
+| R3 | winssh-db/winssh-backup 移动端复用 | 中（预案已定） | winssh-db 无 GUI 依赖，path 直接复用（rust-i18n 无需适配，主机侧建库/读写已验证）；winssh-backup 整 crate 不可复用（s3/webdav→domain→gpui_kit），容器加密两函数逐字副本 + 同版本加密依赖；M1 推动上游拆 winssh-backup-format 小 crate 恢复单一来源 |
+| R4 | 大文件上传桥接吞吐（base64 分块） | 中 | 768KB 块 + await 背压；V1 限 256MB；V2 优化为共享内存/流式 |
+| R5 | iOS 后台 socket 冻结导致「假在线」 | 中 | 回前台强制探活；不承诺后台保活（产品文案明确） |
+| R6 | Flutter / frb 版本迭代，API 变动 | 低 | 锁定 Flutter stable + frb 版本；frb 边界类型化，编译期暴露 |
+| R7 | 商店审核（SSH 工具类目） | 低 | 静态 bundle、无动态代码、权限最小化（9.5/9.6） |
+| R8 | 桌面端 schema 演进导致两端漂移 | 中 | 共享 winssh-db crate 并锁版本；CI 加「桌面备份 → App 导入」互操作夹具；未知列原样保留策略兜底 |
+| R9 | Flutter 控件/SplitView 两端观感行为分叉，违背一致性硬规则 | 低 | Impeller 自绘同源；7.0 清单内控件一律 ui 自绘；M0 验证导航/双栏双端行为；双端截图走查兜底 |
+| R10 | 内嵌字体体积（Inter + Noto Sans SC + JetBrains Mono） | 低 | 子集化（常用汉字集）+ 按需加载；M0 测量包体增量 |
+| R11 | russh `rsa` 特性钉版（0.65 系锁 rsa rc 版） | 低 | 用 **ring** crypto 后端（避开 aws-lc-rs 依赖图冲突，Voltius 先例 ring+rsa 可用）；钉 russh =0.65.4；跟进上游适配 rsa 稳定版。详见 tech-selection §2 |
+| R12 | xterm.dart 上游停滞（4.0.0 / 2024-02，repo 2025-06 停更），需自维护 fork | 中 | 采用 ServerBox 式 vendored fork（lollipopkit/xterm.dart 活跃先例）；M0 验证 fork 中文 IME/触摸；锁定 fork 版本并跟进上游 |
+
+---
+
+## 13. V2 展望（不承诺，仅记录方向）
+
+- 效率：Snippets 命令片段、端口转发（本地/远程）、跳板机 ProxyJump、SSH agent
+- 文件：远程文本编辑、本地-远程双栏、断点续传
+- 终端：配色主题、自定义字体、平板分屏与多会话 Tabs
+- 安全：生物识别应用锁、证书认证、硬件密钥（iOS NFC/USB）
+- 协同：增量同步与多设备合并（格式已统一，见 6.5）、与 WinSSH Pro 桌面版接力
+- 分发：签名包 OTA（企业/侧载渠道）；协议引擎 crate 化复用给其他产品
+
+---
+
+## 附录 A · 键盘扩展栏键位（V1）
+
+```
+第一组（修饰/控制）   第二组（方向）      第三组（符号/动作）
+[Esc] [Tab]          [←] [↓] [↑] [→]    [|] [~] [-] [/]
+[Ctrl] [Alt]                             [粘贴] [⌄收起]
+```
+
+- 单行横排、可左右滑动；Ctrl/Alt 粘滞高亮（primary 底色），组合后自动复位。
+- Ctrl+字母 → C0 控制码；Alt+键 → ESC 前缀；方向键发送 CSI 序列（应用模式由组件处理）。
+- 长按方向键 500ms 后以 100ms 间隔连发。
+- P1 扩展符号页：`\` `#` `$` `&` `*` `(` `)` `{` `}` `[` `]` `<` `>` `!` `;` `'` `"`。
+
+## 附录 B · 参考
+
+- 选型依据：[tech-selection-v1.md](tech-selection-v1.md)（Flutter 推荐与核实来源）
+- Flutter（docs.flutter.dev）、flutter_rust_bridge（cjycode.com/flutter_rust_bridge）、xterm.dart fork（ServerBox 先例）
+- russh / russh-sftp / russh-keys（crates.io，版本随 M0 验证锁定；russh-keys 停滞可评估 ssh-key）
+- 品牌资产（事实来源）：`../winssh-pro/assets/`（logo.svg / logo-slim.svg / app-icon / icons/）；
+  桌面端设计稿 `../winssh-pro/design/sketches/`
+- 项目规范：[CLAUDE.md](../CLAUDE.md)（跨平台一致性硬规则、品牌共用、数据格式一致）
+- 桌面端数据层（格式事实来源）：`../winssh-pro/crates/winssh-db/src/lib.rs`（SCHEMA/迁移）、
+  `crates/winssh-db/src/entities/`（hosts/credentials/trusted_hosts/settings）、
+  `crates/winssh-backup/src/lib.rs`（.wspbak 容器与加密）、
+  `crates/winssh-service/src/backup_service.rs`（VACUUM INTO 快照）

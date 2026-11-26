@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-app="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinSSH Pro App · V1 视觉稿</title>
+<style>
+/* ============ 设计板（board）本身 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --board-bg: #070D1A;
+  --board-fg: #F1F5F9;
+  --board-muted: #94A3B8;
+  --board-line: #FFFFFF1A;
+  --brand: #38BDF8;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+body {
+  background: var(--board-bg);
+  background-image: radial-gradient(circle, #FFFFFF07 1px, transparent 1px);
+  background-size: 26px 26px;
+  color: var(--board-fg);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  padding: 48px 48px 80px;
+}
+main { max-width: 1480px; margin: 0 auto; }
+.board-head { max-width: 1480px; margin: 0 auto 8px; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.brand { display: flex; gap: 16px; align-items: center; }
+.brand-logo { width: 52px; height: 52px; flex: none; }
+.brand h1 { font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+.brand h1 span { color: var(--brand); font-weight: 600; }
+.brand p { color: var(--board-muted); font-size: 13px; margin-top: 4px; }
+.head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.meta-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.chip { font-size: 12px; color: var(--board-muted); border: 1px solid var(--board-line); border-radius: 999px; padding: 4px 12px; }
+.theme-toggle { display: flex; border: 1px solid var(--board-line); border-radius: 10px; overflow: hidden; }
+.theme-toggle button { appearance: none; border: 0; background: transparent; color: var(--board-muted); font: 600 13px var(--sans); padding: 8px 16px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.theme-toggle button[aria-pressed="true"] { background: var(--brand); color: #082F49; }
+.theme-toggle button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+section { margin-top: 64px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.sec-head::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--brand); align-self: center; }
+.sec-head h2 { font-size: 20px; font-weight: 700; }
+.sec-head small { color: var(--board-muted); font-size: 13px; }
+.sec-desc { color: var(--board-muted); font-size: 13px; margin: 0 0 24px 16px; max-width: 720px; line-height: 1.6; }
+
+.shots { display: flex; flex-wrap: wrap; gap: 40px 32px; align-items: flex-start; }
+figure.shot { margin: 0; }
+figcaption { display: flex; gap: 10px; margin-top: 14px; max-width: 322px; align-items: flex-start; }
+figcaption.wide { max-width: 700px; }
+.step { flex: none; width: 22px; height: 22px; border-radius: 7px; background: #38BDF81A; color: var(--brand); font: 700 12px/22px var(--mono); text-align: center; margin-top: 1px; }
+figcaption b { font-size: 14px; font-weight: 600; display: block; }
+figcaption small { font-size: 12px; color: var(--board-muted); display: block; margin-top: 3px; line-height: 1.55; }
+
+footer { max-width: 1480px; margin: 72px auto 0; padding-top: 24px; border-top: 1px solid var(--board-line); color: var(--board-muted); font-size: 12px; line-height: 1.8; }
+
+/* ============ App 主题 token（design-v1.md §7.2） ============ */
+html[data-app="light"] .themed {
+  --bg: #F8FAFC; --fg: #0F172A; --card: #FFFFFF; --popover: #FFFFFF;
+  --primary: #3B82F6; --primary-fg: #FFFFFF;
+  --secondary: #F1F5F9; --secondary-fg: #0F172A;
+  --muted: #F1F5F9; --muted-fg: #64748B;
+  --accent: #EFF6FF; --destructive: #DC2626;
+  --border: #E2E8F0; --input: #E2E8F0; --ring: #3B82F6;
+  --success: #16A34A; --warning: #D97706;
+  --kb-bg: #D1D5DB; --kb-key: #FFFFFF; --kb-special: #ADB3BC; --kb-fg: #0F172A; --kb-shadow: #898A8D;
+  --tabbar: rgba(255,255,255,.82);
+  --scrim: rgba(15,23,42,.32);
+}
+html[data-app="dark"] .themed {
+  --bg: #0A1122; --fg: #F1F5F9; --card: #101A30; --popover: #16223C;
+  --primary: #38BDF8; --primary-fg: #082F49;
+  --secondary: #1B2740; --secondary-fg: #F1F5F9;
+  --muted: #1B2740; --muted-fg: #94A3B8;
+  --accent: #1E2A4A; --destructive: #F87171;
+  --border: #FFFFFF1A; --input: #FFFFFF26; --ring: #38BDF8;
+  --success: #4ADE80; --warning: #FBBF24;
+  --kb-bg: #1C1C1E; --kb-key: #3A3A3C; --kb-special: #2C2C2E; --kb-fg: #F1F5F9; --kb-shadow: #000000;
+  --tabbar: rgba(16,26,48,.82);
+  --scrim: rgba(0,0,0,.5);
+}
+/* 终端面恒深色（§7.4，海军蓝近黑）；ANSI 色为组件固定 VS Code 调色板 */
+.themed {
+  --term-bg: #050B18; --term-fg: #D6D9E0; --term-dim: #7A8194;
+  --term-green: #23D18B; --term-blue: #3B8EEA; --term-cyan: #29B8DB;
+  --term-yellow: #F5F543; --term-red: #F14C4C;
+  --term-chrome: #0A1322; --term-key: #1B2740; --term-keyline: #FFFFFF14;
+}
+
+/* ============ 设备外壳 ============ */
+.device {
+  width: 390px; height: 844px; border-radius: 52px;
+  border: 10px solid #23262E;
+  box-shadow: 0 0 0 1px #000, 0 30px 70px -30px rgba(0,0,0,.85);
+  background: var(--bg); color: var(--fg);
+  overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  zoom: .78; font-size: 15px; flex: none;
+}
+.device.android { border-radius: 34px; border-width: 8px; }
+.device.tablet { width: 1194px; height: 834px; border-radius: 38px; border-width: 12px; zoom: .56; }
+.device .flex1 { flex: 1; min-height: 0; }
+.mono { font-family: var(--mono); }
+
+/* 状态栏 */
+.statusbar { flex: none; height: 54px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px 7px; font-size: 15px; font-weight: 600; position: relative; }
+.island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 122px; height: 36px; border-radius: 20px; background: #000; }
+.sb-icons { display: flex; align-items: center; gap: 7px; }
+.device.android .statusbar { height: 34px; align-items: center; padding: 0 20px; font-size: 14px; font-weight: 500; }
+.device.tablet .statusbar { height: 28px; align-items: center; padding: 0 22px; font-size: 13px; font-weight: 500; }
+
+/* 导航栏 */
+.navbar { flex: none; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.navbar .title { font-size: 17px; font-weight: 600; }
+.navbar .sub { font-size: 11px; color: var(--muted-fg); margin-top: 1px; display: flex; align-items: center; gap: 5px; }
+.nav-btn { width: 36px; height: 36px; border: 0; background: transparent; color: var(--primary); display: flex; align-items: center; justify-content: center; border-radius: 10px; position: relative; cursor: pointer; flex: none; }
+.nav-text { border: 0; background: transparent; color: var(--primary); font: 600 15px var(--sans); padding: 6px 8px; cursor: pointer; }
+.large-title { font-size: 22px; font-weight: 700; padding: 2px 16px 10px; flex: none; }
+
+/* 终端页铬件恒深 */
+.term-page .statusbar, .term-page .navbar, .term-pane .statusbar, .term-pane .navbar { background: var(--term-chrome); color: var(--term-fg); }
+.term-page .navbar .sub, .term-pane .navbar .sub { color: var(--term-dim); }
+.term-page .nav-btn, .term-pane .nav-btn { color: var(--term-fg); }
+.term-page .navbar, .term-pane .navbar { border-bottom: 1px solid var(--term-keyline); }
+
+/* 搜索 */
+.search { margin: 0 16px 10px; height: 38px; border-radius: 10px; background: var(--muted); color: var(--muted-fg); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; flex: none; }
+
+/* 列表与行 */
+.list { overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 58px; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: 0; }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.row-sub { font-size: 12px; color: var(--muted-fg); margin-top: 3px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub.plain { font-family: var(--sans); }
+.row-end { display: flex; align-items: center; gap: 8px; color: var(--muted-fg); flex: none; }
+.row-time { font-size: 11px; color: var(--muted-fg); }
+.fav { color: var(--warning); }
+
+/* 悬浮圆角 dock（iOS）—— ui 层自绘，悬浮于内容之上 */
+.tabbar { position: absolute; left: 20px; right: 20px; bottom: 26px; height: 64px; display: flex; border-radius: 32px; background: var(--tabbar); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border); box-shadow: 0 12px 32px -8px rgba(0,0,0,.35); padding: 0 8px; z-index: 5; }
+.tabbar.static { position: relative; left: auto; right: auto; bottom: auto; width: 300px; flex: none; }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted-fg); font-size: 10px; border: 0; background: none; cursor: pointer; position: relative; }
+.tab.active { color: var(--primary); }
+.tab.active::before { content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%); width: 54px; height: 30px; border-radius: 15px; background: var(--accent); }
+.tab .ic { width: 24px; height: 24px; position: relative; }
+/* Android 与 iOS 同一渲染（一致性硬规则）；仅手势条等 OS 层不同 */
+.device.android .home-indicator { width: 120px; height: 4px; bottom: 6px; opacity: .25; }
+
+.home-indicator { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--fg); opacity: .28; pointer-events: none; }
+.device.tablet .home-indicator { width: 280px; background: #FFF; opacity: .35; }
+.device.tablet .keybar { height: 58px; padding-bottom: 20px; }
+.term-page .home-indicator, .term-pane .home-indicator { background: #FFFFFF; opacity: .35; }
+
+/* ============ 控件（ui 层示意） ============ */
+.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.sm { width: 16px; height: 16px; }
+.ic.lg { width: 24px; height: 24px; }
+.ic-fill { fill: currentColor; stroke: none; }
+
+.btn { height: 44px; border-radius: 10px; padding: 0 18px; font: 600 15px var(--sans); display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; }
+.btn-primary { background: var(--primary); color: var(--primary-fg); }
+.btn-secondary { background: var(--secondary); color: var(--secondary-fg); }
+.btn-ghost { background: transparent; color: var(--primary); }
+.btn-danger { background: transparent; color: var(--destructive); border: 1px solid var(--destructive); }
+.btn-block { width: 100%; }
+.btn-sm { height: 30px; border-radius: 8px; font-size: 13px; padding: 0 12px; }
+.btn[disabled] { opacity: .45; }
+.spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; opacity: .9; }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 13px; color: var(--muted-fg); margin-bottom: 6px; }
+.input { height: 44px; border-radius: 10px; border: 1px solid var(--input); background: var(--card); padding: 0 12px; font-size: 15px; color: var(--fg); display: flex; align-items: center; gap: 8px; }
+.input .ph { color: var(--muted-fg); }
+.input.err { border-color: var(--destructive); }
+.field .err-msg { font-size: 12px; color: var(--destructive); margin-top: 5px; }
+.field .hint { font-size: 12px; color: var(--muted-fg); margin-top: 6px; line-height: 1.5; }
+
+.switch { width: 51px; height: 31px; border-radius: 16px; background: var(--muted); position: relative; flex: none; border: 0; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 14px; background: #FFF; box-shadow: 0 2px 5px rgba(0,0,0,.25); transition: left .18s; }
+.switch.on { background: var(--primary); }
+.switch.on::after { left: 22px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; }
+
+.segmented { display: flex; background: var(--muted); border-radius: 9px; padding: 2px; gap: 2px; }
+.segmented span { flex: 1; text-align: center; font-size: 13px; font-weight: 500; padding: 6px 4px; border-radius: 7px; color: var(--muted-fg); }
+.segmented span.on { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dot.ok { background: var(--success); }
+.dot.warn { background: var(--warning); }
+.dot.off { background: var(--muted-fg); }
+
+.badge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; border-radius: 8px; background: var(--primary); color: var(--primary-fg); font: 700 10px/16px var(--sans); text-align: center; padding: 0 4px; }
+
+/* ============ 终端 ============ */
+.term { flex: 1; min-height: 0; background: var(--term-bg); color: var(--term-fg); font: 13px/18px var(--mono); padding: 10px 12px; overflow: hidden; position: relative; }
+.term .dim { color: var(--term-dim); }
+.term .g { color: var(--term-green); }
+.term .b { color: var(--term-blue); }
+.term .c { color: var(--term-cyan); }
+.term .y { color: var(--term-yellow); }
+.term .bold { font-weight: 700; }
+.cursor { display: inline-block; width: 8px; height: 15px; background: var(--term-fg); vertical-align: -2px; opacity: .85; }
+
+.keybar { flex: none; height: 46px; background: var(--term-chrome); border-top: 1px solid var(--term-keyline); display: flex; gap: 6px; padding: 6px 8px; overflow: hidden; position: relative; }
+.keycap { min-width: 38px; height: 34px; padding: 0 9px; border-radius: 7px; background: var(--term-key); color: var(--term-fg); font: 600 13px var(--mono); display: flex; align-items: center; justify-content: center; flex: none; border: 0; }
+.keycap.armed { background: var(--primary); color: var(--primary-fg); }
+.keycap .ic { width: 15px; height: 15px; }
+.keybar::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 36px; background: linear-gradient(90deg, transparent, var(--term-chrome)); pointer-events: none; }
+
+.keyboard { flex: none; background: var(--kb-bg); padding: 8px 3px 26px; color: var(--kb-fg); }
+.krow { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+.krow:last-child { margin-bottom: 0; }
+.krow.r2 { margin-left: 18px; margin-right: 18px; }
+.key { height: 44px; border-radius: 5px; background: var(--kb-key); box-shadow: 0 1px 0 var(--kb-shadow); display: flex; align-items: center; justify-content: center; font-size: 23px; flex: 1; max-width: 35px; }
+.key.special { background: var(--kb-special); font-size: 15px; font-weight: 500; max-width: none; }
+.key.w44 { flex: none; width: 44px; }
+.key.w48 { flex: none; width: 48px; }
+.key.w92 { flex: none; width: 92px; }
+.key.space { max-width: none; font-size: 15px; }
+.key .ic { width: 20px; height: 20px; }
+
+/* 认证卡片 / 弹窗 */
+.center-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.auth-card { width: 302px; background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 20px 50px -12px rgba(0,0,0,.55); }
+.auth-card h3 { font: 600 15px var(--mono); }
+.auth-card .sub { font-size: 13px; color: var(--muted-fg); margin: 5px 0 14px; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.ios-alert { width: 272px; background: var(--popover); color: var(--fg); border-radius: 14px; overflow: hidden; text-align: center; box-shadow: 0 24px 60px -12px rgba(0,0,0,.6); }
+.ios-alert .body { padding: 18px 16px 15px; }
+.ios-alert h3 { font-size: 17px; font-weight: 600; }
+.ios-alert h3.danger { color: var(--destructive); }
+.ios-alert p { font-size: 13px; color: var(--muted-fg); line-height: 1.5; margin-top: 7px; }
+.fp { margin-top: 12px; background: var(--muted); border-radius: 8px; padding: 9px 10px; font: 11.5px/1.5 var(--mono); color: var(--fg); word-break: break-all; text-align: left; }
+.fp .kt { display: inline-block; font: 700 10px var(--sans); color: var(--primary); background: var(--accent); border-radius: 5px; padding: 2px 6px; margin-bottom: 5px; }
+.alert-btn { display: block; width: 100%; height: 44px; border: 0; border-top: 1px solid var(--border); background: transparent; color: var(--fg); font: 400 17px var(--sans); cursor: pointer; }
+.alert-btn.preferred { font-weight: 600; color: var(--primary); }
+.alert-btn.danger { color: var(--destructive); }
+
+/* SFTP */
+.crumbs { flex: none; height: 36px; display: flex; align-items: center; gap: 5px; padding: 0 16px; font: 12px var(--mono); color: var(--muted-fg); border-bottom: 1px solid var(--border); overflow: hidden; white-space: nowrap; }
+.crumbs .here { color: var(--fg); font-weight: 600; }
+.crumbs .ic { width: 12px; height: 12px; opacity: .6; }
+.ficon { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--muted); color: var(--muted-fg); }
+.ficon.dir { background: var(--accent); color: var(--primary); }
+.ficon.link { background: transparent; color: var(--term-cyan); }
+.fab { position: absolute; right: 20px; bottom: 30px; width: 56px; height: 56px; border-radius: 18px; background: var(--primary); color: var(--primary-fg); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px -6px rgba(0,0,0,.45); border: 0; }
+.file-meta { font-size: 12px; color: var(--muted-fg); margin-top: 3px; }
+
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 18px 18px 0 0; padding: 8px 18px 36px; box-shadow: 0 -16px 50px rgba(0,0,0,.35); }
+.grabber { width: 38px; height: 4px; border-radius: 2px; background: var(--muted-fg); opacity: .4; margin: 4px auto 12px; }
+.sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.sheet-head b { font-size: 16px; flex: 1; }
+.meta-row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.meta-row:last-of-type { border-bottom: 0; }
+.meta-row .k { color: var(--muted-fg); flex: none; }
+.meta-row .v { text-align: right; word-break: break-all; }
+.sheet-actions { display: flex; gap: 10px; margin-top: 16px; }
+
+/* 传输 */
+.xfer { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+.xfer-top { display: flex; align-items: center; gap: 10px; }
+.xfer-ic { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; }
+.xfer-ic.down { background: var(--accent); color: var(--primary); }
+.xfer-ic.up { background: #D9770622; color: var(--warning); }
+.xfer-ic.done { background: #16A34A22; color: var(--success); }
+.xfer-ic.fail { background: #DC262622; color: var(--destructive); }
+.xfer-name { font-size: 14px; font-weight: 500; }
+.xfer-host { font-size: 11px; color: var(--muted-fg); margin-top: 2px; font-family: var(--mono); }
+.progress { height: 6px; border-radius: 3px; background: var(--muted); margin: 10px 0 7px; overflow: hidden; }
+.progress i { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+.xfer-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted-fg); }
+
+/* 设置分组 */
+.group-label { font-size: 13px; color: var(--muted-fg); padding: 8px 32px 4px; }
+.group { margin: 0 16px; background: var(--card); border-radius: 12px; overflow: hidden; }
+.grow { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 14px; border-bottom: 1px solid var(--border); font-size: 15px; }
+.grow:last-child { border-bottom: 0; }
+.grow .val { margin-left: auto; color: var(--muted-fg); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.grow .ic { color: var(--muted-fg); width: 16px; height: 16px; }
+
+/* 平板 */
+.tablet-body { flex: 1; display: flex; min-height: 0; }
+.sidebar { width: 320px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; background: var(--bg); }
+.sidebar .search { margin: 10px 12px; }
+.side-row { display: flex; align-items: center; gap: 10px; margin: 2px 8px; padding: 9px 10px; border-radius: 9px; font-size: 14px; }
+.side-row .row-sub { font-size: 11px; margin-top: 2px; }
+.side-row.sel { background: var(--accent); }
+.side-entry { display: flex; align-items: center; gap: 10px; margin: 2px 8px; padding: 10px; border-radius: 9px; font-size: 14px; color: var(--fg); position: relative; }
+.side-entry .ic { color: var(--muted-fg); }
+.side-count { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--primary); background: var(--accent); border-radius: 8px; padding: 1px 7px; }
+.term-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--term-bg); position: relative; }
+.kb-hint { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 14px; font-size: 12px; color: var(--term-dim); background: var(--term-chrome); border-top: 1px solid var(--term-keyline); }
+
+/* ============ 设计系统面板 ============ */
+.sys-panel { border-radius: 18px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); padding: 28px; display: flex; flex-direction: column; gap: 28px; }
+.sys-block h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; color: var(--muted-fg); }
+.swatches { display: flex; flex-wrap: wrap; gap: 14px; }
+.swatch { width: 128px; }
+.swatch .pair { display: flex; gap: 4px; }
+.swatch .sw { flex: 1; height: 46px; border-radius: 9px; border: 1px solid #80808033; }
+.swatch b { display: block; font-size: 12px; font-weight: 600; margin-top: 7px; }
+.swatch small { font-size: 10.5px; color: var(--muted-fg); font-family: var(--mono); display: block; margin-top: 2px; line-height: 1.5; }
+.type-row { display: flex; align-items: baseline; gap: 18px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.type-row:last-child { border-bottom: 0; }
+.type-row .spec { width: 150px; flex: none; font-size: 11px; color: var(--muted-fg); font-family: var(--mono); }
+.ctrl-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.ctrl-group { display: flex; flex-direction: column; gap: 8px; }
+.ctrl-group .lbl { font-size: 11px; color: var(--muted-fg); }
+.keycap-demo { display: flex; gap: 6px; }
+.keycap-demo .keycap { background: var(--secondary); color: var(--fg); }
+.keycap-demo .keycap.armed { background: var(--primary); color: var(--primary-fg); }
+.status-demo { display: flex; gap: 16px; font-size: 13px; align-items: center; }
+.status-demo span { display: flex; align-items: center; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+.themed, .themed * { transition: background-color .22s ease, color .22s ease, border-color .22s ease; }
+</style>
+</head>
+<body>
+
+<!-- Lucide 图标 sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14m7-7-7 7-7-7"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4m-14 4 4-4 4 4M7 4v16"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4M12 2v13"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 20 0M12 20h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-8-10H2m20 0h-2m-2.93-7.07-1.41 1.41M6.34 17.66l-1.41 1.41m0-14.14 1.41 1.41m11.32 11.32 1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><path d="M22 12H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-corner-up-left" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+  <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6M12 9l6 6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 512 512">
+    <defs>
+      <linearGradient id="slimNeonChevron" x1="100" y1="130" x2="245" y2="240" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#38BDF8"/><stop offset="50%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#8B5CF6"/>
+      </linearGradient>
+      <linearGradient id="slimCeramic" x1="200" y1="140" x2="380" y2="380" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#E2E8F0"/>
+      </linearGradient>
+    </defs>
+    <path d="M 122 148 L 226 212 L 122 276" stroke="url(#slimNeonChevron)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <ellipse cx="368" cy="212" rx="28" ry="58" fill="url(#slimCeramic)"/>
+    <path d="M 96 322 C 168 396 324 396 432 274 C 330 376 186 376 96 322 Z" fill="url(#slimCeramic)"/>
+  </symbol>
+  <symbol id="i-cellular" viewBox="0 0 20 14"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 28 14"><rect x="0.5" y="0.5" width="23" height="13" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="10" rx="2"/><path d="M25.5 4.5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".4" fill="none"/></symbol>
+</svg>
+
+<header class="board-head">
+  <div class="brand">
+    <svg class="brand-logo" aria-hidden="true"><use href="#i-logo"/></svg>
+    <div>
+      <h1>WinSSH Pro <span>App</span></h1>
+      <p>V1 视觉稿 · 基本 SSH + SFTP · 对应 design-v1.md v0.4 · 品牌资产与桌面端共用</p>
+    </div>
+  </div>
+  <div class="head-right">
+    <div class="meta-chips">
+      <span class="chip">仅 iOS / Android · 手机 + 平板</span>
+      <span class="chip">2026-11-26</span>
+      <span class="chip">终端面恒深色</span>
+      <span class="chip">悬浮圆角 dock</span>
+      <span class="chip">数据格式 = 桌面端</span>
+      <span class="chip">iOS/Android 同一视觉</span>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="外观切换">
+      <button type="button" data-set="light" aria-pressed="false"><svg class="ic sm"><use href="#i-sun"/></svg>浅色</button>
+      <button type="button" data-set="dark" aria-pressed="true"><svg class="ic sm"><use href="#i-moon"/></svg>深色</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ 设计系统 ============ -->
+<section id="system">
+  <div class="sec-head"><h2>设计系统</h2><small>深空海军蓝 + 电光蓝 · 品牌共用 · token 先于字面值</small></div>
+  <p class="sec-desc">全部颜色来自主题 token（shadcn cssVars 格式，深/浅两套），派生自共用品牌 logo。
+  控件为 ui 层统一自绘组件示意——iOS/Android 同一渲染（一致性硬规则），不做平台分叉；
+  终端面两种外观下恒为深色，保证固定 ANSI 调色板的对比度。右上角可切换外观查看全板效果。</p>
+  <div class="sys-panel themed">
+    <div class="sys-block">
+      <h3>品牌（与桌面端共用 · assets/ 源自 ../winssh-pro/assets/）</h3>
+      <div class="ctrl-row" style="align-items:center;gap:20px">
+        <svg style="width:64px;height:64px;flex:none" aria-hidden="true"><use href="#i-logo"/></svg>
+        <div style="flex:1;min-width:240px">
+          <div style="height:10px;border-radius:5px;background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-top:8px;line-height:1.6">深空海军蓝 + 电光青蓝 + 陶瓷白。渐变是品牌签名，只用于 logo 与克制的品牌时刻；日常控件一律实色 token。上游为事实来源，不得自行改绘。</div>
+        </div>
+      </div>
+    </div>
+    <div class="sys-block">
+      <h3>颜色 token（左浅 / 右深）</h3>
+      <div class="swatches">
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#F8FAFC"></div><div class="sw" style="background:#0A1122"></div></div><b>background</b><small>#F8FAFC<br>#0A1122</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#FFFFFF"></div><div class="sw" style="background:#101A30"></div></div><b>card</b><small>#FFFFFF<br>#101A30</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#3B82F6"></div><div class="sw" style="background:#38BDF8"></div></div><b>primary</b><small>#3B82F6<br>#38BDF8</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#16A34A"></div><div class="sw" style="background:#4ADE80"></div></div><b>success</b><small>#16A34A<br>#4ADE80</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#D97706"></div><div class="sw" style="background:#FBBF24"></div></div><b>warning</b><small>#D97706<br>#FBBF24</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#DC2626"></div><div class="sw" style="background:#F87171"></div></div><b>destructive</b><small>#DC2626<br>#F87171</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#E2E8F0"></div><div class="sw" style="background:#FFFFFF1A"></div></div><b>border</b><small>#E2E8F0<br>#FFFFFF1A</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#050B18"></div><div class="sw" style="background:#050B18"></div></div><b>terminal-bg</b><small>#050B18<br>恒深色</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div></div><b>brand-gradient</b><small>仅品牌时刻</small></div>
+      </div>
+    </div>
+    <div class="sys-block">
+      <h3>字号阶（系统字体 · 终端等宽）</h3>
+      <div class="type-row"><span class="spec">22 / Semibold</span><span style="font-size:22px;font-weight:600">主机与页面标题</span></div>
+      <div class="type-row"><span class="spec">17 / Semibold</span><span style="font-size:17px;font-weight:600">导航栏标题</span></div>
+      <div class="type-row"><span class="spec">15 / Regular</span><span style="font-size:15px">正文与列表主文本，行高 1.5</span></div>
+      <div class="type-row"><span class="spec">13 / Regular</span><span style="font-size:13px;color:var(--muted-fg)">次级文本：说明、元信息、时间</span></div>
+      <div class="type-row"><span class="spec">11 / Caption</span><span style="font-size:11px;color:var(--muted-fg)">弱信息：角标、状态补充</span></div>
+      <div class="type-row"><span class="spec">13 / Mono</span><span class="mono" style="font-size:13px">root@10.0.0.8:22 · SHA256:xK9mP2qR…</span></div>
+    </div>
+    <div class="sys-block">
+      <h3>核心控件</h3>
+      <div class="ctrl-row">
+        <div class="ctrl-group"><span class="lbl">按钮</span>
+          <div class="ctrl-row">
+            <button class="btn btn-primary">连接</button>
+            <button class="btn btn-secondary">取消</button>
+            <button class="btn btn-ghost">查看</button>
+            <button class="btn btn-danger">删除</button>
+            <button class="btn btn-primary"><span class="spinner"></span>连接中…</button>
+            <button class="btn btn-secondary" disabled>保存</button>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl-row" style="margin-top:18px">
+        <div class="ctrl-group" style="width:250px"><span class="lbl">输入与校验</span>
+          <div class="field" style="margin:0">
+            <label>端口</label>
+            <div class="input err">70000</div>
+            <div class="err-msg">端口需在 1–65535 之间</div>
+          </div>
+        </div>
+        <div class="ctrl-group"><span class="lbl">终端键帽（Ctrl 粘滞待组合）</span>
+          <div class="keycap-demo">
+            <span class="keycap">Esc</span><span class="keycap">Tab</span><span class="keycap armed">Ctrl</span><span class="keycap"><svg class="ic"><use href="#i-arrow-up"/></svg></span><span class="keycap">粘贴</span>
+          </div>
+        </div>
+        <div class="ctrl-group"><span class="lbl">状态点</span>
+          <div class="status-demo">
+            <span><i class="dot ok"></i>已连接</span>
+            <span><i class="dot warn"></i>连接中</span>
+            <span><i class="dot off"></i>已断开</span>
+          </div>
+        </div>
+        <div class="ctrl-group"><span class="lbl">开关 / 分段</span>
+          <div class="ctrl-row">
+            <button class="switch on" aria-label="开"></button>
+            <button class="switch" aria-label="关"></button>
+            <div class="segmented" style="width:220px"><span class="on">密码</span><span>私钥</span><span>每次询问</span></div>
+          </div>
+        </div>
+        <div class="ctrl-group"><span class="lbl">悬浮圆角 dock（ui 层自绘 · 仅根页显示）</span>
+          <div class="tabbar static">
+            <button class="tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+            <button class="tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+            <button class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SSH 连接流程 ============ -->
+<section id="ssh">
+  <div class="sec-head"><h2>SSH 连接流程</h2><small>手机 · iPhone 渲染示意 · 按使用顺序</small></div>
+  <p class="sec-desc">从主机列表到可用终端的完整路径。认证与主机密钥确认都在终端页内联完成，不阻塞页面；
+  返回只离开页面、不断开连接。</p>
+  <div class="shots">
+
+    <!-- 1 主机列表 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar"><div class="flex1"></div><button class="nav-btn" aria-label="新建主机"><svg class="ic lg"><use href="#i-plus"/></svg></button></div>
+        <div class="large-title">主机</div>
+        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户…</span></div>
+        <div class="list flex1">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div>
+              <div class="row-sub">root@10.0.0.8:22 · 私钥</div>
+            </div>
+            <div class="row-end"><span class="row-time">昨天 22:41</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">staging-db</div>
+              <div class="row-sub">deploy@stg.example.com:22 · 密码</div>
+            </div>
+            <div class="row-end"><span class="row-time">3 天前</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">edge-proxy</div>
+              <div class="row-sub">ops@192.168.1.1:22 · 每次询问</div>
+            </div>
+            <div class="row-end"><span class="row-time">上周</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">backup-01</div>
+              <div class="row-sub">root@10.0.0.20:2222 · 私钥</div>
+            </div>
+            <div class="row-end"><span class="row-time">11-18</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <button class="tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+          <button class="tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+          <button class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">1</span><div><b>主机列表</b><small>搜索即时过滤；收藏置顶，其余按最近连接排序。点按即连接，长按出菜单（P1）。</small></div></figcaption>
+    </figure>
+
+    <!-- 2 主机编辑 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1" style="text-align:center"><span class="title">新建主机</span></div>
+          <button class="nav-text">保存</button>
+        </div>
+        <div class="flex1" style="padding:14px 16px;overflow:hidden">
+          <div class="field"><label>名称（可选）</label><div class="input">prod-web-01</div></div>
+          <div class="field"><label>地址 *</label><div class="input mono" style="font-size:14px">10.0.0.8</div></div>
+          <div style="display:flex;gap:12px">
+            <div class="field" style="flex:1"><label>端口</label><div class="input mono" style="font-size:14px">22</div></div>
+            <div class="field" style="flex:1.4"><label>用户名 *</label><div class="input mono" style="font-size:14px">root</div></div>
+          </div>
+          <div class="field"><label>认证方式</label>
+            <div class="segmented"><span class="on">密码</span><span>私钥</span><span>每次询问</span></div>
+          </div>
+          <div class="field"><label>密码</label>
+            <div class="input"><span class="flex1" style="letter-spacing:3px">••••••••••</span><svg class="ic sm" style="color:var(--muted-fg)"><use href="#i-eye"/></svg></div>
+          </div>
+          <div class="switch-row"><span>保存密码</span><button class="switch on" aria-label="保存密码"></button></div>
+          <div class="field" style="margin-top:10px"><div class="hint">密码随主机存入本机数据库（与桌面端同格式）；导出备份时建议设置加密密码。</div></div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">2</span><div><b>主机编辑器</b><small>校验内联在字段下；私钥分支为密钥选择 + 导入 + 口令。「每次询问」不保存任何凭据。</small></div></figcaption>
+    </figure>
+
+    <!-- 3 认证卡片 -->
+    <figure class="shot">
+      <div class="device themed term-page">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><div class="title">staging-db</div><div class="sub"><i class="dot warn"></i>deploy@stg.example.com · 等待认证</div></div>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="term">
+          <div class="dim">正在连接 stg.example.com:22 …</div>
+          <div class="dim">服务器要求密码认证</div>
+          <div class="center-layer">
+            <div class="auth-card themed">
+              <h3>deploy@stg.example.com</h3>
+              <div class="sub">输入密码以继续连接</div>
+              <div class="input" style="margin-bottom:12px"><span class="flex1" style="letter-spacing:3px">••••••••</span><svg class="ic sm" style="color:var(--muted-fg)"><use href="#i-eye"/></svg></div>
+              <div class="switch-row" style="margin-bottom:14px"><span style="font-size:13px">保存密码</span><button class="switch on" aria-label="保存"></button></div>
+              <button class="btn btn-primary btn-block">连接</button>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">3</span><div><b>认证卡片</b><small>内联在终端区域，不弹全屏。keyboard-interactive（OTP）按服务器 prompts 渲染问答表单；失败原因内联显示。</small></div></figcaption>
+    </figure>
+
+    <!-- 4a 主机密钥 TOFU -->
+    <figure class="shot">
+      <div class="device themed term-page">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><div class="title">prod-web-01</div><div class="sub"><i class="dot warn"></i>root@10.0.0.8 · 校验主机密钥</div></div>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="term">
+          <div class="dim">正在连接 10.0.0.8:22 …</div>
+          <div class="dim">密钥交换完成，等待主机密钥确认</div>
+          <div class="scrim"></div>
+          <div class="center-layer">
+            <div class="ios-alert themed" role="alertdialog">
+              <div class="body">
+                <h3>首次连接此服务器</h3>
+                <p>10.0.0.8:22 的主机密钥尚未记录。请与你已知的指纹核对后再信任。</p>
+                <div class="fp"><span class="kt">ED25519</span><br>SHA256:xK9mP2qR7vL4nT8wY1zA3bC6dE0fG5hJ2kL9mN4pQ7s</div>
+              </div>
+              <button class="alert-btn preferred">信任并继续</button>
+              <button class="alert-btn">取消</button>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">4</span><div><b>主机密钥 · 首次连接</b><small>TOFU：指纹等宽展示、可复制；信任后写入已知主机库。</small></div></figcaption>
+    </figure>
+
+    <!-- 4b 密钥变更 -->
+    <figure class="shot">
+      <div class="device themed term-page">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><div class="title">prod-web-01</div><div class="sub"><i class="dot warn"></i>root@10.0.0.8 · 主机密钥异常</div></div>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="term">
+          <div class="dim">正在连接 10.0.0.8:22 …</div>
+          <div class="scrim"></div>
+          <div class="center-layer">
+            <div class="ios-alert themed" role="alertdialog">
+              <div class="body">
+                <h3 class="danger">主机密钥已变更！</h3>
+                <p>服务器密钥与记录不符，可能存在中间人攻击。请确认服务器重装或轮换过密钥后再继续。</p>
+                <div class="fp"><span class="kt" style="color:var(--destructive);background:#DC262618">ED25519 · 新指纹</span><br>SHA256:Q2wE8rT5yU1iO9pA3sD7fG4hJ6kL0zX8cV2bN5mM1q</div>
+              </div>
+              <button class="alert-btn danger">仍然连接</button>
+              <button class="alert-btn preferred">取消</button>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">4</span><div><b>主机密钥 · 变更警告</b><small>高危路径：默认拒绝，「取消」为主按钮；显式选择后才更新记录。无「忽略校验」选项。</small></div></figcaption>
+    </figure>
+
+    <!-- 5 终端就绪 -->
+    <figure class="shot">
+      <div class="device themed term-page">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><div class="title">prod-web-01</div><div class="sub"><i class="dot ok"></i>root@10.0.0.8 · 已连接</div></div>
+          <button class="nav-btn" aria-label="键盘"><svg class="ic"><use href="#i-keyboard"/></svg></button>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="term">
+          <div class="dim">Last login: Tue Nov 25 22:41:07 on ttys004</div>
+          <div><span class="g">root@prod-web-01</span>:<span class="b">~</span># systemctl status nginx</div>
+          <div><span class="g">●</span> nginx.service - A high performance web server</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;Loaded: loaded (/lib/systemd/system/nginx.service; enabled)</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;Active: <span class="g bold">active (running)</span> since Tue 2026-11-25 09:12:44 UTC;</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1 day 13h ago</div>
+          <div>&nbsp;&nbsp;Main PID: 812 (nginx)</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Tasks: 3 (limit: 4915)</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;Memory: 12.4M</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;CGroup: /system.slice/nginx.service</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─812 nginx: master process /usr/sbin/nginx</div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─813 nginx: worker process</div>
+          <div>&nbsp;</div>
+          <div><span class="g">root@prod-web-01</span>:<span class="b">~</span># <span class="cursor"></span></div>
+        </div>
+        <div class="keybar">
+          <span class="keycap">Esc</span><span class="keycap">Tab</span><span class="keycap armed">Ctrl</span><span class="keycap">Alt</span>
+          <span class="keycap"><svg class="ic"><use href="#i-arrow-left"/></svg></span>
+          <span class="keycap"><svg class="ic"><use href="#i-arrow-down"/></svg></span>
+          <span class="keycap"><svg class="ic"><use href="#i-arrow-up"/></svg></span>
+          <span class="keycap"><svg class="ic"><use href="#i-arrow-right"/></svg></span>
+          <span class="keycap">|</span><span class="keycap">~</span><span class="keycap">-</span><span class="keycap">/</span>
+          <span class="keycap">粘贴</span>
+          <span class="keycap"><svg class="ic"><use href="#i-chevron-down"/></svg></span>
+        </div>
+        <div class="keyboard themed">
+          <div class="krow">
+            <span class="key">q</span><span class="key">w</span><span class="key">e</span><span class="key">r</span><span class="key">t</span><span class="key">y</span><span class="key">u</span><span class="key">i</span><span class="key">o</span><span class="key">p</span>
+          </div>
+          <div class="krow r2">
+            <span class="key">a</span><span class="key">s</span><span class="key">d</span><span class="key">f</span><span class="key">g</span><span class="key">h</span><span class="key">j</span><span class="key">k</span><span class="key">l</span>
+          </div>
+          <div class="krow">
+            <span class="key special w44"><svg class="ic"><use href="#i-arrow-up"/></svg></span>
+            <span class="key">z</span><span class="key">x</span><span class="key">c</span><span class="key">v</span><span class="key">b</span><span class="key">n</span><span class="key">m</span>
+            <span class="key special w44"><svg class="ic"><use href="#i-backspace"/></svg></span>
+          </div>
+          <div class="krow">
+            <span class="key special w48">123</span>
+            <span class="key special w44"><svg class="ic"><use href="#i-globe"/></svg></span>
+            <span class="key space">space</span>
+            <span class="key special w92">return</span>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">5</span><div><b>终端 · 就绪</b><small>核心屏幕：原生终端组件渲染；扩展栏随键盘移动，Ctrl/Alt 粘滞组合；输出洪水在 Rust 侧批处理。菜单含「打开 SFTP / 断开 / 复制输出」。</small></div></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ============ SFTP 与传输 ============ -->
+<section id="sftp">
+  <div class="sec-head"><h2>SFTP 与传输</h2><small>同一 SSH 连接 · 独立 channel</small></div>
+  <p class="sec-desc">从终端页一键进入。目录原地导航（返回键回上级），传输在后台队列进行，
+  下载完成走系统分享面板导出。</p>
+  <div class="shots">
+
+    <!-- SFTP 浏览 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><span class="title">prod-web-01</span></div>
+          <button class="nav-btn" aria-label="传输"><svg class="ic"><use href="#i-updown"/></svg><span class="badge">2</span></button>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="crumbs"><span>/</span><svg class="ic"><use href="#i-chevron-right"/></svg><span>home</span><svg class="ic"><use href="#i-chevron-right"/></svg><span>deploy</span><svg class="ic"><use href="#i-chevron-right"/></svg><span class="here">app</span></div>
+        <div class="list flex1">
+          <div class="row">
+            <div class="ficon"><svg class="ic"><use href="#i-corner-up-left"/></svg></div>
+            <div class="row-main"><div class="row-title" style="color:var(--muted-fg)">上级目录</div></div>
+          </div>
+          <div class="row">
+            <div class="ficon dir"><svg class="ic"><use href="#i-folder"/></svg></div>
+            <div class="row-main"><div class="row-title">releases</div><div class="file-meta">目录 · 11-20</div></div>
+            <div class="row-end"><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="ficon dir"><svg class="ic"><use href="#i-folder"/></svg></div>
+            <div class="row-main"><div class="row-title">shared</div><div class="file-meta">目录 · 10-02</div></div>
+            <div class="row-end"><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="ficon link"><svg class="ic"><use href="#i-link"/></svg></div>
+            <div class="row-main"><div class="row-title">current</div><div class="file-meta mono">→ releases/42</div></div>
+            <div class="row-end"><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="ficon"><svg class="ic"><use href="#i-file"/></svg></div>
+            <div class="row-main"><div class="row-title">.env</div><div class="file-meta">2.1 KB · 11-25</div></div>
+          </div>
+          <div class="row">
+            <div class="ficon"><svg class="ic"><use href="#i-file"/></svg></div>
+            <div class="row-main"><div class="row-title">deploy.log</div><div class="file-meta">84.2 MB · 今天 09:14</div></div>
+          </div>
+        </div>
+        <button class="fab" aria-label="上传或新建"><svg class="ic lg"><use href="#i-plus"/></svg></button>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">1</span><div><b>SFTP 浏览</b><small>面包屑可点按跳转；长按出操作菜单；[+] 上传文件 / 新建目录；下拉刷新。传输角标实时显示进行中数量。</small></div></figcaption>
+    </figure>
+
+    <!-- 文件详情 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><span class="title">prod-web-01</span></div>
+          <button class="nav-btn" aria-label="传输"><svg class="ic"><use href="#i-updown"/></svg><span class="badge">2</span></button>
+          <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="crumbs"><span>/</span><svg class="ic"><use href="#i-chevron-right"/></svg><span>home</span><svg class="ic"><use href="#i-chevron-right"/></svg><span>deploy</span><svg class="ic"><use href="#i-chevron-right"/></svg><span class="here">app</span></div>
+        <div class="list flex1">
+          <div class="row">
+            <div class="ficon dir"><svg class="ic"><use href="#i-folder"/></svg></div>
+            <div class="row-main"><div class="row-title">releases</div><div class="file-meta">目录 · 11-20</div></div>
+          </div>
+          <div class="row">
+            <div class="ficon"><svg class="ic"><use href="#i-file"/></svg></div>
+            <div class="row-main"><div class="row-title">deploy.log</div><div class="file-meta">84.2 MB · 今天 09:14</div></div>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <div class="ficon"><svg class="ic"><use href="#i-file"/></svg></div>
+            <b>deploy.log</b>
+            <button class="nav-btn" aria-label="关闭" style="color:var(--muted-fg)"><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="meta-row"><span class="k">路径</span><span class="v mono" style="font-size:12px">/home/deploy/app/deploy.log</span></div>
+          <div class="meta-row"><span class="k">大小</span><span class="v">84.2 MB</span></div>
+          <div class="meta-row"><span class="k">权限</span><span class="v mono" style="font-size:12px">-rw-r--r-- (644)</span></div>
+          <div class="meta-row"><span class="k">属主</span><span class="v">deploy (1000)</span></div>
+          <div class="meta-row"><span class="k">修改时间</span><span class="v">2026-11-26 09:14</span></div>
+          <div class="sheet-actions">
+            <button class="btn btn-primary" style="flex:1"><svg class="ic sm"><use href="#i-download"/></svg>下载</button>
+            <button class="btn btn-secondary">重命名</button>
+            <button class="btn btn-danger">删除</button>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">2</span><div><b>文件详情</b><small>底部 Sheet：元信息 + 操作。删除走 AlertDialog 强确认；目录递归删除文案注明「无法恢复」。</small></div></figcaption>
+    </figure>
+
+    <!-- 传输页 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar">
+          <button class="nav-btn" aria-label="返回"><svg class="ic lg"><use href="#i-chevron-left"/></svg></button>
+          <div class="flex1"><span class="title">传输</span></div>
+          <button class="nav-text" style="font-size:14px">清空</button>
+        </div>
+        <div class="list flex1">
+          <div class="xfer">
+            <div class="xfer-top">
+              <div class="xfer-ic down"><svg class="ic"><use href="#i-download"/></svg></div>
+              <div class="row-main"><div class="xfer-name">deploy.log</div><div class="xfer-host">prod-web-01</div></div>
+              <span style="font-size:13px;font-weight:600;color:var(--primary)">62%</span>
+            </div>
+            <div class="progress"><i style="width:62%"></i></div>
+            <div class="xfer-meta"><span>52.1 / 84.2 MB · 6.2 MB/s · 剩余 5s</span><button class="btn btn-ghost btn-sm">取消</button></div>
+          </div>
+          <div class="xfer">
+            <div class="xfer-top">
+              <div class="xfer-ic up"><svg class="ic"><use href="#i-upload"/></svg></div>
+              <div class="row-main"><div class="xfer-name">backup.tar.gz</div><div class="xfer-host">staging-db</div></div>
+            </div>
+            <div class="xfer-meta" style="margin-top:9px"><span>排队中…</span><button class="btn btn-ghost btn-sm">取消</button></div>
+          </div>
+          <div class="xfer">
+            <div class="xfer-top">
+              <div class="xfer-ic done"><svg class="ic"><use href="#i-check-circle"/></svg></div>
+              <div class="row-main"><div class="xfer-name">config.yml</div><div class="xfer-host">prod-web-01 · 已完成 · 2.1 KB</div></div>
+              <button class="nav-btn" aria-label="分享" style="color:var(--primary)"><svg class="ic"><use href="#i-share"/></svg></button>
+              <button class="nav-btn" aria-label="删除" style="color:var(--muted-fg)"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+          <div class="xfer">
+            <div class="xfer-top">
+              <div class="xfer-ic fail"><svg class="ic"><use href="#i-x-circle"/></svg></div>
+              <div class="row-main"><div class="xfer-name">big.iso</div><div class="xfer-host" style="color:var(--destructive)">失败：连接中断</div></div>
+              <button class="btn btn-secondary btn-sm"><svg class="ic sm"><use href="#i-refresh"/></svg>重试</button>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><span class="step">3</span><div><b>传输队列</b><small>同连接最多 2 并行；下载完成 → 系统分享面板导出；失败可重试。后台完成通知为 P1。</small></div></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ============ 会话 · 设置 · Android ============ -->
+<section id="more">
+  <div class="sec-head"><h2>会话 · 设置 · Android</h2><small>同一套 TSX · iOS/Android 同一渲染</small></div>
+  <p class="sec-desc">会话是全局对象：返回只离页不断线，断开的会话保留供重连。
+  Android 帧与 iOS 帧逐组件一致（一致性硬规则，见 CLAUDE.md）：同一悬浮 dock、同一列表与分组样式，
+  仅状态栏/手势条等 OS 层不同。</p>
+  <div class="shots">
+
+    <!-- 会话页 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar"><div class="flex1"></div></div>
+        <div class="large-title">会话</div>
+        <div class="list flex1">
+          <div class="row">
+            <i class="dot ok"></i>
+            <div class="row-main"><div class="row-title">prod-web-01</div><div class="row-sub plain">root · 已连接 12 分钟</div></div>
+            <button class="btn btn-ghost btn-sm" style="color:var(--destructive)">断开</button>
+          </div>
+          <div class="row">
+            <i class="dot ok"></i>
+            <div class="row-main"><div class="row-title">staging-db</div><div class="row-sub plain">deploy · 已连接 3 分钟</div></div>
+            <button class="btn btn-ghost btn-sm" style="color:var(--destructive)">断开</button>
+          </div>
+          <div class="row">
+            <i class="dot off"></i>
+            <div class="row-main"><div class="row-title" style="color:var(--muted-fg)">old-server</div><div class="row-sub plain">已断开 · 昨天</div></div>
+            <button class="btn btn-secondary btn-sm">重连</button>
+          </div>
+        </div>
+        <div class="tabbar">
+          <button class="tab"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+          <button class="tab active"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+          <button class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><div><b>会话列表</b><small>点按回到终端页（Rust 侧回放最近 256KB 输出）；重连沿用原配置重走状态机。</small></div></figcaption>
+    </figure>
+
+    <!-- 设置页 -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar"><div class="flex1"></div></div>
+        <div class="large-title">设置</div>
+        <div class="flex1" style="overflow:hidden">
+          <div class="group-label">通用</div>
+          <div class="group">
+            <div class="grow">外观<span class="val">跟随系统<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">语言<span class="val">跟随系统<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+          </div>
+          <div class="group-label">终端</div>
+          <div class="group">
+            <div class="grow">字号<span class="val">13 pt<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">回滚行数<span class="val">1000<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">响铃触感<button class="switch on" style="margin-left:auto" aria-label="响铃触感"></button></div>
+          </div>
+          <div class="group-label">连接</div>
+          <div class="group">
+            <div class="grow">保活间隔<span class="val">30 秒<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+          </div>
+          <div class="group-label">安全与存储</div>
+          <div class="group">
+            <div class="grow"><svg class="ic"><use href="#i-shield"/></svg>已知主机<span class="val">3<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow"><svg class="ic"><use href="#i-key"/></svg>私钥<span class="val">2<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow"><svg class="ic"><use href="#i-drive"/></svg>已下载文件<span class="val">128 MB<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+          </div>
+          <div class="group-label">备份与同步</div>
+          <div class="group">
+            <div class="grow"><svg class="ic"><use href="#i-upload"/></svg>导出备份<span class="val">.wspbak<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow"><svg class="ic"><use href="#i-download"/></svg>导入备份<span class="val">与桌面端互通<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <button class="tab"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+          <button class="tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+          <button class="tab active"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><div><b>设置</b><small>iOS 分组列表观感；备份导出/导入与桌面端 .wspbak 互通，WebDAV/S3 自动同步为 P1。外观切换即时生效（setColorScheme）。</small></div></figcaption>
+    </figure>
+
+    <!-- Android（与 iOS 同一渲染 · 一致性硬规则） -->
+    <figure class="shot">
+      <div class="device themed android">
+        <div class="statusbar"><span>9:41</span>
+          <div class="sb-icons"><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar"><div class="flex1"></div><button class="nav-btn" aria-label="新建主机"><svg class="ic lg"><use href="#i-plus"/></svg></button></div>
+        <div class="large-title">主机</div>
+        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户…</span></div>
+        <div class="list flex1">
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div>
+              <div class="row-sub">root@10.0.0.8:22 · 私钥</div>
+            </div>
+            <div class="row-end"><span class="row-time">昨天 22:41</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">staging-db</div>
+              <div class="row-sub">deploy@stg.example.com:22 · 密码</div>
+            </div>
+            <div class="row-end"><span class="row-time">3 天前</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">edge-proxy</div>
+              <div class="row-sub">ops@192.168.1.1:22 · 每次询问</div>
+            </div>
+            <div class="row-end"><span class="row-time">上周</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">backup-01</div>
+              <div class="row-sub">root@10.0.0.20:2222 · 私钥</div>
+            </div>
+            <div class="row-end"><span class="row-time">11-18</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <button class="tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+          <button class="tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+          <button class="tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><div><b>Android · 与 iOS 同一渲染</b><small>一致性硬规则：同一组件 / token / 布局 / 悬浮 dock，无 Material 3 分叉。仅状态栏、手势条、系统键盘等 OS 层不同；预测返回与 iOS 边缘返回语义对齐。</small></div></figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ============ 平板 ============ -->
+<section id="tablet">
+  <div class="sec-head"><h2>平板 · 双栏</h2><small>iPad 横屏渲染示意 · Android 平板同构</small></div>
+  <p class="sec-desc">常规壳：侧栏常驻主机列表与全局入口，内容栏是导航栈。双栏为 ui 层统一实现，
+  iPad 与 Android 平板视觉与操作完全一致（同一断点与拖拽逻辑，非平台分栏控制器）；
+  窄分屏自动折叠回紧凑壳。外接键盘时扩展栏保留、软键盘不出现。</p>
+  <div class="shots">
+    <figure class="shot">
+      <div class="device themed tablet">
+        <div class="statusbar"><span>9:41&nbsp;&nbsp;11月26日 周二</span>
+          <div class="sb-icons"><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="tablet-body">
+          <div class="sidebar">
+            <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索主机</span></div>
+            <div class="flex1" style="overflow:hidden">
+              <div class="side-row sel">
+                <div class="row-main"><div class="row-title" style="font-size:14px"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div><div class="row-sub">root@10.0.0.8:22</div></div>
+                <i class="dot ok"></i>
+              </div>
+              <div class="side-row">
+                <div class="row-main"><div class="row-title" style="font-size:14px">staging-db</div><div class="row-sub">deploy@stg.example.com:22</div></div>
+                <i class="dot ok"></i>
+              </div>
+              <div class="side-row">
+                <div class="row-main"><div class="row-title" style="font-size:14px">edge-proxy</div><div class="row-sub">ops@192.168.1.1:22</div></div>
+              </div>
+              <div class="side-row">
+                <div class="row-main"><div class="row-title" style="font-size:14px">backup-01</div><div class="row-sub">root@10.0.0.20:2222</div></div>
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--border);padding:6px 0 10px">
+              <div class="side-entry"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="side-count">2</span></div>
+              <div class="side-entry"><svg class="ic"><use href="#i-updown"/></svg>传输<span class="side-count">2</span></div>
+              <div class="side-entry"><svg class="ic"><use href="#i-settings"/></svg>设置</div>
+            </div>
+          </div>
+          <div class="term-pane">
+            <div class="navbar">
+              <div class="flex1"><div class="title">prod-web-01</div><div class="sub"><i class="dot ok"></i>root@10.0.0.8 · 已连接</div></div>
+              <button class="nav-btn" aria-label="SFTP"><svg class="ic"><use href="#i-folder"/></svg></button>
+              <button class="nav-btn" aria-label="传输"><svg class="ic"><use href="#i-updown"/></svg><span class="badge">2</span></button>
+              <button class="nav-btn" aria-label="更多"><svg class="ic"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="term">
+              <div class="dim">Last login: Tue Nov 25 22:41:07 on ttys004</div>
+              <div><span class="g">root@prod-web-01</span>:<span class="b">~</span># systemctl status nginx</div>
+              <div><span class="g">●</span> nginx.service - A high performance web server</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;Loaded: loaded (/lib/systemd/system/nginx.service; enabled)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;Active: <span class="g bold">active (running)</span> since Tue 2026-11-25 09:12:44 UTC; 1 day 13h ago</div>
+              <div>&nbsp;&nbsp;Main PID: 812 (nginx)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Tasks: 3 (limit: 4915)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;Memory: 12.4M</div>
+              <div>&nbsp;</div>
+              <div><span class="g">root@prod-web-01</span>:<span class="b">~</span># tail -f /var/log/nginx/access.log</div>
+              <div class="dim">10.0.0.4 - - [26/Nov/2026:09:41:02 +0000] "GET /api/health HTTP/1.1" 200 17</div>
+              <div class="dim">10.0.0.4 - - [26/Nov/2026:09:41:05 +0000] "GET /api/health HTTP/1.1" 200 17</div>
+              <div class="dim">10.0.0.9 - - [26/Nov/2026:09:41:07 +0000] "POST /api/deploy HTTP/1.1" 202 41</div>
+              <div><span class="cursor"></span></div>
+            </div>
+            <div class="kb-hint"><svg class="ic sm"><use href="#i-keyboard"/></svg>外接键盘已连接 · Esc/Ctrl 组合直接键入</div>
+            <div class="keybar">
+              <span class="keycap">Esc</span><span class="keycap">Tab</span><span class="keycap">Ctrl</span><span class="keycap">Alt</span>
+              <span class="keycap"><svg class="ic"><use href="#i-arrow-left"/></svg></span>
+              <span class="keycap"><svg class="ic"><use href="#i-arrow-down"/></svg></span>
+              <span class="keycap"><svg class="ic"><use href="#i-arrow-up"/></svg></span>
+              <span class="keycap"><svg class="ic"><use href="#i-arrow-right"/></svg></span>
+              <span class="keycap">|</span><span class="keycap">~</span><span class="keycap">-</span><span class="keycap">/</span>
+              <span class="keycap">粘贴</span>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption class="wide"><div><b>平板 · 统一双栏（iPad / Android 平板同一渲染）</b><small>侧栏选中态用 accent token；内容栏终端恒深色。SFTP 在内容栏内 push，侧栏保持可见。手机与平板只是形态差异：组件、token、交互同源。</small></div></figcaption>
+    </figure>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v0.4 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
+  与桌面端同一产品、共用品牌资产（assets/）；数据格式完全一致（同一 SQLite schema + .wspbak 备份容器）。
+  iOS/Android 视觉与操作完全一致（硬规则，见 CLAUDE.md）：控件为 ui 层统一自绘组件，仅 OS 层（状态栏/系统键盘/分享面板）允许差异；
+  图标为 Lucide（与桌面端同源）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var buttons = document.querySelectorAll('.theme-toggle button');
+  function apply(mode) {
+    root.dataset.app = mode;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === mode)); });
+    try { localStorage.setItem('winssh-visual-theme', mode); } catch (e) {}
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.set); }); });
+  var saved = null;
+  try { saved = localStorage.getItem('winssh-visual-theme'); } catch (e) {}
+  var param = new URLSearchParams(location.search).get('app');
+  var mode = param === 'light' || param === 'dark' ? param : saved;
+  apply(mode === 'light' || mode === 'dark' ? mode : 'dark');
+})();
+</script>
+</body>
+</html>
