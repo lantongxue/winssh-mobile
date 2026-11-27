@@ -4,12 +4,12 @@ import 'package:flutter/services.dart';
 
 import 'app.dart';
 import 'native/api.dart';
-import 'native/mock/mock_native.dart';
+import 'native/registry.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // M1：mock 引擎边界（§11.1）。Rust 引擎经 frb 接入后在此替换注册。
-  Native.register(await MockNativeApi.create());
+  // M0：io → 真实 Rust 引擎；web 预览 → mock（条件注册，§11.1）。
+  Native.register(await createNativeApi());
   _registerAssetLicenses();
   runApp(const WinSshApp());
 }

@@ -1,0 +1,5 @@
+# flutter_rust_bridge codegen 配置（frb 2.13.0）。
+# 运行：flutter_rust_bridge_codegen generate（仓库根目录）。
+rust_input: crate::api
+rust_root: rust/
+dart_output: lib/native/frb
