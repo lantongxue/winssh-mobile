@@ -46,11 +46,21 @@ class HostsPage extends StatelessWidget {
           label: 'hosts.sftpOnly'.tr,
           icon: AppIcons.folder,
           onTap: () async {
-            final entry =
-                await Get.find<SessionsController>().connect(h);
+            final entry = await Get.find<SessionsController>().connect(h);
             shell.openSftp(entry.id);
           },
         ),
+      AppMenuEntry(
+        id: 'star',
+        label: hosts.isStarred(h.id) ? 'hosts.unstar'.tr : 'hosts.star'.tr,
+        icon: AppIcons.star,
+        onTap: () async {
+          await hosts.toggleStar(h.id);
+          AppToast.success(
+            hosts.isStarred(h.id) ? 'hosts.starred'.tr : 'hosts.unstarred'.tr,
+          );
+        },
+      ),
       AppMenuEntry(
         id: 'edit',
         label: 'common.edit'.tr,
@@ -62,9 +72,7 @@ class HostsPage extends StatelessWidget {
         label: 'hosts.duplicate'.tr,
         icon: AppIcons.copy,
         onTap: () async {
-          await hosts.create(
-            h.copyWith(id: '', name: '${h.displayName} copy'),
-          );
+          await hosts.create(h.copyWith(id: '', name: '${h.displayName} copy'));
           AppToast.success('hosts.duplicated'.tr);
         },
       ),
@@ -173,6 +181,26 @@ class HostsPage extends StatelessWidget {
                     builder: (itemContext) => AppListItem(
                       height: 64,
                       title: h.displayName,
+                      titleWidget: Row(
+                        children: [
+                          if (hosts.isStarred(h.id)) ...[
+                            AppIcon(
+                              AppIcons.star,
+                              size: AppIconSize.sm,
+                              color: t.warning,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              h.displayName,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
                       subtitleWidget: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -206,4 +234,3 @@ class HostsPage extends StatelessWidget {
     );
   }
 }
-

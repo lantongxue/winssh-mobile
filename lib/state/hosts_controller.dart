@@ -13,6 +13,7 @@ class HostsController extends GetxController {
   final hosts = <HostRow>[].obs;
   final query = ''.obs;
   final loading = false.obs;
+  final starred = <String>{}.obs;
 
   final Map<String, int> _lastConnected = {};
   SharedPreferences? _prefs;
@@ -32,19 +33,19 @@ class HostsController extends GetxController {
     // 「每次询问」标记以 settings app.prompt_hosts 为准（§6.2）。
     final promptIds = await _promptHostIds();
     hosts.assignAll(
-      rows.map(
-        (h) => h.copyWith(promptEveryTime: promptIds.contains(h.id)),
-      ),
+      rows.map((h) => h.copyWith(promptEveryTime: promptIds.contains(h.id))),
     );
     for (final h in hosts) {
-      _lastConnected[h.id] =
-          _prefs!.getInt('host.last_connected.${h.id}') ?? 0;
+      _lastConnected[h.id] = _prefs!.getInt('host.last_connected.${h.id}') ?? 0;
     }
+    starred.assignAll(await _starredHostIds());
     loading.value = false;
   }
 
   Future<Set<String>> _promptHostIds() async {
-    final raw = await Native.instance.settings.get(SettingsController.kPromptHosts);
+    final raw = await Native.instance.settings.get(
+      SettingsController.kPromptHosts,
+    );
     if (raw == null || raw.isEmpty) return {};
     try {
       return (jsonDecode(raw) as List).cast<String>().toSet();
@@ -75,6 +76,10 @@ class HostsController extends GetxController {
           h.user.toLowerCase().contains(q);
     }).toList();
     list.sort((a, b) {
+      // 收藏置顶（§5.1 P1），其余按最近连接倒序、再按名称。
+      final sa = starred.contains(a.id);
+      final sb = starred.contains(b.id);
+      if (sa != sb) return sa ? -1 : 1;
       final la = _lastConnected[a.id] ?? 0;
       final lb = _lastConnected[b.id] ?? 0;
       if (la != lb) return lb.compareTo(la);
@@ -93,6 +98,31 @@ class HostsController extends GetxController {
   int? lastConnectedMs(String id) {
     final ms = _lastConnected[id] ?? 0;
     return ms == 0 ? null : ms;
+  }
+
+  bool isStarred(String id) => starred.contains(id);
+
+  /// 收藏切换：App 侧元数据，存 settings app.starred_hosts（§5.1 收藏口径）。
+  Future<void> toggleStar(String id) async {
+    final ids = await _starredHostIds();
+    if (!ids.remove(id)) ids.add(id);
+    await Native.instance.settings.set(
+      SettingsController.kStarredHosts,
+      jsonEncode(ids.toList()),
+    );
+    starred.assignAll(ids);
+  }
+
+  Future<Set<String>> _starredHostIds() async {
+    final raw = await Native.instance.settings.get(
+      SettingsController.kStarredHosts,
+    );
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      return (jsonDecode(raw) as List).cast<String>().toSet();
+    } catch (_) {
+      return {};
+    }
   }
 
   Future<HostRow> create(HostRow draft) async {
@@ -126,6 +156,13 @@ class HostsController extends GetxController {
       SettingsController.kPromptHosts,
       jsonEncode(ids.toList()),
     );
+    final starredIds = await _starredHostIds();
+    if (starredIds.remove(id)) {
+      await Native.instance.settings.set(
+        SettingsController.kStarredHosts,
+        jsonEncode(starredIds.toList()),
+      );
+    }
     await load();
   }
 
@@ -136,4 +173,3 @@ class HostsController extends GetxController {
     hosts.refresh();
   }
 }
-

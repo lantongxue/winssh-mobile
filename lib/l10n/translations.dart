@@ -45,6 +45,10 @@ class AppTranslations extends Translations {
     'hosts.sftpOnly': '仅 SFTP',
     'hosts.duplicate': '复制配置',
     'hosts.duplicated': '已复制主机配置',
+    'hosts.star': '收藏',
+    'hosts.unstar': '取消收藏',
+    'hosts.starred': '已收藏',
+    'hosts.unstarred': '已取消收藏',
     'hosts.deleteTitle': '删除主机',
     'hosts.deleteMessage':
         '将删除「@name」及其保存的密码/口令，无法恢复。已信任的主机密钥记录会保留。',
@@ -291,6 +295,10 @@ class AppTranslations extends Translations {
     'hosts.sftpOnly': 'SFTP only',
     'hosts.duplicate': 'Duplicate',
     'hosts.duplicated': 'Host duplicated',
+    'hosts.star': 'Star',
+    'hosts.unstar': 'Unstar',
+    'hosts.starred': 'Starred',
+    'hosts.unstarred': 'Unstarred',
     'hosts.deleteTitle': 'Delete host',
     'hosts.deleteMessage':
         'This deletes "@name" and its saved password/passphrase. Trusted host key records are kept.',

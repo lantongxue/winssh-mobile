@@ -502,6 +502,11 @@ type Route =
 - 空态、搜索无结果态分别给文案与动作。
 - [+] → push 主机编辑器。
 
+> **收藏存储口径（2026-11-27）**：桌面端无主机级星标列（`hosts.favorites` 是 SFTP
+> 收藏夹的远端目录 JSON，不可挪用）。主机收藏为 App 侧元数据，存 settings 键
+> `app.starred_hosts`（host id 的 JSON 数组，沿用 `app.prompt_hosts` 口径）：随备份
+> 往返、桌面端原样保留未知键。收藏置顶，其余按最近连接倒序。
+
 ### 5.2 主机编辑器（host-edit）
 
 ```
