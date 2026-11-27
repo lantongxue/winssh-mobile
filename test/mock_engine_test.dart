@@ -125,34 +125,6 @@ void main() {
       s.dispose();
     });
 
-    test('user otp drives keyboard-interactive (§5.3)', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
-      final s = await api.ssh.connect(const ConnectOptions(
-        host: 'otp.example.com',
-        port: 22,
-        username: 'otp',
-      ));
-      final states = <SessionState>[];
-      final auths = <AuthEvent>[];
-      InteractiveEvent? iv;
-      s.onState.listen((e) => states.add(e.state));
-      s.onAuth.listen(auths.add);
-      s.onInteractive.listen((e) => iv = e);
-      await waitUntil(() => states.contains(SessionState.hostkey));
-      await s.respondHostKey(true);
-      await waitUntil(() => iv != null);
-      expect(iv!.prompts, hasLength(1));
-      expect(iv!.prompts.first.echo, isTrue);
-
-      await s.respondInteractive(['abc']);
-      await waitUntil(() => auths.any((a) => a.failure != null));
-      expect(auths.last.failure, '验证码错误');
-
-      await s.respondInteractive(['123456']);
-      await waitUntil(() => states.contains(SessionState.ready));
-      s.dispose();
-    });
-
     test('key auth: wrong passphrase fails, valid key passes', () async {
       final api = MockNativeApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(

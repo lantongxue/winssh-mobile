@@ -36,7 +36,7 @@ schema、同一备份容器），用户在桌面攒下的主机、凭据、信�
 
 ### 1.2 V1 目标（按优先级）
 
-1. **连得上**：密码 / 私钥 / keyboard-interactive 三种认证，主机密钥指纹校验，断线可感知、可重连。
+1. **连得上**：密码 / 私钥两种认证（与桌面端一致），主机密钥指纹校验，断线可感知、可重连。
 2. **敲得爽**：完整 VT 终端仿真、中文输入、手机键盘上方的功能键扩展栏（Esc/Ctrl/Tab/方向键）。
 3. **传得明白**：SFTP 浏览、上传、下载、基本文件操作，传输进度可见、可取消、完成可分享。
 
@@ -82,7 +82,7 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 **SSH 终端**
 - 连接状态机：连接中 → 主机密钥确认 → 认证 → 就绪 / 失败，全程可见
 - 主机密钥 TOFU：首次连接展示 SHA256 指纹确认；密钥变更红色警告（默认拒绝）
-- 认证：密码、私钥（+口令）、keyboard-interactive（服务器驱动的问答，覆盖 OTP/2FA）
+- 认证：密码、私钥（+口令）——与桌面端一致；keyboard-interactive（OTP/2FA）不在 V1 范围（见 5.3 收敛决策）
 - 终端：xterm.dart（自维护 fork）原生 VT 组件（1000 行回滚、ANSI 16/256/24bit 色、光标、响铃；数据流要求见 3.4）
 - 键盘扩展栏：Esc、Tab、Ctrl（粘滞）、Alt（粘滞）、方向键、常用符号、粘贴、收起键盘
 - 窗口尺寸自适应（onResize → SSH window-change）
@@ -252,10 +252,9 @@ class SshSession {
 
   /** 主机密钥事件后调用：信任（写入 trusted_hosts 表）或拒绝（断开） */
   respondHostKey(trust: boolean): void;
-  /** 认证：三选一，按 "auth" 事件给出的可用方法调用 */
+  /** 认证：二选一，按 "auth" 事件给出的可用方法调用 */
   authPassword(password: string): Promise<void>;
   authKey(privateKeyPem: string, passphrase?: string): Promise<void>;
-  respondInteractive(answers: string[]): Promise<void>;
 
   /** shell channel（认证就绪后） */
   openShell(cols: number, rows: number): Promise<void>;
@@ -273,12 +272,8 @@ class SshSession {
     keyType: string; fingerprintSha256: string;
   }) => void): () => void;
   on(e: "auth", cb: (v: {
-    methods: ("password" | "publickey" | "keyboard-interactive")[];
+    methods: ("password" | "publickey")[];
     failure?: string;          // 上一次尝试失败原因
-  }) => void): () => void;
-  on(e: "interactive", cb: (v: {
-    name: string; instruction: string;
-    prompts: { prompt: string; echo: boolean }[];
   }) => void): () => void;
   on(e: "state", cb: (v: { state: SessionState; reason?: string }) => void): () => void;
   on(e: "data", cb: (v: { data: string }) => void): () => void;
@@ -560,7 +555,6 @@ connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ 
      └─→ auth：
           ├ profile 有保存凭据 → 自动尝试（密码或私钥）
           ├ 无凭据 / 自动失败 → 内联认证卡片
-          ├ keyboard-interactive → 内联问答表单（服务器 prompts）
           └ 全部失败 → failed（原因 + 重试）
 ```
 
@@ -580,9 +574,12 @@ connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ 
 └─────────────────────────────────
 ```
 
-- keyboard-interactive：按服务器 prompts 渲染 1..n 个输入框（`echo:false` → 密码框），
-  标题/说明来自服务器（name/instruction），OTP 场景即单框问答。
 - 私钥口令：同上单框卡片。
+
+> **认证方式收敛决策（2026-11-27）**：与桌面端 winssh-pro 对齐，V1 仅密码 / 私钥
+> 两种认证。keyboard-interactive（服务器驱动问答，OTP/2FA）移出 V1 范围——
+> 仅 k-i 的服务器在 none 探路阶段明确失败（Failed，原因注明不支持）；引擎/UI 的
+> k-i 实现已随之移除（桥接 respondInteractive / Interactive 事件 / 问答卡片均撤除）。
 - 认证成功后卡片消失，`openShell` → 终端就绪，Haptics.notification("success")（轻）。
 
 **主机密钥确认**（Dialog，role=alertdialog）：
@@ -1027,7 +1024,6 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
  → 事件 auth{methods}：
      hosts 行有凭据 → authPassword/authKey（凭据随库，6.3）
      否则 → 认证卡片 → 用户提交
-     keyboard-interactive → 事件 interactive → 问答表单 → respondInteractive
  → 事件 state=ready → openShell(cols,rows)（Terminal 首帧 onResize 给出）
  → 事件 data 流 → Terminal.write
 ```
@@ -1120,7 +1116,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 
 ### 11.2 V1 验收清单（DoD）
 
-- [ ] 三种认证方式对 OpenSSH ≥ 8.x 全部连通；keyboard-interactive OTP 场景可用
+- [ ] 两种认证方式（密码 / 私钥）对 OpenSSH ≥ 8.x 全部连通
 - [ ] 首次连接指纹确认、密钥变更警告路径正确
 - [ ] 中文输入、Ctrl+C/Ctrl+D、方向键历史、vim/htop 全屏应用正常
 - [ ] `yes` 洪水 60s UI 不掉帧（帧率监测）；100MB 上传/下载成功且可取消

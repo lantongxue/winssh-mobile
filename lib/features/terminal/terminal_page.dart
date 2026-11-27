@@ -28,31 +28,31 @@ class TerminalPage extends StatelessWidget {
   const TerminalPage({super.key});
 
   TerminalTheme _terminalTheme(AppTokens t) => TerminalTheme(
-        cursor: TerminalPalette.cursor,
-        selectionCursor: TerminalPalette.cursor,
-        selection: TerminalPalette.selection,
-        foreground: TerminalPalette.foreground,
-        background: TerminalPalette.background,
-        black: TerminalPalette.black,
-        white: TerminalPalette.white,
-        red: TerminalPalette.red,
-        green: TerminalPalette.green,
-        yellow: TerminalPalette.yellow,
-        blue: TerminalPalette.blue,
-        magenta: TerminalPalette.magenta,
-        cyan: TerminalPalette.cyan,
-        brightBlack: TerminalPalette.brightBlack,
-        brightRed: TerminalPalette.brightRed,
-        brightGreen: TerminalPalette.brightGreen,
-        brightYellow: TerminalPalette.brightYellow,
-        brightBlue: TerminalPalette.brightBlue,
-        brightMagenta: TerminalPalette.brightMagenta,
-        brightCyan: TerminalPalette.brightCyan,
-        brightWhite: TerminalPalette.brightWhite,
-        searchHitBackground: t.primary.withValues(alpha: 0.3),
-        searchHitBackgroundCurrent: t.primary.withValues(alpha: 0.5),
-        searchHitForeground: TerminalPalette.foreground,
-      );
+    cursor: TerminalPalette.cursor,
+    selectionCursor: TerminalPalette.cursor,
+    selection: TerminalPalette.selection,
+    foreground: TerminalPalette.foreground,
+    background: TerminalPalette.background,
+    black: TerminalPalette.black,
+    white: TerminalPalette.white,
+    red: TerminalPalette.red,
+    green: TerminalPalette.green,
+    yellow: TerminalPalette.yellow,
+    blue: TerminalPalette.blue,
+    magenta: TerminalPalette.magenta,
+    cyan: TerminalPalette.cyan,
+    brightBlack: TerminalPalette.brightBlack,
+    brightRed: TerminalPalette.brightRed,
+    brightGreen: TerminalPalette.brightGreen,
+    brightYellow: TerminalPalette.brightYellow,
+    brightBlue: TerminalPalette.brightBlue,
+    brightMagenta: TerminalPalette.brightMagenta,
+    brightCyan: TerminalPalette.brightCyan,
+    brightWhite: TerminalPalette.brightWhite,
+    searchHitBackground: t.primary.withValues(alpha: 0.3),
+    searchHitBackgroundCurrent: t.primary.withValues(alpha: 0.5),
+    searchHitForeground: TerminalPalette.foreground,
+  );
 
   void _showMenu(BuildContext context, TerminalController c) {
     final ready = c.entry.state.value == SessionState.ready;
@@ -233,63 +233,65 @@ class _StateOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final t = context.tokens;
-    final state = c.entry.state.value;
-    switch (state) {
-      case SessionState.ready:
-      case SessionState.disconnected:
-        return const SizedBox.shrink();
-      case SessionState.connecting:
-      case SessionState.hostkey:
-        return _CenterMessage(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppSpinner(color: t.primary),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                TerminalController.stateLabelOf(state),
-                style: TextStyle(
-                  fontSize: AppFontSize.secondary,
-                  color: t.terminalFg,
+    // 独立 Obx：认证失败更新时 state 不变（auth→auth），父级 Obx
+    // 只读 state 不会重建；auth 分支经 showAuthCard 订阅挑战值，
+    // 失败文案才及时渲染（M0 认证走查发现）。
+    return Obx(() {
+      final state = c.entry.state.value;
+      switch (state) {
+        case SessionState.ready:
+        case SessionState.disconnected:
+          return const SizedBox.shrink();
+        case SessionState.connecting:
+        case SessionState.hostkey:
+          return _CenterMessage(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppSpinner(color: t.primary),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  TerminalController.stateLabelOf(state),
+                  style: TextStyle(
+                    fontSize: AppFontSize.secondary,
+                    color: t.terminalFg,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      case SessionState.auth:
-        if (c.showInteractiveCard) return _InteractiveCard(controller: c);
-        if (c.showAuthCard) return _AuthCard(controller: c);
-        return _CenterMessage(
-          child: AppSpinner(color: t.primary),
-        );
-      case SessionState.failed:
-        return _CenterMessage(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(AppIcons.circleAlert, size: 32, color: t.destructive),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'session.failedMessage'.trParams({
-                  'reason': c.entry.reason.value ?? '',
-                }),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: AppFontSize.secondary,
-                  color: t.terminalFg,
+              ],
+            ),
+          );
+        case SessionState.auth:
+          if (c.showAuthCard) return _AuthCard(controller: c);
+          return _CenterMessage(child: AppSpinner(color: t.primary));
+        case SessionState.failed:
+          return _CenterMessage(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcon(AppIcons.circleAlert, size: 32, color: t.destructive),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'session.failedMessage'.trParams({
+                    'reason': c.entry.reason.value ?? '',
+                  }),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: AppFontSize.secondary,
+                    color: t.terminalFg,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AppButton(
-                label: 'session.retry'.tr,
-                icon: AppIcons.refresh,
-                size: AppButtonSize.sm,
-                onPressed: c.reconnect,
-              ),
-            ],
-          ),
-        );
-    }
+                const SizedBox(height: AppSpacing.lg),
+                AppButton(
+                  label: 'session.retry'.tr,
+                  icon: AppIcons.refresh,
+                  size: AppButtonSize.sm,
+                  onPressed: c.reconnect,
+                ),
+              ],
+            ),
+          );
+      }
+    });
   }
 }
 
@@ -347,18 +349,22 @@ class _AuthCard extends StatelessWidget {
                   autofocus: true,
                   onSubmitted: (_) => c.submitAuth(),
                 ),
-                Obx(() => AppCheckboxLabel(
-                      value: c.savePassword.value,
-                      label: 'edit.savePassword'.tr,
-                      onChanged: (v) => c.savePassword.value = v,
-                    )),
+                Obx(
+                  () => AppCheckboxLabel(
+                    value: c.savePassword.value,
+                    label: 'edit.savePassword'.tr,
+                    onChanged: (v) => c.savePassword.value = v,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.sm),
-                Obx(() => AppButton(
-                      label: 'session.connect'.tr,
-                      expanded: true,
-                      loading: c.authBusy.value,
-                      onPressed: c.submitAuth,
-                    )),
+                Obx(
+                  () => AppButton(
+                    label: 'session.connect'.tr,
+                    expanded: true,
+                    loading: c.authBusy.value,
+                    onPressed: c.submitAuth,
+                  ),
+                ),
                 if (failure != null) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(
@@ -369,66 +375,6 @@ class _AuthCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// keyboard-interactive 问答表单（服务器 prompts 驱动，§5.3）。
-class _InteractiveCard extends StatelessWidget {
-  const _InteractiveCard({required this.controller});
-
-  final TerminalController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = controller;
-    final challenge = c.entry.interactiveChallenge.value!;
-    return _CenterMessage(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: AppSurface(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  challenge.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (challenge.instruction.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    challenge.instruction,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                for (var i = 0; i < challenge.prompts.length; i++) ...[
-                  AppTextField(
-                    controller: c.interactiveCtrls[i],
-                    label: challenge.prompts[i].prompt,
-                    secure: !challenge.prompts[i].echo,
-                    keyboardType: challenge.prompts[i].echo
-                        ? TextInputType.number
-                        : null,
-                    autofocus: i == 0,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-                Obx(() => AppButton(
-                      label: 'session.connect'.tr,
-                      expanded: true,
-                      loading: c.interactiveBusy.value,
-                      onPressed: c.submitInteractive,
-                    )),
               ],
             ),
           ),

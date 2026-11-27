@@ -9,10 +9,8 @@ import 'settings_controller.dart';
 
 /// 会话条目：会话是全局对象，页面只是视图（§4.3）。
 class SessionEntry {
-  SessionEntry({
-    required this.host,
-    required this.session,
-  }) : createdAt = DateTime.now();
+  SessionEntry({required this.host, required this.session})
+    : createdAt = DateTime.now();
 
   final HostRow host;
   final SshSessionApi session;
@@ -22,7 +20,6 @@ class SessionEntry {
   final reason = RxnString();
   final hostKeyChallenge = Rxn<HostKeyEvent>();
   final authChallenge = Rxn<AuthEvent>();
-  final interactiveChallenge = Rxn<InteractiveEvent>();
   final terminalTitle = RxnString();
 
   String get id => session.id;
@@ -112,7 +109,6 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
         if (change.state == SessionState.ready) {
           entry.hostKeyChallenge.value = null;
           entry.authChallenge.value = null;
-          entry.interactiveChallenge.value = null;
           Get.find<HostsController>().recordConnect(entry.host.id);
         }
         if (change.state == SessionState.connecting) {
@@ -125,7 +121,6 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
         entry.authChallenge.value = e;
         _maybeAutoAuth(entry, e);
       }),
-      s.onInteractive.listen((e) => entry.interactiveChallenge.value = e),
       s.onExit.listen((_) {
         entry.state.value = SessionState.disconnected;
         entry.reason.value = 'exit';
@@ -170,9 +165,6 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     }
     await entry.session.authPassword(password);
   }
-
-  Future<void> submitInteractive(SessionEntry entry, List<String> answers) =>
-      entry.session.respondInteractive(answers);
 
   Future<void> reconnect(SessionEntry entry) {
     entry.autoAuthTried = false;

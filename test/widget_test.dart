@@ -256,4 +256,44 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2200));
     await tester.pump(const Duration(milliseconds: 300));
   });
+
+  // 认证失败反馈回归：失败到达时 state 不变（auth→auth），_StateOverlay
+  // 须独立订阅挑战值才会重建渲染「Last failure」（M0 认证走查发现的 bug）。
+  testWidgets('compact: wrong password shows failure feedback then retries',
+      (tester) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Demo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(AppButton, 'Trust & continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Server requires authentication'), findsOneWidget);
+
+    // 空口令 → mock 判失败 → 卡片须即时渲染失败文案（state 仍 auth）。
+    await tester.tap(find.widgetWithText(AppButton, 'Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Last failure:'), findsOneWidget);
+    expect(find.text('Server requires authentication'), findsOneWidget);
+
+    // 正确口令 → ready。
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppTextField),
+        matching: find.byType(TextField),
+      ),
+      'secret',
+    );
+    await tester.tap(find.widgetWithText(AppButton, 'Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Connected'), findsOneWidget);
+  });
 }

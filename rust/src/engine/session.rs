@@ -22,8 +22,8 @@ use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::Instant;
 
 use crate::api::types::{
-    AuthMethodKind, ConnectOptions, EngineError, HostKeyStatusKind, InteractivePrompt,
-    SessionEvent, SessionStateKind,
+    AuthMethodKind, ConnectOptions, EngineError, HostKeyStatusKind, SessionEvent,
+    SessionStateKind,
 };
 use crate::engine::utf8::{Backlog, Utf8Framer};
 use crate::engine::{next_id, store};
@@ -41,7 +41,6 @@ enum Command {
     RespondHostKey(bool),
     AuthPassword(String),
     AuthKey { pem: String, passphrase: Option<String> },
-    RespondInteractive(Vec<String>),
     OpenShell { cols: u32, rows: u32 },
     Write(Vec<u8>),
     Resize { cols: u32, rows: u32 },
@@ -182,10 +181,6 @@ impl Session {
         passphrase: Option<String>,
     ) -> Result<(), EngineError> {
         self.send(Command::AuthKey { pem, passphrase }).await
-    }
-
-    pub async fn respond_interactive(&self, answers: Vec<String>) -> Result<(), EngineError> {
-        self.send(Command::RespondInteractive(answers)).await
     }
 
     pub async fn open_shell(&self, cols: u32, rows: u32) -> Result<(), EngineError> {
@@ -478,26 +473,24 @@ async fn dial(
     Ok(handle)
 }
 
-fn map_methods(methods: &MethodSet) -> Vec<AuthMethodKind> {
+/// 归一对端剩余认证方法为本版本支持的子集（密码/私钥，§5.3 收敛）。
+/// 仅给不支持的方法（如 keyboard-interactive）→ Err：明确失败，不静默挂起；
+/// 剩余列表为空（异常情形）→ 乐观按密码/私钥展示，尝试以对端答复为准。
+fn usable_methods(remaining: &MethodSet) -> Result<Vec<AuthMethodKind>, &'static str> {
     let mut out = Vec::new();
-    if methods.contains(&MethodKind::Password) {
+    if remaining.contains(&MethodKind::Password) {
         out.push(AuthMethodKind::Password);
     }
-    if methods.contains(&MethodKind::PublicKey) {
+    if remaining.contains(&MethodKind::PublicKey) {
         out.push(AuthMethodKind::Publickey);
     }
-    if methods.contains(&MethodKind::KeyboardInteractive) {
-        out.push(AuthMethodKind::KeyboardInteractive);
-    }
     if out.is_empty() {
-        // 对端没给剩余方法（异常情形）：按全量展示，尝试时以对端答复为准。
-        out.extend([
-            AuthMethodKind::Password,
-            AuthMethodKind::Publickey,
-            AuthMethodKind::KeyboardInteractive,
-        ]);
+        if remaining.contains(&MethodKind::KeyboardInteractive) {
+            return Err("服务器仅支持 keyboard-interactive 认证，本版本暂不支持（仅密码/私钥）");
+        }
+        out.extend([AuthMethodKind::Password, AuthMethodKind::Publickey]);
     }
-    out
+    Ok(out)
 }
 
 async fn auth_phase(
@@ -508,11 +501,7 @@ async fn auth_phase(
 ) -> AuthOutcome {
     shared.emit_state(SessionStateKind::Auth, None).await;
     let user = opts.username.clone();
-    let mut last_methods = vec![
-        AuthMethodKind::Password,
-        AuthMethodKind::Publickey,
-        AuthMethodKind::KeyboardInteractive,
-    ];
+    let mut last_methods = vec![AuthMethodKind::Password, AuthMethodKind::Publickey];
 
     // none 探路：拿对端允许的认证方法（§5.3 认证卡片依据）。
     match handle.authenticate_none(user.clone()).await {
@@ -520,22 +509,16 @@ async fn auth_phase(
         Ok(AuthResult::Failure {
             remaining_methods, ..
         }) => {
-            last_methods = map_methods(&remaining_methods);
-            if last_methods == [AuthMethodKind::KeyboardInteractive] {
-                // 仅 k-i（OTP 场景）：直接发问答，UI 无显式 k-i 入口。
-                match start_interactive(&mut handle, &user, shared).await {
-                    Ok(Some(())) => return AuthOutcome::Ready(handle),
-                    Ok(None) => {}
-                    Err(error) => return AuthOutcome::Failed(format!("{error}")),
-                }
-            } else {
-                shared
-                    .emit(SessionEvent::Auth {
-                        methods: last_methods.clone(),
-                        failure: None,
-                    })
-                    .await;
-            }
+            last_methods = match usable_methods(&remaining_methods) {
+                Ok(m) => m,
+                Err(reason) => return AuthOutcome::Failed(reason.into()),
+            };
+            shared
+                .emit(SessionEvent::Auth {
+                    methods: last_methods.clone(),
+                    failure: None,
+                })
+                .await;
         }
         Ok(_) => {}
         Err(error) => return AuthOutcome::Failed(format!("认证探测失败: {error}")),
@@ -565,23 +548,16 @@ async fn auth_phase(
                     Ok(AuthResult::Failure {
                         remaining_methods, ..
                     }) => {
-                        last_methods = map_methods(&remaining_methods);
-                        if last_methods == [AuthMethodKind::KeyboardInteractive] {
-                            match start_interactive(&mut handle, &user, shared).await {
-                                Ok(Some(())) => return AuthOutcome::Ready(handle),
-                                Ok(None) => {}
-                                Err(error) => {
-                                    return AuthOutcome::Failed(format!("{error}"));
-                                }
-                            }
-                        } else {
-                            shared
-                                .emit(SessionEvent::Auth {
-                                    methods: last_methods.clone(),
-                                    failure: Some("password".into()),
-                                })
-                                .await;
-                        }
+                        last_methods = match usable_methods(&remaining_methods) {
+                            Ok(m) => m,
+                            Err(reason) => return AuthOutcome::Failed(reason.into()),
+                        };
+                        shared
+                            .emit(SessionEvent::Auth {
+                                methods: last_methods.clone(),
+                                failure: Some("password".into()),
+                            })
+                            .await;
                     }
                     Ok(_) => {}
                     Err(error) => {
@@ -625,7 +601,10 @@ async fn auth_phase(
                     Ok(AuthResult::Failure {
                         remaining_methods, ..
                     }) => {
-                        last_methods = map_methods(&remaining_methods);
+                        last_methods = match usable_methods(&remaining_methods) {
+                            Ok(m) => m,
+                            Err(reason) => return AuthOutcome::Failed(reason.into()),
+                        };
                         shared
                             .emit(SessionEvent::Auth {
                                 methods: last_methods.clone(),
@@ -639,103 +618,9 @@ async fn auth_phase(
                     }
                 }
             }
-            Command::RespondInteractive(answers) => {
-                match handle
-                    .authenticate_keyboard_interactive_respond(answers)
-                    .await
-                {
-                    Ok(russh::client::KeyboardInteractiveAuthResponse::Success) => {
-                        return AuthOutcome::Ready(handle);
-                    }
-                    Ok(russh::client::KeyboardInteractiveAuthResponse::InfoRequest {
-                        name,
-                        instructions,
-                        prompts,
-                    }) => {
-                        emit_interactive(shared, name, instructions, prompts).await;
-                    }
-                    Ok(russh::client::KeyboardInteractiveAuthResponse::Failure {
-                        remaining_methods,
-                        ..
-                    }) => {
-                        last_methods = map_methods(&remaining_methods);
-                        shared
-                            .emit(SessionEvent::Auth {
-                                methods: last_methods.clone(),
-                                failure: Some("interactive".into()),
-                            })
-                            .await;
-                        // 仅 k-i 剩余：自动重发问答（UI 无显式 k-i 入口）。
-                        if last_methods == [AuthMethodKind::KeyboardInteractive] {
-                            match start_interactive(&mut handle, &user, shared).await {
-                                Ok(Some(())) => return AuthOutcome::Ready(handle),
-                                Ok(None) => {}
-                                Err(error) => {
-                                    return AuthOutcome::Failed(format!("{error}"));
-                                }
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        return AuthOutcome::Failed(format!("问答认证失败: {error}"));
-                    }
-                }
-            }
             _ => {}
         }
     }
-}
-
-/// 发起 keyboard-interactive。Ok(Some(())) = 直接成功；Ok(None) = 已发问答/失败事件。
-async fn start_interactive(
-    handle: &mut Handle<EngineHandler>,
-    user: &str,
-    shared: &Arc<Shared>,
-) -> Result<Option<()>, russh::Error> {
-    match handle
-        .authenticate_keyboard_interactive_start(user.to_owned(), None)
-        .await?
-    {
-        russh::client::KeyboardInteractiveAuthResponse::Success => Ok(Some(())),
-        russh::client::KeyboardInteractiveAuthResponse::InfoRequest {
-            name,
-            instructions,
-            prompts,
-        } => {
-            emit_interactive(shared, name, instructions, prompts).await;
-            Ok(None)
-        }
-        russh::client::KeyboardInteractiveAuthResponse::Failure { .. } => {
-            shared
-                .emit(SessionEvent::Auth {
-                    methods: vec![AuthMethodKind::KeyboardInteractive],
-                    failure: Some("interactive".into()),
-                })
-                .await;
-            Ok(None)
-        }
-    }
-}
-
-async fn emit_interactive(
-    shared: &Arc<Shared>,
-    name: String,
-    instruction: String,
-    prompts: Vec<russh::client::Prompt>,
-) {
-    shared
-        .emit(SessionEvent::Interactive {
-            name,
-            instruction,
-            prompts: prompts
-                .into_iter()
-                .map(|p| InteractivePrompt {
-                    prompt: p.prompt,
-                    echo: p.echo,
-                })
-                .collect(),
-        })
-        .await;
 }
 
 async fn open_shell_channel(

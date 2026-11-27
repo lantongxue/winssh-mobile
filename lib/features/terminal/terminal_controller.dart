@@ -31,8 +31,6 @@ class TerminalController extends GetxController {
   final authPasswordCtrl = TextEditingController();
   final savePassword = false.obs;
   final authBusy = false.obs;
-  final interactiveBusy = false.obs;
-  final interactiveCtrls = <TextEditingController>[];
   final bannerVisible = false.obs;
 
   final StringBuffer _copyBuffer = StringBuffer();
@@ -47,8 +45,7 @@ class TerminalController extends GetxController {
       !entry.host.promptEveryTime &&
       ((entry.host.authMethod == 'password' &&
               entry.host.password.isNotEmpty) ||
-          (entry.host.authMethod == 'key' &&
-              entry.host.keyContent.isNotEmpty));
+          (entry.host.authMethod == 'key' && entry.host.keyContent.isNotEmpty));
 
   bool get showAuthCard {
     final challenge = entry.authChallenge.value;
@@ -56,10 +53,6 @@ class TerminalController extends GetxController {
         challenge != null &&
         (challenge.failure != null || !hasSavedCreds);
   }
-
-  bool get showInteractiveCard =>
-      entry.state.value == SessionState.auth &&
-      entry.interactiveChallenge.value != null;
 
   @override
   void onInit() {
@@ -83,10 +76,12 @@ class TerminalController extends GetxController {
       },
       onTitleChange: (t) => entry.terminalTitle.value = t,
     );
-    _subs.add(entry.session.onData.listen((data) {
-      terminal.write(data);
-      _appendCopy(data);
-    }));
+    _subs.add(
+      entry.session.onData.listen((data) {
+        terminal.write(data);
+        _appendCopy(data);
+      }),
+    );
     entry.session.backlog().then((text) {
       if (text.isNotEmpty) terminal.write(text);
     });
@@ -95,12 +90,17 @@ class TerminalController extends GetxController {
         if (e != null) _showHostKeyDialog(e);
       }),
       ever(entry.state, _onState),
-      ever(entry.interactiveChallenge, _rebuildInteractiveCtrls),
     ]);
-    _rebuildInteractiveCtrls(entry.interactiveChallenge.value);
     _onState(entry.state.value);
+    // onInit 经 Get.find 在 TerminalPage.build 内同步执行：此刻若 hostkey
+    // 挑战已到达（本地/低延迟服务器握手快于首帧），直接 showDialog 会在
+    // build 期间 push 路由 → setState during build 崩溃。延到帧后展示。
     if (entry.hostKeyChallenge.value != null) {
-      _showHostKeyDialog(entry.hostKeyChallenge.value!);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (isClosed) return;
+        final e = entry.hostKeyChallenge.value;
+        if (e != null) _showHostKeyDialog(e);
+      });
     }
   }
 
@@ -161,18 +161,6 @@ class TerminalController extends GetxController {
 
   void collapseKeyboard() => focusNode.unfocus();
 
-  void _rebuildInteractiveCtrls(InteractiveEvent? e) {
-    for (final c in interactiveCtrls) {
-      c.dispose();
-    }
-    interactiveCtrls.clear();
-    if (e != null) {
-      for (final _ in e.prompts) {
-        interactiveCtrls.add(TextEditingController());
-      }
-    }
-  }
-
   Future<void> submitAuth() async {
     authBusy.value = true;
     try {
@@ -183,18 +171,6 @@ class TerminalController extends GetxController {
       );
     } finally {
       authBusy.value = false;
-    }
-  }
-
-  Future<void> submitInteractive() async {
-    interactiveBusy.value = true;
-    try {
-      await sessions.submitInteractive(
-        entry,
-        interactiveCtrls.map((c) => c.text).toList(),
-      );
-    } finally {
-      interactiveBusy.value = false;
     }
   }
 
@@ -218,7 +194,10 @@ class TerminalController extends GetxController {
             const SizedBox(height: AppSpacing.md),
             Text(
               'session.hostkeyChangedMessage'.tr,
-              style: TextStyle(fontSize: AppFontSize.secondary, color: t.destructive),
+              style: TextStyle(
+                fontSize: AppFontSize.secondary,
+                color: t.destructive,
+              ),
             ),
           ] else
             Text(
@@ -247,9 +226,7 @@ class TerminalController extends GetxController {
                 iconSize: AppIconSize.sm,
                 tooltip: 'common.copy'.tr,
                 onPressed: () {
-                  Clipboard.setData(
-                    ClipboardData(text: e.fingerprintSha256),
-                  );
+                  Clipboard.setData(ClipboardData(text: e.fingerprintSha256));
                   AppToast.success('common.copied'.tr);
                 },
               ),
@@ -271,8 +248,7 @@ class TerminalController extends GetxController {
           label: changed
               ? 'session.hostkeyConnectAnyway'.tr
               : 'session.hostkeyTrust'.tr,
-          variant:
-              changed ? AppButtonVariant.danger : AppButtonVariant.primary,
+          variant: changed ? AppButtonVariant.danger : AppButtonVariant.primary,
           size: AppButtonSize.sm,
           onPressed: () {
             Navigator.of(ctx).pop();
@@ -298,38 +274,40 @@ class TerminalController extends GetxController {
     showAppSheet(
       context,
       title: 'session.fontSize'.tr,
-      child: Obx(() => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'root@prod-web-01:~# systemctl status nginx',
-                style: TextStyle(
-                  fontFamily: 'JetBrains Mono',
-                  fontFamilyFallback: const ['Noto Sans SC'],
-                  fontSize: settings.terminalFontSize.value,
-                  color: context.tokens.foreground,
-                ),
+      child: Obx(
+        () => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'root@prod-web-01:~# systemctl status nginx',
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontFamilyFallback: const ['Noto Sans SC'],
+                fontSize: settings.terminalFontSize.value,
+                color: context.tokens.foreground,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Text('10', style: Theme.of(context).textTheme.labelSmall),
-                  Expanded(
-                    child: Slider(
-                      value: settings.terminalFontSize.value,
-                      min: 10,
-                      max: 20,
-                      divisions: 10,
-                      label: '${settings.terminalFontSize.value.round()}pt',
-                      onChanged: settings.setTerminalFontSize,
-                    ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Text('10', style: Theme.of(context).textTheme.labelSmall),
+                Expanded(
+                  child: Slider(
+                    value: settings.terminalFontSize.value,
+                    min: 10,
+                    max: 20,
+                    divisions: 10,
+                    label: '${settings.terminalFontSize.value.round()}pt',
+                    onChanged: settings.setTerminalFontSize,
                   ),
-                  Text('20', style: Theme.of(context).textTheme.labelSmall),
-                ],
-              ),
-            ],
-          )),
+                ),
+                Text('20', style: Theme.of(context).textTheme.labelSmall),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -356,13 +334,13 @@ class TerminalController extends GetxController {
   }
 
   static String stateLabelOf(SessionState state) => switch (state) {
-        SessionState.ready => 'session.stateReady'.tr,
-        SessionState.connecting => 'session.stateConnecting'.tr,
-        SessionState.hostkey => 'session.stateHostkey'.tr,
-        SessionState.auth => 'session.stateAuth'.tr,
-        SessionState.disconnected => 'session.stateDisconnected'.tr,
-        SessionState.failed => 'session.stateFailed'.tr,
-      };
+    SessionState.ready => 'session.stateReady'.tr,
+    SessionState.connecting => 'session.stateConnecting'.tr,
+    SessionState.hostkey => 'session.stateHostkey'.tr,
+    SessionState.auth => 'session.stateAuth'.tr,
+    SessionState.disconnected => 'session.stateDisconnected'.tr,
+    SessionState.failed => 'session.stateFailed'.tr,
+  };
 
   @override
   void onClose() {
@@ -371,9 +349,6 @@ class TerminalController extends GetxController {
     }
     for (final w in _workers) {
       w.dispose();
-    }
-    for (final c in interactiveCtrls) {
-      c.dispose();
     }
     authPasswordCtrl.dispose();
     focusNode.dispose();
@@ -400,10 +375,7 @@ class _InfoRow extends StatelessWidget {
             child: Text(label, style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
           ),
         ],
       ),

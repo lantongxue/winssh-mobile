@@ -34,7 +34,6 @@ class EngineSshSession implements SshSessionApi {
 
   final _hostKey = StreamController<HostKeyEvent>.broadcast();
   final _auth = StreamController<AuthEvent>.broadcast();
-  final _interactive = StreamController<InteractiveEvent>.broadcast();
   final _state = StreamController<SessionStateChange>.broadcast();
   final _data = StreamController<String>.broadcast();
   final _exit = StreamController<int?>.broadcast();
@@ -46,8 +45,6 @@ class EngineSshSession implements SshSessionApi {
   Stream<HostKeyEvent> get onHostKey => _hostKey.stream;
   @override
   Stream<AuthEvent> get onAuth => _auth.stream;
-  @override
-  Stream<InteractiveEvent> get onInteractive => _interactive.stream;
   @override
   Stream<SessionStateChange> get onState => _state.stream;
   @override
@@ -78,18 +75,6 @@ class EngineSshSession implements SshSessionApi {
             failure: failure,
           ),
         );
-      case frb.SessionEvent_Interactive(
-        :final name,
-        :final instruction,
-        :final prompts,
-      ):
-        _interactive.add(
-          InteractiveEvent(
-            name: name,
-            instruction: instruction,
-            prompts: prompts.map(interactivePromptFromFrb).toList(),
-          ),
-        );
       case frb.SessionEvent_Data(:final data):
         _data.add(data);
       case frb.SessionEvent_Exit(:final code):
@@ -109,10 +94,6 @@ class EngineSshSession implements SshSessionApi {
   Future<void> authKey(String privateKeyPem, {String? passphrase}) => guard(
     () => _handle.authKey(privateKeyPem: privateKeyPem, passphrase: passphrase),
   );
-
-  @override
-  Future<void> respondInteractive(List<String> answers) =>
-      guard(() => _handle.respondInteractive(answers: answers));
 
   @override
   Future<void> openShell(int cols, int rows) =>
@@ -146,7 +127,6 @@ class EngineSshSession implements SshSessionApi {
   void _closeStreams() {
     _hostKey.close();
     _auth.close();
-    _interactive.close();
     _state.close();
     _data.close();
     _exit.close();

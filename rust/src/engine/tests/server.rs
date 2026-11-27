@@ -47,6 +47,11 @@ pub struct TestServer {
 
 impl TestServer {
     pub async fn start(opts: ServerOpts) -> Self {
+        Self::start_on(opts, 0).await
+    }
+
+    /// 固定端口启动（M0 走查夹具 m0_sshd 用；0 为随机端口）。
+    pub async fn start_on(opts: ServerOpts, port: u16) -> Self {
         let host_key = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
         let config = Arc::new(russh::server::Config {
             auth_rejection_time: Duration::from_millis(1),
@@ -55,7 +60,9 @@ impl TestServer {
             methods: opts.methods.clone(),
             ..Default::default()
         });
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
             loop {

@@ -139,9 +139,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedKey dco_decode_imported_key(dynamic raw);
 
   @protected
-  InteractivePrompt dco_decode_interactive_prompt(dynamic raw);
-
-  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -155,9 +152,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HostRow> dco_decode_list_host_row(dynamic raw);
-
-  @protected
-  List<InteractivePrompt> dco_decode_list_interactive_prompt(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -329,9 +323,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImportedKey sse_decode_imported_key(SseDeserializer deserializer);
 
   @protected
-  InteractivePrompt sse_decode_interactive_prompt(SseDeserializer deserializer);
-
-  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -349,11 +340,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HostRow> sse_decode_list_host_row(SseDeserializer deserializer);
-
-  @protected
-  List<InteractivePrompt> sse_decode_list_interactive_prompt(
-    SseDeserializer deserializer,
-  );
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -556,12 +542,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_imported_key(ImportedKey self, SseSerializer serializer);
 
   @protected
-  void sse_encode_interactive_prompt(
-    InteractivePrompt self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -584,12 +564,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_host_row(List<HostRow> self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_interactive_prompt(
-    List<InteractivePrompt> self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(

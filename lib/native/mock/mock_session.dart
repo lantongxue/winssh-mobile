@@ -9,8 +9,7 @@ import 'mock_store.dart';
 /// mock SSH 会话：完整状态机 + 回声 shell（M1 开发/测试用，
 /// 引擎接入后由 russh 实现替换，接口不变）。
 ///
-/// 演示约定：任意非空密码/私钥通过；用户名 `otp` 走 keyboard-interactive；
-/// 主机名 `changed.*` 模拟密钥变更高危路径。
+/// 演示约定：任意非空密码/私钥通过；主机名 `changed.*` 模拟密钥变更高危路径。
 class MockSshSession implements SshSessionApi {
   MockSshSession(this._store, this.options, this.id) {
     _start();
@@ -24,7 +23,6 @@ class MockSshSession implements SshSessionApi {
 
   final _hostKey = StreamController<HostKeyEvent>.broadcast();
   final _auth = StreamController<AuthEvent>.broadcast();
-  final _interactive = StreamController<InteractiveEvent>.broadcast();
   final _state = StreamController<SessionStateChange>.broadcast();
   final _data = StreamController<String>.broadcast();
   final _exit = StreamController<int?>.broadcast();
@@ -42,8 +40,6 @@ class MockSshSession implements SshSessionApi {
   Stream<HostKeyEvent> get onHostKey => _hostKey.stream;
   @override
   Stream<AuthEvent> get onAuth => _auth.stream;
-  @override
-  Stream<InteractiveEvent> get onInteractive => _interactive.stream;
   @override
   Stream<SessionStateChange> get onState => _state.stream;
   @override
@@ -66,9 +62,11 @@ class MockSshSession implements SshSessionApi {
 
   void _later(int ms, void Function() fn) {
     if (_disposed) return;
-    _timers.add(Timer(Duration(milliseconds: ms), () {
-      if (!_disposed) fn();
-    }));
+    _timers.add(
+      Timer(Duration(milliseconds: ms), () {
+        if (!_disposed) fn();
+      }),
+    );
   }
 
   void _emitState(SessionState state, {String? reason}) {
@@ -135,23 +133,9 @@ class MockSshSession implements SshSessionApi {
 
   void _toAuth() {
     _emitState(SessionState.auth);
-    if (options.username == 'otp') {
-      _interactive.add(
-        const InteractiveEvent(
-          name: 'keyboard-interactive',
-          instruction: 'Two-factor authentication',
-          prompts: [InteractivePrompt(prompt: 'Verification code: ', echo: true)],
-        ),
-      );
-      return;
-    }
     _auth.add(
       AuthEvent(
-        methods: const [
-          AuthMethodKind.password,
-          AuthMethodKind.publickey,
-          AuthMethodKind.keyboardInteractive,
-        ],
+        methods: const [AuthMethodKind.password, AuthMethodKind.publickey],
         failure: _lastFailure,
       ),
     );
@@ -181,28 +165,12 @@ class MockSshSession implements SshSessionApi {
     });
   }
 
-  @override
-  Future<void> respondInteractive(List<String> answers) async {
-    _later(350, () {
-      final code = answers.isEmpty ? '' : answers.first;
-      if (code.length == 6 && int.tryParse(code) != null) {
-        _ready();
-      } else {
-        _authFail('验证码错误');
-      }
-    });
-  }
-
   void _authFail(String reason) {
     _lastFailure = reason;
     _emitState(SessionState.auth);
     _auth.add(
       AuthEvent(
-        methods: const [
-          AuthMethodKind.password,
-          AuthMethodKind.publickey,
-          AuthMethodKind.keyboardInteractive,
-        ],
+        methods: const [AuthMethodKind.password, AuthMethodKind.publickey],
         failure: reason,
       ),
     );
@@ -262,7 +230,8 @@ class MockSshSession implements SshSessionApi {
     } else if (cmd == 'whoami') {
       out = options.username;
     } else if (cmd == 'uname' || cmd == 'uname -a') {
-      out = 'Linux $_shortHost 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux';
+      out =
+          'Linux $_shortHost 6.8.0-45-generic #45-Ubuntu SMP x86_64 GNU/Linux';
     } else if (cmd == 'clear') {
       _emitData('\x1b[2J\x1b[H$_prompt');
       return;
@@ -315,7 +284,6 @@ class MockSshSession implements SshSessionApi {
     _timers.clear();
     _hostKey.close();
     _auth.close();
-    _interactive.close();
     _state.close();
     _data.close();
     _exit.close();

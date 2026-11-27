@@ -38,7 +38,7 @@ impl SessionHandle {
         self.inner.id.clone()
     }
 
-    /// 事件单流：state/hostkey/auth/interactive/data/exit 保序。
+    /// 事件单流：state/hostkey/auth/data/exit 保序。
     #[flutter_rust_bridge::frb(sync)]
     pub fn events(&self, sink: StreamSink<SessionEvent>) {
         self.inner.attach_sink(sink);
@@ -58,10 +58,6 @@ impl SessionHandle {
         passphrase: Option<String>,
     ) -> Result<(), EngineError> {
         self.inner.auth_key(private_key_pem, passphrase).await
-    }
-
-    pub async fn respond_interactive(&self, answers: Vec<String>) -> Result<(), EngineError> {
-        self.inner.respond_interactive(answers).await
     }
 
     pub async fn open_shell(&self, cols: u32, rows: u32) -> Result<(), EngineError> {

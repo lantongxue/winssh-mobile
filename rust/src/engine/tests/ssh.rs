@@ -1,4 +1,4 @@
-//! SSH 状态机集成测试：TOFU（未知/变更/匹配/拒绝）、密码/公钥/问答认证、
+//! SSH 状态机集成测试：TOFU（未知/变更/匹配/拒绝）、密码/公钥认证、
 //! shell 回显与 backlog、reconnect 保 id 保 backlog、exit-status、probe。
 
 use russh::keys::{Algorithm, PrivateKey, ssh_key::LineEnding};
@@ -289,7 +289,7 @@ async fn wrong_password_emits_failure_then_retry_succeeds() {
 }
 
 #[tokio::test]
-async fn keyboard_interactive_auto_start_and_retry() {
+async fn keyboard_interactive_only_server_is_unsupported() {
     let _lock = test_lock().lock().await;
     let dir = tempfile::tempdir().unwrap();
     init_engine(dir.path()).await;
@@ -307,50 +307,28 @@ async fn keyboard_interactive_auto_start_and_retry() {
     })
     .await;
     session.respond_host_key(true).await.unwrap();
-    // 仅 k-i：引擎自动发起问答，无 Auth 卡片事件。
+    // 仅 k-i（§5.3 收敛移出 V1）：none 探路即明确失败，不发 Auth 卡片、不挂起。
     let events = collect_until(&mut rx, 8000, |e| {
-        matches!(e, SessionEvent::Interactive { .. })
+        is_state(e, SessionStateKind::Failed)
     })
     .await;
     assert!(
         !events.iter().any(|e| matches!(e, SessionEvent::Auth { .. })),
-        "仅 k-i 时不应先发 Auth 卡片"
+        "仅 k-i 时不应发 Auth 卡片（直接失败）"
     );
     match events.last().unwrap() {
-        SessionEvent::Interactive {
-            name,
-            prompts,
-            ..
-        } => {
-            assert_eq!(name, "OTP");
-            assert_eq!(prompts.len(), 1);
-            assert_eq!(prompts[0].prompt, "Code: ");
-            assert!(!prompts[0].echo);
+        SessionEvent::State { state, reason } => {
+            assert_eq!(*state, SessionStateKind::Failed);
+            assert!(
+                reason
+                    .as_deref()
+                    .unwrap_or("")
+                    .contains("keyboard-interactive"),
+                "失败原因应说明不支持的认证方式"
+            );
         }
         _ => unreachable!(),
     }
-
-    // 错答案 → failure 事件后自动重发问答。
-    session
-        .respond_interactive(vec!["000000".into()])
-        .await
-        .unwrap();
-    let events = collect_until(&mut rx, 8000, |e| {
-        matches!(e, SessionEvent::Interactive { .. })
-    })
-    .await;
-    assert!(
-        events.iter().any(|e| matches!(
-            e,
-            SessionEvent::Auth { failure: Some(f), .. } if f == "interactive"
-        )),
-        "错答案应先发 interactive failure"
-    );
-    session
-        .respond_interactive(vec!["123456".into()])
-        .await
-        .unwrap();
-    collect_until(&mut rx, 8000, |e| is_state(e, SessionStateKind::Ready)).await;
     session.dispose();
 }
 

@@ -54,7 +54,6 @@ HostKeyStatus hostKeyStatus(frb.HostKeyStatusKind k) => switch (k) {
 AuthMethodKind authMethodKind(frb.AuthMethodKind k) => switch (k) {
   frb.AuthMethodKind.password => AuthMethodKind.password,
   frb.AuthMethodKind.publickey => AuthMethodKind.publickey,
-  frb.AuthMethodKind.keyboardInteractive => AuthMethodKind.keyboardInteractive,
 };
 
 RemoteEntryKind remoteEntryKind(frb.RemoteEntryKind k) => switch (k) {
@@ -81,25 +80,26 @@ TransferState transferState(frb.TransferState s) => switch (s) {
 
 /// promptEveryTime 不在库列中（settings app.prompt_hosts 叠加，§6.2），
 /// 读出一律 false，由 hosts_controller 覆盖；create 回传保留调用方意图。
-HostRow hostRowFromFrb(frb.HostRow r, {bool promptEveryTime = false}) => HostRow(
-  id: r.id,
-  groupId: r.groupId,
-  name: r.name,
-  user: r.user,
-  hostname: r.hostname,
-  port: r.port,
-  platform: r.platform,
-  kind: r.kind,
-  authMethod: r.authMethod,
-  promptEveryTime: promptEveryTime,
-  password: r.password,
-  keyContent: r.keyContent,
-  keyPassphrase: r.keyPassphrase,
-  tags: r.tags,
-  sortOrder: r.sortOrder,
-  favorites: r.favorites,
-  passthrough: r.passthrough,
-);
+HostRow hostRowFromFrb(frb.HostRow r, {bool promptEveryTime = false}) =>
+    HostRow(
+      id: r.id,
+      groupId: r.groupId,
+      name: r.name,
+      user: r.user,
+      hostname: r.hostname,
+      port: r.port,
+      platform: r.platform,
+      kind: r.kind,
+      authMethod: r.authMethod,
+      promptEveryTime: promptEveryTime,
+      password: r.password,
+      keyContent: r.keyContent,
+      keyPassphrase: r.keyPassphrase,
+      tags: r.tags,
+      sortOrder: r.sortOrder,
+      favorites: r.favorites,
+      passthrough: r.passthrough,
+    );
 
 frb.HostRow hostRowToFrb(HostRow r) => frb.HostRow(
   id: r.id,
@@ -156,9 +156,6 @@ frb.ConnectOptions connectOptionsToFrb(ConnectOptions o) => frb.ConnectOptions(
   keepaliveSecs: o.keepaliveSecs,
   connectTimeoutMs: o.connectTimeoutMs,
 );
-
-InteractivePrompt interactivePromptFromFrb(frb.InteractivePrompt p) =>
-    InteractivePrompt(prompt: p.prompt, echo: p.echo);
 
 RemoteEntry remoteEntryFromFrb(frb.RemoteEntry e) => RemoteEntry(
   name: e.name,

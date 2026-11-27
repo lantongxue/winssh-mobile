@@ -130,17 +130,10 @@ pub enum HostKeyStatusKind {
 pub enum AuthMethodKind {
     Password,
     Publickey,
-    KeyboardInteractive,
 }
 
-#[derive(Debug, Clone)]
-pub struct InteractivePrompt {
-    pub prompt: String,
-    pub echo: bool,
-}
-
-/// 会话事件单流（保序：state 先于同阶段的 hostkey/auth/interactive 事件）。
-/// Dart 包装层解复用回 §3.5 的六条 Stream。
+/// 会话事件单流（保序：state 先于同阶段的 hostkey/auth 事件）。
+/// Dart 包装层解复用回 §3.5 的五条 Stream。
 #[derive(Debug, Clone)]
 pub enum SessionEvent {
     State {
@@ -155,11 +148,6 @@ pub enum SessionEvent {
     Auth {
         methods: Vec<AuthMethodKind>,
         failure: Option<String>,
-    },
-    Interactive {
-        name: String,
-        instruction: String,
-        prompts: Vec<InteractivePrompt>,
     },
     Data {
         data: String,

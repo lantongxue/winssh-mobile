@@ -25,7 +25,7 @@ abstract class SessionHandle implements RustOpaqueInterface {
   @override
   void dispose();
 
-  /// 事件单流：state/hostkey/auth/interactive/data/exit 保序。
+  /// 事件单流：state/hostkey/auth/data/exit 保序。
   Stream<SessionEvent> events();
 
   String id();
@@ -39,8 +39,6 @@ abstract class SessionHandle implements RustOpaqueInterface {
   void resize({required int cols, required int rows});
 
   Future<void> respondHostKey({required bool trust});
-
-  Future<void> respondInteractive({required List<String> answers});
 
   void write({required String data});
 }

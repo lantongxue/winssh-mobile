@@ -104,11 +104,7 @@ class HostRow {
 }
 
 class HostGroup {
-  const HostGroup({
-    required this.id,
-    required this.name,
-    this.sortOrder = 0,
-  });
+  const HostGroup({required this.id, required this.name, this.sortOrder = 0});
 
   final int id;
   final String name;
@@ -196,32 +192,13 @@ class HostKeyEvent {
   final String fingerprintSha256;
 }
 
-enum AuthMethodKind { password, publickey, keyboardInteractive }
+enum AuthMethodKind { password, publickey }
 
 class AuthEvent {
   const AuthEvent({required this.methods, this.failure});
 
   final List<AuthMethodKind> methods;
   final String? failure;
-}
-
-class InteractivePrompt {
-  const InteractivePrompt({required this.prompt, required this.echo});
-
-  final String prompt;
-  final bool echo;
-}
-
-class InteractiveEvent {
-  const InteractiveEvent({
-    required this.name,
-    required this.instruction,
-    required this.prompts,
-  });
-
-  final String name;
-  final String instruction;
-  final List<InteractivePrompt> prompts;
 }
 
 class ConnectOptions {
@@ -245,7 +222,6 @@ abstract interface class SshSessionApi {
 
   Stream<HostKeyEvent> get onHostKey;
   Stream<AuthEvent> get onAuth;
-  Stream<InteractiveEvent> get onInteractive;
   Stream<SessionStateChange> get onState;
   Stream<String> get onData;
   Stream<int?> get onExit;
@@ -254,7 +230,6 @@ abstract interface class SshSessionApi {
   Future<void> respondHostKey(bool trust);
   Future<void> authPassword(String password);
   Future<void> authKey(String privateKeyPem, {String? passphrase});
-  Future<void> respondInteractive(List<String> answers);
 
   Future<void> openShell(int cols, int rows);
   void write(String data);
@@ -458,11 +433,7 @@ abstract interface class HostsApi {
 
 abstract interface class CredentialsApi {
   Future<List<CredentialEntry>> list();
-  Future<ImportedKey> importKey(
-    String name,
-    String pem, {
-    String? passphrase,
-  });
+  Future<ImportedKey> importKey(String name, String pem, {String? passphrase});
 
   /// 取 PEM 本体（主机行存内容不存引用，桌面端语义）。App 侧扩展。
   Future<String> getPem(String id);

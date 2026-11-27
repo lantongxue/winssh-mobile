@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 988860765;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 480981883;
 
 // Section: executor
 
@@ -697,66 +697,6 @@ fn wire__crate__api__ssh__SessionHandle_respond_host_key_impl(
                         let output_ok = crate::api::ssh::SessionHandle::respond_host_key(
                             &*api_that_guard,
                             api_trust,
-                        )
-                        .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
-}
-fn wire__crate__api__ssh__SessionHandle_respond_interactive_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "SessionHandle_respond_interactive",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SessionHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_answers = <Vec<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::types::EngineError>(
-                    (move || async move {
-                        let mut api_that_guard = None;
-                        let decode_indices_ =
-                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
-                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                                    &api_that, 0, false,
-                                )],
-                            );
-                        for i in decode_indices_ {
-                            match i {
-                                0 => {
-                                    api_that_guard =
-                                        Some(api_that.lockable_decode_async_ref().await)
-                                }
-                                _ => unreachable!(),
-                            }
-                        }
-                        let api_that_guard = api_that_guard.unwrap();
-                        let output_ok = crate::api::ssh::SessionHandle::respond_interactive(
-                            &*api_that_guard,
-                            api_answers,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -2479,7 +2419,6 @@ impl SseDecode for crate::api::types::AuthMethodKind {
         return match inner {
             0 => crate::api::types::AuthMethodKind::Password,
             1 => crate::api::types::AuthMethodKind::Publickey,
-            2 => crate::api::types::AuthMethodKind::KeyboardInteractive,
             _ => unreachable!("Invalid variant for AuthMethodKind: {}", inner),
         };
     }
@@ -2685,18 +2624,6 @@ impl SseDecode for crate::api::types::ImportedKey {
     }
 }
 
-impl SseDecode for crate::api::types::InteractivePrompt {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_prompt = <String>::sse_decode(deserializer);
-        let mut var_echo = <bool>::sse_decode(deserializer);
-        return crate::api::types::InteractivePrompt {
-            prompt: var_prompt,
-            echo: var_echo,
-        };
-    }
-}
-
 impl SseDecode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2756,20 +2683,6 @@ impl SseDecode for Vec<crate::api::types::HostRow> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::types::HostRow>::sse_decode(deserializer));
-        }
-        return ans_;
-    }
-}
-
-impl SseDecode for Vec<crate::api::types::InteractivePrompt> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<crate::api::types::InteractivePrompt>::sse_decode(
-                deserializer,
-            ));
         }
         return ans_;
     }
@@ -2942,21 +2855,10 @@ impl SseDecode for crate::api::types::SessionEvent {
                 };
             }
             3 => {
-                let mut var_name = <String>::sse_decode(deserializer);
-                let mut var_instruction = <String>::sse_decode(deserializer);
-                let mut var_prompts =
-                    <Vec<crate::api::types::InteractivePrompt>>::sse_decode(deserializer);
-                return crate::api::types::SessionEvent::Interactive {
-                    name: var_name,
-                    instruction: var_instruction,
-                    prompts: var_prompts,
-                };
-            }
-            4 => {
                 let mut var_data = <String>::sse_decode(deserializer);
                 return crate::api::types::SessionEvent::Data { data: var_data };
             }
-            5 => {
+            4 => {
                 let mut var_code = <Option<i32>>::sse_decode(deserializer);
                 return crate::api::types::SessionEvent::Exit { code: var_code };
             }
@@ -3118,64 +3020,58 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        13 => wire__crate__api__ssh__SessionHandle_respond_interactive_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        16 => wire__crate__api__sftp__SftpHandle_list_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__sftp__SftpHandle_mkdir_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__sftp__SftpHandle_real_path_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__sftp__SftpHandle_remove_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__sftp__SftpHandle_remove_dir_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__sftp__SftpHandle_rename_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__sftp__SftpHandle_stat_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__backup__backup_export_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__backup__backup_inspect_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__backup__backup_restore_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__store__credentials_get_pem_impl(port, ptr, rust_vec_len, data_len),
-        27 => {
+        15 => wire__crate__api__sftp__SftpHandle_list_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__sftp__SftpHandle_mkdir_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__sftp__SftpHandle_real_path_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__sftp__SftpHandle_remove_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__sftp__SftpHandle_remove_dir_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__sftp__SftpHandle_rename_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__sftp__SftpHandle_stat_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__backup__backup_export_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__backup__backup_inspect_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__backup__backup_restore_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__store__credentials_get_pem_impl(port, ptr, rust_vec_len, data_len),
+        26 => {
             wire__crate__api__store__credentials_import_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__store__credentials_list_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__store__credentials_remove_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__store__credentials_rename_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__store__host_groups_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__store__hosts_create_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__store__hosts_list_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__store__hosts_remove_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__store__hosts_update_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__init__init_engine_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__store__settings_get_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__store__settings_set_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
-        43 => {
+        27 => wire__crate__api__store__credentials_list_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__store__credentials_remove_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__store__credentials_rename_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__store__host_groups_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__store__hosts_create_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__store__hosts_list_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__store__hosts_remove_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__store__hosts_update_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__init__init_engine_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__store__settings_get_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__store__settings_set_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
+        42 => {
             wire__crate__api__transfers__transfers_download_impl(port, ptr, rust_vec_len, data_len)
         }
-        45 => wire__crate__api__transfers__transfers_list_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__transfers__transfers_retry_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__transfers__transfers_upload_chunk_impl(
+        44 => wire__crate__api__transfers__transfers_list_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__transfers__transfers_retry_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__transfers__transfers_upload_chunk_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__transfers__transfers_upload_commit_impl(
+        48 => wire__crate__api__transfers__transfers_upload_commit_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__transfers__transfers_upload_stage_impl(
+        49 => wire__crate__api__transfers__transfers_upload_stage_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__store__trusted_hosts_list_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__store__trusted_hosts_remove_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__store__trusted_hosts_list_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__store__trusted_hosts_remove_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3193,14 +3089,14 @@ fn pde_ffi_dispatcher_sync_impl(
         6 => wire__crate__api__ssh__SessionHandle_events_impl(ptr, rust_vec_len, data_len),
         7 => wire__crate__api__ssh__SessionHandle_id_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__ssh__SessionHandle_resize_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__ssh__SessionHandle_write_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__sftp__SftpHandle_close_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__transfers__transfers_cancel_impl(ptr, rust_vec_len, data_len),
-        42 => {
+        13 => wire__crate__api__ssh__SessionHandle_write_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__sftp__SftpHandle_close_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__transfers__transfers_cancel_impl(ptr, rust_vec_len, data_len),
+        41 => {
             wire__crate__api__transfers__transfers_clear_finished_impl(ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__transfers__transfers_events_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__transfers__transfers_upload_abort_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__transfers__transfers_events_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__transfers__transfers_upload_abort_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3243,7 +3139,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::AuthMethodKind {
         match self {
             Self::Password => 0.into_dart(),
             Self::Publickey => 1.into_dart(),
-            Self::KeyboardInteractive => 2.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3477,27 +3372,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::ImportedKey>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::types::InteractivePrompt {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.prompt.into_into_dart().into_dart(),
-            self.echo.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::types::InteractivePrompt
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::types::InteractivePrompt>
-    for crate::api::types::InteractivePrompt
-{
-    fn into_into_dart(self) -> crate::api::types::InteractivePrompt {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::types::RemoteEntry {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3574,22 +3448,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::types::SessionEvent {
                 failure.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::types::SessionEvent::Interactive {
-                name,
-                instruction,
-                prompts,
-            } => [
-                3.into_dart(),
-                name.into_into_dart().into_dart(),
-                instruction.into_into_dart().into_dart(),
-                prompts.into_into_dart().into_dart(),
-            ]
-            .into_dart(),
             crate::api::types::SessionEvent::Data { data } => {
-                [4.into_dart(), data.into_into_dart().into_dart()].into_dart()
+                [3.into_dart(), data.into_into_dart().into_dart()].into_dart()
             }
             crate::api::types::SessionEvent::Exit { code } => {
-                [5.into_dart(), code.into_into_dart().into_dart()].into_dart()
+                [4.into_dart(), code.into_into_dart().into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -3820,7 +3683,6 @@ impl SseEncode for crate::api::types::AuthMethodKind {
             match self {
                 crate::api::types::AuthMethodKind::Password => 0,
                 crate::api::types::AuthMethodKind::Publickey => 1,
-                crate::api::types::AuthMethodKind::KeyboardInteractive => 2,
                 _ => {
                     unimplemented!("");
                 }
@@ -3973,14 +3835,6 @@ impl SseEncode for crate::api::types::ImportedKey {
     }
 }
 
-impl SseEncode for crate::api::types::InteractivePrompt {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <String>::sse_encode(self.prompt, serializer);
-        <bool>::sse_encode(self.echo, serializer);
-    }
-}
-
 impl SseEncode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4027,16 +3881,6 @@ impl SseEncode for Vec<crate::api::types::HostRow> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::types::HostRow>::sse_encode(item, serializer);
-        }
-    }
-}
-
-impl SseEncode for Vec<crate::api::types::InteractivePrompt> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::types::InteractivePrompt>::sse_encode(item, serializer);
         }
     }
 }
@@ -4175,22 +4019,12 @@ impl SseEncode for crate::api::types::SessionEvent {
                 <Vec<crate::api::types::AuthMethodKind>>::sse_encode(methods, serializer);
                 <Option<String>>::sse_encode(failure, serializer);
             }
-            crate::api::types::SessionEvent::Interactive {
-                name,
-                instruction,
-                prompts,
-            } => {
-                <i32>::sse_encode(3, serializer);
-                <String>::sse_encode(name, serializer);
-                <String>::sse_encode(instruction, serializer);
-                <Vec<crate::api::types::InteractivePrompt>>::sse_encode(prompts, serializer);
-            }
             crate::api::types::SessionEvent::Data { data } => {
-                <i32>::sse_encode(4, serializer);
+                <i32>::sse_encode(3, serializer);
                 <String>::sse_encode(data, serializer);
             }
             crate::api::types::SessionEvent::Exit { code } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(4, serializer);
                 <Option<i32>>::sse_encode(code, serializer);
             }
             _ => {

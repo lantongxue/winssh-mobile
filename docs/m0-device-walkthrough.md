@@ -42,7 +42,7 @@
 - [ ] 已信任主机重连：无 hostkey 卡片，静默直达认证。
 - [ ] 密码认证：错密码 → 失败提示可重试；正确 → ready。
 - [ ] 公钥认证：导入 ed25519 / RSA / 加密钥（无口令提示「需要口令」、错口令提示「口令错误」）。
-- [ ] keyboard-interactive（仅 k-i 的 OTP 服务器）：自动弹问答；错答案自动重发。
+- keyboard-interactive：移出 V1（design §5.3 收敛决策，与桌面端对齐），不在走查范围。
 - [ ] 终端：回显、vim/top 全屏程序、resize 跟随旋转、CJK 宽字符、
       UTF-8 跨包边界（`cat` 大段中文无 U+FFFD 乱码）。
 - [ ] 重开终端页：backlog 回放最近输出（≤256KB）。
@@ -107,9 +107,10 @@
 - [x] 产品修复：`openShell` 原仅由 resize 触发，ready 晚于布局稳定时终端
       空屏 → ready 时按当前 cols/rows 补开一次（terminal_controller）
 
-未覆盖（留待后续 gate）：密码 / keyboard-interactive / changed-key 分支、
-vim/top 全屏与 resize / backlog 回放 / 断网重连、上传两段式与并行闸门真机复核、
-桌面端双向字节互证、Android 交叉编译与双端对照、物理真机。
+未覆盖（留待后续 gate）：changed-key 分支（需 store 注入 API，当前
+TrustedHostsApi 仅 list/remove）、vim/top 全屏与 resize / backlog 回放 / 断网重连、
+上传两段式与并行闸门真机复核、桌面端双向字节互证、Android 交叉编译与双端对照、
+物理真机。password 已由 §8 覆盖；keyboard-interactive 移出 V1（design §5.3 收敛决策）。
 
 走查经验（LiveTestWidgetsFlutterBinding，复跑必读）：
 - 帧由 `tester.pump` 推进：裸 await 等帧的 API（`Get.updateLocale` /
@@ -123,3 +124,31 @@ vim/top 全屏与 resize / backlog 回放 / 断网重连、上传两段式与并
   后续手势 → 脚本经引擎递归删自愈清场。
 - DownloadsController 产品语义为开页/手动刷新：断言前等引擎 done 再主动 load。
 - 走查期间勿点按模拟器主屏：第二实例会抢占 drive 的 VM service 端口。
+
+## 8. 认证分支自动走查（2026-11-27 全绿）
+
+入口：`integration_test/device_walkthrough_auth_test.dart`（同 driver）。
+夹具：`cd rust && cargo run --example m0_sshd`——复用引擎测试服务器 harness
+（`tests/server.rs` 增 `start_on` 固定端口启动，`start` 委托、随机端口行为不变）：
+127.0.0.1:2223 仅 password（口令 `secret`）。主机钥每次随机，经首连 TOFU 信任。
+
+- [x] password：错口令 → 「Last failure: password」反馈 → 正确口令 → ready + 回显
+- 截图取证 `build/m0-shots/auth-01/02`；每步 M0-AUTH-STEP 日志。
+
+> keyboard-interactive 分支本轮曾走查通过（OTP 问答 → 错答案重发 → ready），
+> 随后按 design §5.3 收敛决策移出 V1（与桌面端对齐，仅密码/私钥）；走查、夹具
+> 与引擎/UI 的 k-i 实现均已撤除（仅 k-i 的服务器现在 none 探路即明确失败）。
+
+走查发现并修复的产品 bug（均补回归）：
+1. **hostkey 对话框 build 期间弹出崩溃**：`TerminalController.onInit` 经
+   `Get.find` 在 `TerminalPage.build` 内同步执行；低延迟服务器握手快于首帧时
+   挑战已到达 → 直接 `showDialog` 在 build 期 push 路由 → setState during build。
+   修复：初始挑战延到 `addPostFrameCallback`（+ `isClosed` 守卫）。
+2. **认证失败无反馈**：失败到达时 state 不变（auth→auth），`_StateOverlay`
+   无独立 Obx、父级 Obx 只读 state → 卡片不重建、「Last failure」不渲染。
+   修复：`_StateOverlay` 独立 Obx，auth 分支经 showAuthCard/showInteractiveCard
+   订阅挑战值。widget 回归：`compact: wrong password shows failure feedback
+   then retries`（flutter test 40 全绿）。
+
+走查经验（live binding 真键盘）：密码框 unfocus 后再 enterText 无法重建输入
+连接（第二口令写不进控制器）；保持焦点直接点 Connect（按钮在键盘上方可命中）。

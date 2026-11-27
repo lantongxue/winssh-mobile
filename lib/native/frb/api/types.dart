@@ -9,10 +9,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'types.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 // These functions have error during generation (see debug logs or enable `stop_on_error: true` for more details): `msg`
 
-enum AuthMethodKind { password, publickey, keyboardInteractive }
+enum AuthMethodKind { password, publickey }
 
 class BackupExport {
   final String path;
@@ -293,24 +293,6 @@ class ImportedKey {
           encrypted == other.encrypted;
 }
 
-class InteractivePrompt {
-  final String prompt;
-  final bool echo;
-
-  const InteractivePrompt({required this.prompt, required this.echo});
-
-  @override
-  int get hashCode => prompt.hashCode ^ echo.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is InteractivePrompt &&
-          runtimeType == other.runtimeType &&
-          prompt == other.prompt &&
-          echo == other.echo;
-}
-
 class RemoteEntry {
   final String name;
   final RemoteEntryKind kind;
@@ -377,11 +359,6 @@ sealed class SessionEvent with _$SessionEvent {
     required List<AuthMethodKind> methods,
     String? failure,
   }) = SessionEvent_Auth;
-  const factory SessionEvent.interactive({
-    required String name,
-    required String instruction,
-    required List<InteractivePrompt> prompts,
-  }) = SessionEvent_Interactive;
   const factory SessionEvent.data({required String data}) = SessionEvent_Data;
   const factory SessionEvent.exit({int? code}) = SessionEvent_Exit;
 }
