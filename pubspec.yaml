@@ -42,6 +42,22 @@ dependencies:
   # 日期格式化（随 flutter_localizations 钉版）
   intl: any
 
+  # SQLite 引擎（design §6：与桌面端同一 schema / migrations / .wspbak 字节格式）
+  sqlite3: ^2.4.0
+
+  # .wspbak 备份容器加密（design §6.5：AES-256-GCM + PBKDF2-SHA256，与桌面端同字节）
+  pointycastle: ^4.0.0
+
+  # S3 远程备份（design §6.5：vendored minio fork，支持任意 S3 兼容服务）
+  minio:
+    path: third_party/minio
+
+  # WebDAV 远程备份（design §6.5：webdav_client_plus 替代手写协议）
+  webdav_client_plus: ^3.0.0
+
+  # 悬浮底部导航栏（Glass surface 样式）
+  flutter_floating_bottom_bar: ^3.2.0
+
   # 终端 VT 组件：自维护 vendored fork（design R12，ServerBox 式）
   xterm:
     path: third_party/xterm
