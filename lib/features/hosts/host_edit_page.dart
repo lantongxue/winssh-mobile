@@ -1,0 +1,358 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../native/api.dart';
+import '../../state/hosts_controller.dart';
+import '../../ui/button.dart';
+import '../../ui/dialog.dart';
+import '../../ui/field.dart';
+import '../../ui/icons.dart';
+import '../../ui/page.dart';
+import '../../ui/segmented.dart';
+import '../../ui/select.dart';
+import '../../ui/surface.dart';
+import '../../ui/toast.dart';
+import '../../ui/toggle.dart';
+import '../../ui/tokens.dart';
+
+/// 主机编辑器（§5.2）：校验内联、认证三分支、私钥导入、删除二次确认。
+class HostEditController extends GetxController {
+  final nameCtrl = TextEditingController();
+  final hostCtrl = TextEditingController();
+  final portCtrl = TextEditingController(text: '22');
+  final userCtrl = TextEditingController();
+  final passwordCtrl = TextEditingController();
+  final passphraseCtrl = TextEditingController();
+
+  final authMethod = 'password'.obs; // password | key | prompt
+  final savePassword = true.obs;
+  final rememberPassphrase = true.obs;
+  final selectedKeyId = RxnString();
+  final credentials = <CredentialEntry>[].obs;
+  final errors = <String, String>{}.obs;
+  final saving = false.obs;
+  final importing = false.obs;
+
+  HostRow? original;
+
+  CredentialsApi get _credsApi => Native.instance.credentials;
+
+  @override
+  void onInit() {
+    super.onInit();
+    final editId = Get.arguments as String?;
+    if (editId != null) {
+      original = Get.find<HostsController>().byId(editId);
+    }
+    final o = original;
+    if (o != null) {
+      nameCtrl.text = o.name;
+      hostCtrl.text = o.hostname;
+      portCtrl.text = '${o.port}';
+      userCtrl.text = o.user;
+      passwordCtrl.text = o.password;
+      passphraseCtrl.text = o.keyPassphrase;
+      authMethod.value =
+          o.promptEveryTime ? 'prompt' : (o.authMethod == 'key' ? 'key' : 'password');
+      savePassword.value = o.password.isNotEmpty;
+      rememberPassphrase.value = o.keyPassphrase.isNotEmpty;
+    }
+    loadCredentials();
+  }
+
+  Future<void> loadCredentials() async {
+    credentials.assignAll(
+      (await _credsApi.list()).where((c) => c.kind == 'private_key'),
+    );
+    // 编辑态：按 PEM 内容反查已导入密钥。
+    final o = original;
+    if (o != null && o.keyContent.isNotEmpty) {
+      for (final c in credentials) {
+        final pem = await _credsApi.getPem(c.id);
+        if (pem == o.keyContent) {
+          selectedKeyId.value = c.id;
+          break;
+        }
+      }
+    }
+  }
+
+  @override
+  void onClose() {
+    nameCtrl.dispose();
+    hostCtrl.dispose();
+    portCtrl.dispose();
+    userCtrl.dispose();
+    passwordCtrl.dispose();
+    passphraseCtrl.dispose();
+    super.onClose();
+  }
+
+  bool validate() {
+    errors.clear();
+    if (hostCtrl.text.trim().isEmpty) {
+      errors['host'] = 'edit.hostRequired'.tr;
+    }
+    final port = int.tryParse(portCtrl.text.trim());
+    if (port == null || port < 1 || port > 65535) {
+      errors['port'] = 'edit.portInvalid'.tr;
+    }
+    if (userCtrl.text.trim().isEmpty) {
+      errors['user'] = 'edit.userRequired'.tr;
+    }
+    if (authMethod.value == 'key' && selectedKeyId.value == null) {
+      errors['key'] = 'edit.keyRequired'.tr;
+    }
+    return errors.isEmpty;
+  }
+
+  Future<void> importKey() async {
+    importing.value = true;
+    try {
+      final file = await FilePicker.pickFile();
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final pem = utf8.decode(bytes, allowMalformed: true);
+      final imported = await _credsApi.importKey(file.name, pem);
+      await loadCredentials();
+      selectedKeyId.value = imported.id;
+      AppToast.success(
+        'edit.keyImported'.trParams({'algo': imported.algorithm}),
+      );
+    } on FormatException {
+      AppToast.error('edit.keyInvalid'.tr);
+    } catch (_) {
+      AppToast.error('edit.keyInvalid'.tr);
+    } finally {
+      importing.value = false;
+    }
+  }
+
+  Future<void> save() async {
+    if (!validate()) return;
+    saving.value = true;
+    try {
+      final method = authMethod.value;
+      var keyContent = '';
+      if (method == 'key' && selectedKeyId.value != null) {
+        keyContent = await _credsApi.getPem(selectedKeyId.value!);
+      }
+      final row = HostRow(
+        id: original?.id ?? '',
+        groupId: original?.groupId ?? 1,
+        name: nameCtrl.text.trim(),
+        user: userCtrl.text.trim(),
+        hostname: hostCtrl.text.trim(),
+        port: int.parse(portCtrl.text.trim()),
+        platform: original?.platform ?? '',
+        kind: original?.kind ?? 'ssh',
+        authMethod: method == 'key' ? 'key' : 'password',
+        promptEveryTime: method == 'prompt',
+        password: method == 'password' && savePassword.value
+            ? passwordCtrl.text
+            : '',
+        keyContent: keyContent,
+        keyPassphrase: method == 'key' && rememberPassphrase.value
+            ? passphraseCtrl.text
+            : '',
+        tags: original?.tags ?? const [],
+        sortOrder: original?.sortOrder ?? 0,
+        favorites: original?.favorites ?? '',
+        passthrough: original?.passthrough ?? const {},
+      );
+      final hosts = Get.find<HostsController>();
+      if (original != null) {
+        await hosts.updateHost(row);
+      } else {
+        await hosts.create(row);
+      }
+      AppToast.success('edit.saved'.tr);
+      Get.back();
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  Future<void> delete(BuildContext context) async {
+    final o = original;
+    if (o == null) return;
+    final ok = await showAppConfirm(
+      context,
+      title: 'hosts.deleteTitle'.tr,
+      message: 'hosts.deleteMessage'.trParams({'name': o.displayName}),
+      confirmLabel: 'common.delete'.tr,
+      destructive: true,
+    );
+    if (!ok) return;
+    await Get.find<HostsController>().remove(o.id);
+    AppToast.success('hosts.deleted'.tr);
+    Get.back();
+  }
+}
+
+class HostEditPage extends StatelessWidget {
+  const HostEditPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<HostEditController>();
+    final t = context.tokens;
+    return AppPage(
+      title: c.original != null ? 'edit.titleEdit'.tr : 'edit.titleNew'.tr,
+      showBack: true,
+      actions: [
+        Obx(() => AppButton(
+              label: 'edit.save'.tr,
+              size: AppButtonSize.sm,
+              loading: c.saving.value,
+              onPressed: c.save,
+            )),
+        const SizedBox(width: AppSpacing.sm),
+      ],
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          AppTextField(
+            controller: c.nameCtrl,
+            label: 'edit.name'.tr,
+            hint: 'edit.nameHint'.tr,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Obx(() => AppTextField(
+                controller: c.hostCtrl,
+                label: 'edit.host'.tr,
+                required: true,
+                hint: 'edit.hostHint'.tr,
+                error: c.errors['host'],
+                keyboardType: TextInputType.url,
+              )),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 110,
+                child: Obx(() => AppTextField(
+                      controller: c.portCtrl,
+                      label: 'edit.port'.tr,
+                      error: c.errors['port'],
+                      keyboardType: TextInputType.number,
+                    )),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Obx(() => AppTextField(
+                      controller: c.userCtrl,
+                      label: 'edit.user'.tr,
+                      required: true,
+                      hint: 'edit.userHint'.tr,
+                      error: c.errors['user'],
+                    )),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text('edit.auth'.tr, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Obx(() => AppSegmentedControl<String>(
+                value: c.authMethod.value,
+                segments: [
+                  AppSegment(value: 'password', label: 'edit.authPassword'.tr),
+                  AppSegment(value: 'key', label: 'edit.authKey'.tr),
+                  AppSegment(value: 'prompt', label: 'edit.authPrompt'.tr),
+                ],
+                onChanged: (v) => c.authMethod.value = v,
+              )),
+          const SizedBox(height: AppSpacing.lg),
+          Obx(() {
+            switch (c.authMethod.value) {
+              case 'key':
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSelect<String>(
+                      label: 'edit.key'.tr,
+                      hint: 'edit.keyHint'.tr,
+                      value: c.selectedKeyId.value,
+                      error: c.errors['key'],
+                      options: [
+                        for (final cred in c.credentials)
+                          AppSelectOption(
+                            value: cred.id,
+                            label: cred.name,
+                            subtitle:
+                                '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
+                            icon: AppIcons.key,
+                          ),
+                      ],
+                      onChanged: (v) => c.selectedKeyId.value = v,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Obx(() => AppButton(
+                          label: 'edit.importKey'.tr,
+                          icon: AppIcons.upload,
+                          variant: AppButtonVariant.outline,
+                          size: AppButtonSize.sm,
+                          loading: c.importing.value,
+                          onPressed: c.importKey,
+                        )),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      controller: c.passphraseCtrl,
+                      label: 'edit.passphrase'.tr,
+                      hint: 'edit.passphraseHint'.tr,
+                      secure: true,
+                    ),
+                    Obx(() => AppCheckboxLabel(
+                          value: c.rememberPassphrase.value,
+                          label: 'edit.rememberPassphrase'.tr,
+                          onChanged: (v) => c.rememberPassphrase.value = v,
+                        )),
+                  ],
+                );
+              case 'prompt':
+                return AppSurface(
+                  color: t.muted,
+                  bordered: false,
+                  child: Text(
+                    'edit.promptHint'.tr,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                );
+              default:
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppTextField(
+                      controller: c.passwordCtrl,
+                      label: 'edit.password'.tr,
+                      secure: true,
+                    ),
+                    Obx(() => AppCheckboxLabel(
+                          value: c.savePassword.value,
+                          label: 'edit.savePassword'.tr,
+                          onChanged: (v) => c.savePassword.value = v,
+                        )),
+                  ],
+                );
+            }
+          }),
+          if (c.original != null) ...[
+            const SizedBox(height: AppSpacing.xxl),
+            AppButton(
+              label: 'edit.deleteHost'.tr,
+              icon: AppIcons.trash,
+              variant: AppButtonVariant.danger,
+              expanded: true,
+              onPressed: () => c.delete(context),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xxl),
+        ],
+      ),
+    );
+  }
+}

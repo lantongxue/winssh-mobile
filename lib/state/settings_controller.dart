@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../native/api.dart';
+
+/// 全局设置（§5.8）。键名沿用桌面端 + app.* 前缀（§6.2）。
+class SettingsController extends GetxController {
+  static const String kTheme = 'ui.theme';
+  static const String kTerminalFontSize = 'app.terminal_font_size';
+  static const String kScrollback = 'app.scrollback';
+  static const String kBellHaptics = 'app.bell_haptics';
+  static const String kKeepaliveSecs = 'app.keepalive_secs';
+  static const String kPromptHosts = 'app.prompt_hosts';
+
+  final themeMode = ThemeMode.system.obs;
+  final terminalFontSize = 13.0.obs;
+  final scrollback = 1000.obs;
+  final bellHaptics = true.obs;
+  final keepaliveSecs = 30.obs;
+  final loaded = false.obs;
+
+  SettingsApi get _api => Native.instance.settings;
+
+  @override
+  void onInit() {
+    super.onInit();
+    load();
+  }
+
+  Future<void> load() async {
+    final theme = await _api.get(kTheme);
+    themeMode.value = switch (theme) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    terminalFontSize.value =
+        (double.tryParse(await _api.get(kTerminalFontSize) ?? '') ?? 13)
+            .clamp(10, 20);
+    scrollback.value =
+        int.tryParse(await _api.get(kScrollback) ?? '') ?? 1000;
+    bellHaptics.value = (await _api.get(kBellHaptics)) != '0';
+    keepaliveSecs.value =
+        int.tryParse(await _api.get(kKeepaliveSecs) ?? '') ?? 30;
+    loaded.value = true;
+    Get.changeThemeMode(themeMode.value);
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    themeMode.value = mode;
+    Get.changeThemeMode(mode);
+    _api.set(kTheme, mode.name);
+  }
+
+  void setTerminalFontSize(double value) {
+    terminalFontSize.value = value.clamp(10, 20);
+    _api.set(kTerminalFontSize, terminalFontSize.value.toStringAsFixed(0));
+  }
+
+  void setScrollback(int value) {
+    scrollback.value = value;
+    _api.set(kScrollback, '$value');
+  }
+
+  void setBellHaptics(bool value) {
+    bellHaptics.value = value;
+    _api.set(kBellHaptics, value ? '1' : '0');
+  }
+
+  void setKeepaliveSecs(int value) {
+    keepaliveSecs.value = value;
+    _api.set(kKeepaliveSecs, '$value');
+  }
+}

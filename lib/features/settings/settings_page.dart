@@ -1,0 +1,248 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../routes.dart';
+import '../../shell/shell_controller.dart';
+import '../../state/settings_controller.dart';
+import '../../ui/icon.dart';
+import '../../ui/icons.dart';
+import '../../ui/list_item.dart';
+import '../../ui/page.dart';
+import '../../ui/segmented.dart';
+import '../../ui/select.dart';
+import '../../ui/sheet.dart';
+import '../../ui/surface.dart';
+import '../../ui/toggle.dart';
+import '../../ui/tokens.dart';
+
+/// 设置页（§5.8）：统一分组样式（ui 层自绘，非平台原生分组控件）。
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  void _fontSizeSheet(BuildContext context, SettingsController s) {
+    showAppSheet(
+      context,
+      title: 'settings.fontSize'.tr,
+      child: Obx(() => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'root@prod-web-01:~# 中文样例 sample',
+                style: TextStyle(
+                  fontFamily: 'JetBrains Mono',
+                  fontFamilyFallback: const ['Noto Sans SC'],
+                  fontSize: s.terminalFontSize.value,
+                  color: context.tokens.foreground,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Slider(
+                value: s.terminalFontSize.value,
+                min: 10,
+                max: 20,
+                divisions: 10,
+                label: '${s.terminalFontSize.value.round()}pt',
+                onChanged: s.setTerminalFontSize,
+              ),
+            ],
+          )),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Get.find<SettingsController>();
+    final shell = Get.find<ShellController>();
+    final t = context.tokens;
+    return AppPage(
+      title: 'settings.title'.tr,
+      large: true,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        children: [
+          AppGroup(
+            title: 'settings.appearance'.tr,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Obx(() => AppSegmentedControl<ThemeMode>(
+                      value: s.themeMode.value,
+                      segments: [
+                        AppSegment(
+                          value: ThemeMode.system,
+                          label: 'settings.followSystem'.tr,
+                        ),
+                        AppSegment(
+                          value: ThemeMode.light,
+                          label: 'settings.light'.tr,
+                        ),
+                        AppSegment(
+                          value: ThemeMode.dark,
+                          label: 'settings.dark'.tr,
+                        ),
+                      ],
+                      onChanged: s.setThemeMode,
+                    )),
+              ),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.terminal'.tr,
+            children: [
+              Obx(() => AppListItem(
+                    height: 52,
+                    leading: const AppIcon(AppIcons.type),
+                    title: 'settings.fontSize'.tr,
+                    trailing: Text(
+                      '${s.terminalFontSize.value.round()}pt',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    onTap: () => _fontSizeSheet(context, s),
+                  )),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Obx(() => AppSelect<int>(
+                      label: 'settings.scrollback'.tr,
+                      value: s.scrollback.value,
+                      options: const [
+                        AppSelectOption(value: 500, label: '500'),
+                        AppSelectOption(value: 1000, label: '1000'),
+                        AppSelectOption(value: 5000, label: '5000'),
+                      ],
+                      onChanged: s.setScrollback,
+                    )),
+              ),
+              Obx(() => AppListItem(
+                    height: 52,
+                    leading: const AppIcon(AppIcons.bell),
+                    title: 'settings.bellHaptics'.tr,
+                    trailing: AppSwitch(
+                      value: s.bellHaptics.value,
+                      onChanged: s.setBellHaptics,
+                    ),
+                  )),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.connection'.tr,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Obx(() => AppSelect<int>(
+                      label: 'settings.keepalive'.tr,
+                      value: s.keepaliveSecs.value,
+                      options: [
+                        AppSelectOption(
+                          value: 0,
+                          label: 'settings.keepaliveOff'.tr,
+                        ),
+                        const AppSelectOption(value: 15, label: '15s'),
+                        const AppSelectOption(value: 30, label: '30s'),
+                        const AppSelectOption(value: 60, label: '60s'),
+                      ],
+                      onChanged: s.setKeepaliveSecs,
+                    )),
+              ),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.security'.tr,
+            children: [
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.shieldCheck),
+                title: 'settings.knownHosts'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.knownHosts),
+              ),
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.key),
+                title: 'settings.keys'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.keys),
+              ),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.backup'.tr,
+            children: [
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.archive),
+                title: 'settings.backupManage'.tr,
+                subtitle: 'settings.backupDesc'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.backup),
+              ),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.storage'.tr,
+            children: [
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.hardDrive),
+                title: 'settings.downloads'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.downloads),
+              ),
+            ],
+          ),
+          AppGroup(
+            title: 'settings.about'.tr,
+            children: [
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.info),
+                title: 'settings.aboutWinSSH'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.about),
+              ),
+              if (kDebugMode)
+                AppListItem(
+                  height: 52,
+                  leading: const AppIcon(AppIcons.grid),
+                  title: 'ui Gallery',
+                  subtitle: 'debug',
+                  trailing: AppIcon(
+                    AppIcons.chevronRight,
+                    size: AppIconSize.sm,
+                    color: t.mutedForeground,
+                  ),
+                  onTap: () => shell.push(Routes.gallery),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

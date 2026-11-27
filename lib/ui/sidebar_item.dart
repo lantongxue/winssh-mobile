@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+
+import 'icon.dart';
+import 'tokens.dart';
+
+/// ui/SidebarItem：常规壳侧栏入口（§4.1 / §7.5）。
+class SidebarItem extends StatelessWidget {
+  const SidebarItem({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.selected = false,
+    this.badge,
+    this.onTap,
+  });
+
+  final String icon;
+  final String label;
+  final bool selected;
+  final Widget? badge;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? t.accent : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          splashColor: t.accent,
+          highlightColor: t.accent,
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                children: [
+                  AppIcon(
+                    icon,
+                    size: AppIconSize.md,
+                    color: selected ? t.primary : t.mutedForeground,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFontSize.body,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? t.foreground : t.mutedForeground,
+                      ),
+                    ),
+                  ),
+                  ?badge,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,78 @@
+/// Lucide 图标名单源（assets/icons/，与桌面端同源；缺项已从 lucide-static 补齐）。
+/// 页面只允许经 [AppIcons] 引用图标名，禁止字符/emoji 当图标（CLAUDE.md）。
+abstract final class AppIcons {
+  // 导航 / dock
+  static const String server = 'server';
+  static const String terminal = 'terminal';
+  static const String settings = 'settings';
+  static const String chevronLeft = 'chevron-left';
+  static const String chevronRight = 'chevron-right';
+  static const String chevronDown = 'chevron-down';
+  static const String chevronUp = 'chevron-up';
+  static const String ellipsisVertical = 'ellipsis-vertical';
+  static const String arrowUpDown = 'arrow-up-down';
+
+  // 动作
+  static const String plus = 'plus';
+  static const String search = 'search';
+  static const String x = 'x';
+  static const String check = 'check';
+  static const String pencil = 'pencil';
+  static const String trash = 'trash-2';
+  static const String copy = 'copy';
+  static const String share = 'share';
+  static const String download = 'download';
+  static const String upload = 'upload';
+  static const String refresh = 'refresh-cw';
+  static const String power = 'power';
+  static const String paste = 'clipboard-paste';
+  static const String externalLink = 'external-link';
+  static const String eye = 'eye';
+  static const String eyeOff = 'eye-off';
+
+  // 文件 / 传输
+  static const String folder = 'folder';
+  static const String folderOpen = 'folder-open';
+  static const String folderPlus = 'folder-plus';
+  static const String file = 'file';
+  static const String fileText = 'file-text';
+  static const String filePlus = 'file-plus';
+  static const String link = 'link';
+  static const String hardDrive = 'hard-drive';
+  static const String archive = 'archive';
+  static const String arrowUp = 'arrow-up';
+  static const String arrowDown = 'arrow-down';
+  static const String arrowLeft = 'arrow-left';
+  static const String arrowRight = 'arrow-right';
+  static const String clock = 'clock';
+
+  // 状态 / 反馈
+  static const String circleCheck = 'circle-check';
+  static const String circleX = 'circle-x';
+  static const String circleAlert = 'circle-alert';
+  static const String triangleAlert = 'triangle-alert';
+  static const String info = 'info';
+  static const String star = 'star';
+  static const String bell = 'bell';
+  static const String wifi = 'wifi';
+  static const String wifiOff = 'wifi-off';
+  static const String activity = 'activity';
+  static const String zap = 'zap';
+
+  // 安全 / 设置
+  static const String shieldCheck = 'shield-check';
+  static const String shieldAlert = 'shield-alert';
+  static const String key = 'key-round';
+  static const String lock = 'lock';
+  static const String fingerprint = 'fingerprint';
+  static const String sun = 'sun';
+  static const String moon = 'moon';
+  static const String monitor = 'monitor';
+  static const String globe = 'globe';
+  static const String type = 'type';
+  static const String keyboard = 'keyboard';
+  static const String sliders = 'sliders-horizontal';
+  static const String grid = 'grid-2x2';
+  static const String laptop = 'laptop';
+  static const String history = 'history';
+}

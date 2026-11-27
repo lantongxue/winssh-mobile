@@ -1,0 +1,503 @@
+/// native 边界契约（design-v1.md §3.5 的 Dart 镜像）。
+///
+/// 唯一桥接入口：当前为 mock 实现（M1，§11.1 测试策略）；
+/// Rust 引擎经 flutter_rust_bridge 接入后，frb 生成的绑定实现同一组接口，
+/// UI 层零改动替换。列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
+library;
+
+// ── 数据模型 ──────────────────────────────────────────────────
+
+/// hosts 表行镜像。App 不解析的 JSON 列经 [passthrough] 原样透传，绝不置空覆盖。
+class HostRow {
+  const HostRow({
+    required this.id,
+    this.groupId = 1,
+    this.name = '',
+    required this.user,
+    required this.hostname,
+    this.port = 22,
+    this.platform = '',
+    this.kind = 'ssh',
+    this.authMethod = 'password',
+    this.promptEveryTime = false,
+    this.password = '',
+    this.keyContent = '',
+    this.keyPassphrase = '',
+    this.tags = const [],
+    this.sortOrder = 0,
+    this.favorites = '',
+    this.passthrough = const {},
+  });
+
+  final String id;
+  final int groupId;
+  final String name;
+  final String user;
+  final String hostname;
+  final int port;
+  final String platform;
+
+  /// ssh/sftp/ftp/s3/webdav/vnc/rdp/telnet/serial/easytier；
+  /// 仅 ssh/sftp 可打开连接，其余只读兼容（§2.3）。
+  final String kind;
+
+  /// password/key/agent（桌面端口径，小写匹配）。
+  final String authMethod;
+
+  /// App 侧「每次询问」标记（settings app.prompt_hosts，不新增枚举值）。
+  final bool promptEveryTime;
+  final String password;
+  final String keyContent;
+  final String keyPassphrase;
+  final List<String> tags;
+  final int sortOrder;
+  final String favorites;
+
+  /// forwards/proxy/各 *_settings 等未解析列，原样保留。
+  final Map<String, String> passthrough;
+
+  bool get connectable => kind == 'ssh' || kind == 'sftp';
+
+  String get displayName => name.isEmpty ? hostname : name;
+
+  String get endpoint => '$user@$hostname:$port';
+
+  HostRow copyWith({
+    String? id,
+    int? groupId,
+    String? name,
+    String? user,
+    String? hostname,
+    int? port,
+    String? platform,
+    String? kind,
+    String? authMethod,
+    bool? promptEveryTime,
+    String? password,
+    String? keyContent,
+    String? keyPassphrase,
+    List<String>? tags,
+    int? sortOrder,
+    String? favorites,
+    Map<String, String>? passthrough,
+  }) {
+    return HostRow(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      name: name ?? this.name,
+      user: user ?? this.user,
+      hostname: hostname ?? this.hostname,
+      port: port ?? this.port,
+      platform: platform ?? this.platform,
+      kind: kind ?? this.kind,
+      authMethod: authMethod ?? this.authMethod,
+      promptEveryTime: promptEveryTime ?? this.promptEveryTime,
+      password: password ?? this.password,
+      keyContent: keyContent ?? this.keyContent,
+      keyPassphrase: keyPassphrase ?? this.keyPassphrase,
+      tags: tags ?? this.tags,
+      sortOrder: sortOrder ?? this.sortOrder,
+      favorites: favorites ?? this.favorites,
+      passthrough: passthrough ?? this.passthrough,
+    );
+  }
+}
+
+class HostGroup {
+  const HostGroup({
+    required this.id,
+    required this.name,
+    this.sortOrder = 0,
+  });
+
+  final int id;
+  final String name;
+  final int sortOrder;
+}
+
+/// credentials 保险箱条目（与 hosts 无外键，桌面端语义）。
+class CredentialEntry {
+  const CredentialEntry({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.fingerprint,
+    this.algorithm = '',
+    this.encrypted = false,
+    this.createdAt = '',
+  });
+
+  final String id;
+  final String name;
+
+  /// password / private_key / token。
+  final String kind;
+  final String fingerprint;
+  final String algorithm;
+  final bool encrypted;
+  final String createdAt;
+}
+
+class ImportedKey {
+  const ImportedKey({
+    required this.id,
+    required this.algorithm,
+    required this.fingerprint,
+    required this.encrypted,
+  });
+
+  final String id;
+  final String algorithm;
+  final String fingerprint;
+  final bool encrypted;
+}
+
+/// trusted_hosts 表（TOFU，§6.4）。
+class TrustedHostEntry {
+  const TrustedHostEntry({
+    required this.hostname,
+    required this.port,
+    required this.keyType,
+    required this.fingerprint,
+    required this.createdAt,
+    required this.lastSeen,
+  });
+
+  final String hostname;
+  final int port;
+  final String keyType;
+  final String fingerprint;
+  final String createdAt;
+  final String lastSeen;
+}
+
+// ── SSH 会话 ──────────────────────────────────────────────────
+
+enum SessionState { connecting, hostkey, auth, ready, disconnected, failed }
+
+class SessionStateChange {
+  const SessionStateChange(this.state, {this.reason});
+
+  final SessionState state;
+  final String? reason;
+}
+
+enum HostKeyStatus { unknown, changed }
+
+class HostKeyEvent {
+  const HostKeyEvent({
+    required this.status,
+    required this.keyType,
+    required this.fingerprintSha256,
+  });
+
+  final HostKeyStatus status;
+  final String keyType;
+  final String fingerprintSha256;
+}
+
+enum AuthMethodKind { password, publickey, keyboardInteractive }
+
+class AuthEvent {
+  const AuthEvent({required this.methods, this.failure});
+
+  final List<AuthMethodKind> methods;
+  final String? failure;
+}
+
+class InteractivePrompt {
+  const InteractivePrompt({required this.prompt, required this.echo});
+
+  final String prompt;
+  final bool echo;
+}
+
+class InteractiveEvent {
+  const InteractiveEvent({
+    required this.name,
+    required this.instruction,
+    required this.prompts,
+  });
+
+  final String name;
+  final String instruction;
+  final List<InteractivePrompt> prompts;
+}
+
+class ConnectOptions {
+  const ConnectOptions({
+    required this.host,
+    required this.port,
+    required this.username,
+    this.keepaliveSecs = 30,
+    this.connectTimeoutMs = 15000,
+  });
+
+  final String host;
+  final int port;
+  final String username;
+  final int keepaliveSecs;
+  final int connectTimeoutMs;
+}
+
+abstract interface class SshSessionApi {
+  String get id;
+
+  Stream<HostKeyEvent> get onHostKey;
+  Stream<AuthEvent> get onAuth;
+  Stream<InteractiveEvent> get onInteractive;
+  Stream<SessionStateChange> get onState;
+  Stream<String> get onData;
+  Stream<int?> get onExit;
+
+  /// 主机密钥事件后调用：信任（写 trusted_hosts）或拒绝（断开）。
+  Future<void> respondHostKey(bool trust);
+  Future<void> authPassword(String password);
+  Future<void> authKey(String privateKeyPem, {String? passphrase});
+  Future<void> respondInteractive(List<String> answers);
+
+  Future<void> openShell(int cols, int rows);
+  void write(String data);
+  void resize(int cols, int rows);
+  Future<void> reconnect();
+  void disconnect();
+
+  /// 回前台探活（§5.4）：true = 连接仍存活。
+  Future<bool> probe();
+
+  /// 重开页面时回放最近输出（≤256KB，§3.4）。
+  Future<String> backlog();
+  void dispose();
+}
+
+abstract interface class SshApi {
+  Future<SshSessionApi> connect(ConnectOptions options);
+}
+
+// ── SFTP ──────────────────────────────────────────────────────
+
+enum RemoteEntryKind { file, dir, link, other }
+
+class RemoteEntry {
+  const RemoteEntry({
+    required this.name,
+    required this.kind,
+    required this.size,
+    required this.mtimeMs,
+    required this.mode,
+    required this.uid,
+    required this.gid,
+    this.linkTarget,
+  });
+
+  final String name;
+  final RemoteEntryKind kind;
+  final int size;
+  final int mtimeMs;
+  final int mode;
+  final int uid;
+  final int gid;
+  final String? linkTarget;
+}
+
+abstract interface class SftpChannelApi {
+  Future<String> realPath(String path);
+  Future<List<RemoteEntry>> list(String path);
+  Future<RemoteEntry> stat(String path);
+  Future<void> mkdir(String path);
+  Future<void> rename(String from, String to);
+  Future<void> remove(String path);
+  Future<void> removeDir(String path, {required bool recursive});
+  void close();
+}
+
+abstract interface class SftpApi {
+  Future<SftpChannelApi> open(String sessionId);
+}
+
+// ── 传输引擎 ──────────────────────────────────────────────────
+
+enum TransferDirection { up, down }
+
+enum TransferState { queued, running, done, failed, cancelled }
+
+class TransferProgress {
+  const TransferProgress({
+    required this.id,
+    required this.direction,
+    required this.sessionId,
+    required this.remotePath,
+    required this.localPath,
+    required this.done,
+    required this.total,
+    required this.bytesPerSec,
+    required this.state,
+    this.error,
+    this.hostLabel = '',
+    this.createdAt,
+  });
+
+  final String id;
+  final TransferDirection direction;
+  final String sessionId;
+  final String remotePath;
+  final String localPath;
+  final int done;
+  final int total;
+  final int bytesPerSec;
+  final TransferState state;
+  final String? error;
+
+  /// 展示用主机名（UI 元数据）。
+  final String hostLabel;
+  final DateTime? createdAt;
+
+  String get fileName => remotePath.split('/').where((s) => s.isNotEmpty).last;
+
+  double get fraction => total == 0 ? 0 : (done / total).clamp(0, 1);
+
+  TransferProgress copyWith({
+    int? done,
+    int? bytesPerSec,
+    TransferState? state,
+    String? error,
+  }) {
+    return TransferProgress(
+      id: id,
+      direction: direction,
+      sessionId: sessionId,
+      remotePath: remotePath,
+      localPath: localPath,
+      done: done ?? this.done,
+      total: total,
+      bytesPerSec: bytesPerSec ?? this.bytesPerSec,
+      state: state ?? this.state,
+      error: error ?? this.error,
+      hostLabel: hostLabel,
+      createdAt: createdAt,
+    );
+  }
+}
+
+abstract interface class TransfersApi {
+  /// 下载：引擎直写本地路径，不经 UI 桥。
+  Future<String> download(
+    String sessionId,
+    String remotePath,
+    String localPath,
+  );
+
+  /// 上传两段式：分块暂存 → commit 后走独立 SFTP channel。
+  Future<String> uploadStage(
+    String sessionId,
+    String remotePath,
+    int totalSize,
+  );
+  Future<void> uploadChunk(String stageId, String dataBase64);
+  Future<String> uploadCommit(String stageId);
+  void uploadAbort(String stageId);
+
+  void cancel(String transferId);
+  Future<String> retry(String transferId);
+  Future<List<TransferProgress>> list();
+  Stream<TransferProgress> get onProgress;
+
+  /// 清空已完成/失败/取消的记录（不删文件，§5.6）。App 侧扩展。
+  void clearFinished();
+}
+
+// ── 备份（.wspbak，与桌面端同格式，§6.5）──────────────────────
+
+class BackupSummary {
+  const BackupSummary({
+    required this.hosts,
+    required this.credentials,
+    required this.trustedHosts,
+    required this.encrypted,
+  });
+
+  final int hosts;
+  final int credentials;
+  final int trustedHosts;
+  final bool encrypted;
+}
+
+class BackupExport {
+  const BackupExport({required this.path, required this.size});
+
+  final String path;
+  final int size;
+}
+
+abstract interface class BackupApi {
+  Future<BackupExport> export({String? password});
+  Future<BackupSummary> inspect(String path, {String? password});
+  Future<void> restore(String path, {String? password});
+}
+
+// ── 聚合入口 ──────────────────────────────────────────────────
+
+abstract interface class NativeApi {
+  HostsApi get hosts;
+  CredentialsApi get credentials;
+  TrustedHostsApi get trustedHosts;
+  SettingsApi get settings;
+  SshApi get ssh;
+  SftpApi get sftp;
+  TransfersApi get transfers;
+  BackupApi get backup;
+}
+
+abstract interface class HostsApi {
+  Future<List<HostRow>> list();
+  Future<HostRow> create(HostRow draft);
+  Future<void> update(HostRow row);
+  Future<void> remove(String id);
+  Future<List<HostGroup>> groups();
+}
+
+abstract interface class CredentialsApi {
+  Future<List<CredentialEntry>> list();
+  Future<ImportedKey> importKey(
+    String name,
+    String pem, {
+    String? passphrase,
+  });
+
+  /// 取 PEM 本体（主机行存内容不存引用，桌面端语义）。App 侧扩展。
+  Future<String> getPem(String id);
+  Future<void> rename(String id, String name);
+  Future<void> remove(String id);
+}
+
+abstract interface class TrustedHostsApi {
+  Future<List<TrustedHostEntry>> list();
+  Future<void> remove(String hostname, int port);
+}
+
+abstract interface class SettingsApi {
+  Future<String?> get(String key);
+  Future<void> set(String key, String value);
+}
+
+/// 引擎未接入（mock 阶段无法提供的能力，UI 明确提示而非伪造结果）。
+class NativeUnavailableException implements Exception {
+  const NativeUnavailableException(this.capability);
+
+  final String capability;
+
+  @override
+  String toString() => 'NativeUnavailableException($capability)';
+}
+
+/// 唯一桥接入口持有者。main 启动时 register；测试注入隔离实例。
+abstract final class Native {
+  static NativeApi? _instance;
+
+  static void register(NativeApi api) => _instance = api;
+
+  static NativeApi get instance {
+    assert(_instance != null, 'Native.register() must be called first');
+    return _instance!;
+  }
+}

@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:winssh/app.dart';
+import 'package:winssh/native/api.dart';
+import 'package:winssh/native/mock/mock_files_memory.dart';
+import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/routes.dart';
+import 'package:winssh/shell/shell_controller.dart';
+import 'package:winssh/state/sessions_controller.dart';
+import 'package:winssh/ui/button.dart';
+import 'package:winssh/ui/field.dart';
+import 'package:winssh/ui/floating_dock.dart';
+import 'package:xterm/xterm.dart' hide TerminalController;
+
+/// 壳层与核心连接流程（§4.1 / §5.3 / §7.5）：
+/// 紧凑壳 dock 显隐联动、主机 → TOFU → 认证 → 终端全链路、常规壳侧栏。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late MockNativeApi native;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    native = await MockNativeApi.create(fileStore: MemoryFileStore());
+    Native.register(native);
+    Get.testMode = true;
+    await native.hosts.create(const HostRow(
+      id: '',
+      name: 'Demo',
+      user: 'deploy',
+      hostname: 'demo.example.com',
+    ));
+  });
+
+  tearDown(Get.reset);
+
+  void useCompact(WidgetTester tester) {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  testWidgets('compact: connect flow hostkey → auth → ready, dock hides',
+      (tester) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 根页：主机列表 + 悬浮 dock。
+    expect(find.text('Demo'), findsOneWidget);
+    expect(find.byType(FloatingDock), findsOneWidget);
+    final shell = Get.find<ShellController>();
+    expect(shell.dockVisible, isTrue);
+
+    // 点按主机 → 当前栈 push 终端页，dock 隐藏（§7.5）。
+    await tester.tap(find.text('Demo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(shell.dockVisible, isFalse);
+
+    // mock 400ms 后进入 hostkey：TOFU 对话框。
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('First connection to this server'), findsOneWidget);
+    await tester.tap(find.widgetWithText(AppButton, 'Trust & continue'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // 无已存凭据 → 终端区域内联认证卡片（§5.3）。
+    expect(find.text('Server requires authentication'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AppTextField),
+        matching: find.byType(TextField),
+      ),
+      'secret',
+    );
+    await tester.tap(find.widgetWithText(AppButton, 'Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // ready：认证卡片消失，终端在位，头部状态 Connected。
+    expect(find.text('Server requires authentication'), findsNothing);
+    expect(find.byType(TerminalView), findsOneWidget);
+    expect(find.textContaining('Connected'), findsOneWidget);
+
+    // 返回只离页，dock 复现（会话全局存活，§4.3）。
+    Get.back(id: NavIds.hosts);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(shell.dockVisible, isTrue);
+    expect(Get.find<SessionsController>().entries, hasLength(1));
+  });
+
+  testWidgets('regular (≥600px): sidebar replaces dock', (tester) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(FloatingDock), findsNothing);
+    expect(find.text('Sessions'), findsOneWidget);
+    expect(find.text('Demo'), findsOneWidget);
+    expect(Get.find<ShellController>().regular, isTrue);
+  });
+}
