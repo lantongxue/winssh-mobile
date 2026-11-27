@@ -47,6 +47,7 @@ class HostRecord {
     this.favorites = const [],
     this.sftpSettings = const SftpSettings(),
     this.terminalScheme = '',
+
     /// 桌面端未来新增的列、App 尚不识别的列原样保留在这里。
     this.passthrough = const {},
   });
@@ -106,13 +107,12 @@ class HostRecord {
   String get endpoint => '$user@$hostname:$port';
 
   /// 平台标签：只取发行版名字（`Ubuntu 24.04` → `Ubuntu`）。
-  String get platformTag =>
-      platform.split_whitespace().first_or_empty;
+  String get platformTag => platform.split_whitespace().first_or_empty;
 
   MonitorIntervals get monitorIntervals => MonitorIntervals(
-        monitorSecs: monitorIntervalSecs,
-        statusSecs: statusIntervalSecs,
-      );
+    monitorSecs: monitorIntervalSecs,
+    statusSecs: statusIntervalSecs,
+  );
 
   // ── SQL 行编解码 ──
 
@@ -155,8 +155,9 @@ class HostRecord {
       vncSettings: decodeVncSettings(getString('vnc_settings') ?? ''),
       rdpSettings: decodeRdpSettings(getString('rdp_settings') ?? ''),
       serialSettings: decodeSerialSettings(getString('serial_settings') ?? ''),
-      easytierSettings:
-          decodeEasyTierSettings(getString('easytier_settings') ?? ''),
+      easytierSettings: decodeEasyTierSettings(
+        getString('easytier_settings') ?? '',
+      ),
       s3Settings: decodeS3Settings(getString('s3_settings') ?? ''),
       ftpSettings: decodeFtpSettings(getString('ftp_settings') ?? ''),
       webdavSettings: decodeWebdavSettings(getString('webdav_settings') ?? ''),
@@ -279,13 +280,36 @@ class HostRecord {
 /// 从 SQL 行中提取 App 尚不识别的列（原样保留，design §6.2）。
 Map<String, String> _extractPassthrough(Map<String, dynamic> row) {
   const knownColumns = {
-    'id', 'group_id', 'name', 'user', 'hostname', 'port', 'platform',
-    'sort_order', 'kind', 'auth_method', 'password', 'key_content',
-    'key_passphrase', 'jump_host_id', 'monitor_interval_secs',
-    'status_interval_secs', 'forwards', 'tags', 'proxy', 'vnc_settings',
-    'rdp_settings', 'serial_settings', 'easytier_settings', 's3_settings',
-    'ftp_settings', 'webdav_settings', 'shell_integration', 'favorites',
-    'sftp_settings', 'terminal_scheme',
+    'id',
+    'group_id',
+    'name',
+    'user',
+    'hostname',
+    'port',
+    'platform',
+    'sort_order',
+    'kind',
+    'auth_method',
+    'password',
+    'key_content',
+    'key_passphrase',
+    'jump_host_id',
+    'monitor_interval_secs',
+    'status_interval_secs',
+    'forwards',
+    'tags',
+    'proxy',
+    'vnc_settings',
+    'rdp_settings',
+    'serial_settings',
+    'easytier_settings',
+    's3_settings',
+    'ftp_settings',
+    'webdav_settings',
+    'shell_integration',
+    'favorites',
+    'sftp_settings',
+    'terminal_scheme',
   };
   final unknown = <String, String>{};
   for (final entry in row.entries) {
@@ -301,6 +325,7 @@ Map<String, String> _extractPassthrough(Map<String, dynamic> row) {
 extension _StringExt on String {
   // 拆分空白取第一个词。
 }
+
 extension _StringSplitExt on String {
   List<String> split_whitespace() => split(RegExp(r'\s+'));
 }

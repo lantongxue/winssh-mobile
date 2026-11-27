@@ -23,11 +23,8 @@ import 's3_store.dart';
 import 'webdav_store.dart';
 
 class DartBackupSyncApi implements BackupSyncApi {
-  DartBackupSyncApi(
-    this._dbService,
-    this._dbPath, {
-    String? tempDir,
-  }) : _tempDirOverride = tempDir;
+  DartBackupSyncApi(this._dbService, this._dbPath, {String? tempDir})
+    : _tempDirOverride = tempDir;
 
   final DatabaseService _dbService;
   final String _dbPath;
@@ -63,13 +60,15 @@ class DartBackupSyncApi implements BackupSyncApi {
   @override
   Future<List<S3PresetInfo>> s3Presets() async {
     return S3Preset.all
-        .map((p) => S3PresetInfo(
-              id: p.id,
-              name: p.name,
-              defaultEndpoint: p.defaultEndpoint,
-              defaultRegion: p.defaultRegion,
-              pathStyle: p.pathStyle,
-            ))
+        .map(
+          (p) => S3PresetInfo(
+            id: p.id,
+            name: p.name,
+            defaultEndpoint: p.defaultEndpoint,
+            defaultRegion: p.defaultRegion,
+            pathStyle: p.pathStyle,
+          ),
+        )
         .toList();
   }
 
@@ -93,8 +92,7 @@ class DartBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<String> backupNow(BackupConfig config) async {
-    final tempDir =
-        _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
 
     // 1. 导出 .wspbak 到临时文件
     final backupApi = DartBackupApi(_dbService, _dbPath, tempDir: tempDir);
@@ -146,11 +144,13 @@ class DartBackupSyncApi implements BackupSyncApi {
       final files = await store.listFiles();
       return files
           .where((f) => f.name.endsWith('.wspbak'))
-          .map((f) => BackupRemoteFile(
-                name: f.name,
-                size: f.size,
-                updatedAt: f.updatedAt,
-              ))
+          .map(
+            (f) => BackupRemoteFile(
+              name: f.name,
+              size: f.size,
+              updatedAt: f.updatedAt,
+            ),
+          )
           .toList();
     } finally {
       store.close();
@@ -166,8 +166,7 @@ class DartBackupSyncApi implements BackupSyncApi {
     String? password,
   }) async {
     final store = _openStore(config);
-    final tempDir =
-        _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
 
     try {
       // 1. 下载远端副本
@@ -242,30 +241,34 @@ class DartBackupSyncApi implements BackupSyncApi {
         if (endpoint.isEmpty) {
           throw const EngineException('WebDAV 服务器地址不能为空');
         }
-        return _WebdavBackupStore(WebdavStore(
-          endpoint: endpoint,
-          root: config.webdav.root.trim(),
-          username: config.webdav.username.trim(),
-          password: config.webdav.password.trim(),
-        ));
+        return _WebdavBackupStore(
+          WebdavStore(
+            endpoint: endpoint,
+            root: config.webdav.root.trim(),
+            username: config.webdav.username.trim(),
+            password: config.webdav.password.trim(),
+          ),
+        );
       case BackupProtocol.s3:
         final bucket = config.s3.bucket.trim();
         if (bucket.isEmpty) {
           throw const EngineException('S3 存储桶名称 (Bucket) 不能为空');
         }
-        return _S3BackupStore(S3Store(
-          endpoint: config.s3.endpoint.trim().isEmpty
-              ? 'https://s3.amazonaws.com'
-              : config.s3.endpoint.trim(),
-          region: config.s3.region.trim().isEmpty
-              ? 'us-east-1'
-              : config.s3.region.trim(),
-          bucket: bucket,
-          root: config.s3.root.trim().trimAll('/'),
-          accessKeyId: config.s3.accessKeyId.trim(),
-          secretAccessKey: config.s3.secretAccessKey.trim(),
-          pathStyle: config.s3.pathStyle,
-        ));
+        return _S3BackupStore(
+          S3Store(
+            endpoint: config.s3.endpoint.trim().isEmpty
+                ? 'https://s3.amazonaws.com'
+                : config.s3.endpoint.trim(),
+            region: config.s3.region.trim().isEmpty
+                ? 'us-east-1'
+                : config.s3.region.trim(),
+            bucket: bucket,
+            root: config.s3.root.trim().trimAll('/'),
+            accessKeyId: config.s3.accessKeyId.trim(),
+            secretAccessKey: config.s3.secretAccessKey.trim(),
+            pathStyle: config.s3.pathStyle,
+          ),
+        );
     }
   }
 
@@ -276,9 +279,7 @@ class DartBackupSyncApi implements BackupSyncApi {
     final files = await store.listFiles();
 
     // 只看 .wspbak 文件，按文件名降序（文件名含时间戳，降序 = 最新在前）
-    final backups = files
-        .where((f) => f.name.endsWith('.wspbak'))
-        .toList()
+    final backups = files.where((f) => f.name.endsWith('.wspbak')).toList()
       ..sort((a, b) => b.name.compareTo(a.name));
 
     if (backups.length <= keepCount) return;
@@ -296,7 +297,8 @@ class DartBackupSyncApi implements BackupSyncApi {
   /// 副本文件名：`winssh_backup_YYYYMMDD_HHMMSS.wspbak`。
   String _backupFileName() {
     final now = DateTime.now();
-    final ts = '${now.year.toString().padLeft(4, '0')}'
+    final ts =
+        '${now.year.toString().padLeft(4, '0')}'
         '${now.month.toString().padLeft(2, '0')}'
         '${now.day.toString().padLeft(2, '0')}'
         '_'
@@ -331,9 +333,7 @@ class DartBackupSyncApi implements BackupSyncApi {
   String _serializeConfig(BackupConfig config) {
     final map = <String, dynamic>{
       'enabled': config.enabled,
-      'protocol': config.protocol == BackupProtocol.webdav
-          ? 'webdav'
-          : 's3',
+      'protocol': config.protocol == BackupProtocol.webdav ? 'webdav' : 's3',
       'interval_mins': config.intervalMins,
       'retention_count': config.retentionCount,
       'encrypt': config.encrypt,
@@ -385,8 +385,7 @@ class DartBackupSyncApi implements BackupSyncApi {
       ),
       s3: S3Config(
         preset: (s3Map['preset'] as String?) ?? 'aws',
-        endpoint: (s3Map['endpoint'] as String?) ??
-            'https://s3.amazonaws.com',
+        endpoint: (s3Map['endpoint'] as String?) ?? 'https://s3.amazonaws.com',
         region: (s3Map['region'] as String?) ?? 'us-east-1',
         bucket: (s3Map['bucket'] as String?) ?? '',
         root: (s3Map['root'] as String?) ?? 'winssh_backups',
@@ -419,7 +418,10 @@ class _WebdavBackupStore extends _BackupStore {
   Future<List<_RemoteFile>> listFiles() async {
     final files = await _store.list();
     return files
-        .map((f) => _RemoteFile(name: f.name, size: f.size, updatedAt: f.updatedAt))
+        .map(
+          (f) =>
+              _RemoteFile(name: f.name, size: f.size, updatedAt: f.updatedAt),
+        )
         .toList();
   }
 
@@ -445,7 +447,10 @@ class _S3BackupStore extends _BackupStore {
   Future<List<_RemoteFile>> listFiles() async {
     final files = await _store.list();
     return files
-        .map((f) => _RemoteFile(name: f.name, size: f.size, updatedAt: f.updatedAt))
+        .map(
+          (f) =>
+              _RemoteFile(name: f.name, size: f.size, updatedAt: f.updatedAt),
+        )
         .toList();
   }
 

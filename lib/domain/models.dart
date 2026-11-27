@@ -50,9 +50,7 @@ class PortForward {
     return PortForward(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      kind: ForwardKind.fromStrOrDefault(
-        (json['type'] as String?) ?? '',
-      ),
+      kind: ForwardKind.fromStrOrDefault((json['type'] as String?) ?? ''),
       bindAddress: json['bind_address'] as String? ?? '127.0.0.1',
       listenPort: (json['listen_port'] as num?)?.toInt() ?? 0,
       targetHost: json['target_host'] as String? ?? '127.0.0.1',
@@ -64,16 +62,16 @@ class PortForward {
 
   /// 序列化成 JSON Map（与桌面 serde 同字段名）。
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'type': kind.asStr,
-        'bind_address': bindAddress,
-        'listen_port': listenPort,
-        'target_host': targetHost,
-        'target_port': targetPort,
-        'enabled': enabled,
-        'description': description,
-      };
+    'id': id,
+    'name': name,
+    'type': kind.asStr,
+    'bind_address': bindAddress,
+    'listen_port': listenPort,
+    'target_host': targetHost,
+    'target_port': targetPort,
+    'enabled': enabled,
+    'description': description,
+  };
 
   /// 等价的 ssh 命令行（`-L` / `-R` / `-D`）。
   String sshCommand(String user, String hostname, int port) {
@@ -129,18 +127,18 @@ class ProxyConfig {
   final String password;
 
   factory ProxyConfig.fromJson(Map<String, dynamic> json) => ProxyConfig(
-        host: json['host'] as String? ?? '',
-        port: (json['port'] as num?)?.toInt() ?? 1080,
-        username: json['username'] as String? ?? '',
-        password: json['password'] as String? ?? '',
-      );
+    host: json['host'] as String? ?? '',
+    port: (json['port'] as num?)?.toInt() ?? 1080,
+    username: json['username'] as String? ?? '',
+    password: json['password'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'host': host,
-        'port': port,
-        'username': username,
-        'password': password,
-      };
+    'host': host,
+    'port': port,
+    'username': username,
+    'password': password,
+  };
 
   /// `socks5://host:port` 形式的地址。
   String get address => 'socks5://$host:$port';
@@ -162,26 +160,23 @@ class HostProxy {
   static const HostProxy defaultValue = HostProxy();
 
   factory HostProxy.fromJson(Map<String, dynamic> json) => HostProxy(
-        mode: ProxyMode.fromStrOrDefault((json['mode'] as String?) ?? ''),
-        config: json['config'] is Map
-            ? ProxyConfig.fromJson(json['config'] as Map<String, dynamic>)
-            : const ProxyConfig(),
-        network: json['network'] as String? ?? '',
-      );
+    mode: ProxyMode.fromStrOrDefault((json['mode'] as String?) ?? ''),
+    config: json['config'] is Map
+        ? ProxyConfig.fromJson(json['config'] as Map<String, dynamic>)
+        : const ProxyConfig(),
+    network: json['network'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'mode': mode.asStr,
-        'config': config.toJson(),
-        'network': network,
-      };
+    'mode': mode.asStr,
+    'config': config.toJson(),
+    'network': network,
+  };
 }
 
 /// 全局代理设置。serde(default)，字段：enabled/config。
 class GlobalProxy {
-  const GlobalProxy({
-    this.enabled = false,
-    this.config = const ProxyConfig(),
-  });
+  const GlobalProxy({this.enabled = false, this.config = const ProxyConfig()});
 
   final bool enabled;
   final ProxyConfig config;
@@ -189,16 +184,16 @@ class GlobalProxy {
   static const GlobalProxy defaultValue = GlobalProxy();
 
   factory GlobalProxy.fromJson(Map<String, dynamic> json) => GlobalProxy(
-        enabled: json['enabled'] as bool? ?? false,
-        config: json['config'] is Map
-            ? ProxyConfig.fromJson(json['config'] as Map<String, dynamic>)
-            : const ProxyConfig(),
-      );
+    enabled: json['enabled'] as bool? ?? false,
+    config: json['config'] is Map
+        ? ProxyConfig.fromJson(json['config'] as Map<String, dynamic>)
+        : const ProxyConfig(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'enabled': enabled,
-        'config': config.toJson(),
-      };
+    'enabled': enabled,
+    'config': config.toJson(),
+  };
 }
 
 /// 把主机代理写成 `hosts.proxy` 那一列。出厂档写空串。
@@ -236,10 +231,7 @@ GlobalProxy decodeGlobalProxy(String raw) {
 
 /// 一台主机的采集节奏，单位秒。
 class MonitorIntervals {
-  const MonitorIntervals({
-    this.monitorSecs = 3,
-    this.statusSecs = 8,
-  });
+  const MonitorIntervals({this.monitorSecs = 3, this.statusSecs = 8});
 
   final int monitorSecs;
   final int statusSecs;
@@ -254,9 +246,9 @@ class MonitorIntervals {
 
   /// 夹回合法区间。
   MonitorIntervals clamped() => MonitorIntervals(
-        monitorSecs: monitorSecs.clamp(monitorRange.$1, monitorRange.$2),
-        statusSecs: statusSecs.clamp(statusRange.$1, statusRange.$2),
-      );
+    monitorSecs: monitorSecs.clamp(monitorRange.$1, monitorRange.$2),
+    statusSecs: statusSecs.clamp(statusRange.$1, statusRange.$2),
+  );
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -278,16 +270,16 @@ class SftpSettings {
   static const SftpSettings defaultValue = SftpSettings();
 
   factory SftpSettings.fromJson(Map<String, dynamic> json) => SftpSettings(
-        mode: SftpLaunchMode.fromStrOrDefault((json['mode'] as String?) ?? ''),
-        runAs: json['run_as'] as String? ?? '',
-        command: json['command'] as String? ?? '',
-      );
+    mode: SftpLaunchMode.fromStrOrDefault((json['mode'] as String?) ?? ''),
+    runAs: json['run_as'] as String? ?? '',
+    command: json['command'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'mode': mode.asStr,
-        'run_as': runAs,
-        'command': command,
-      };
+    'mode': mode.asStr,
+    'run_as': runAs,
+    'command': command,
+  };
 }
 
 /// VNC 画质配置。serde(default)，字段：color_depth/encoding/frame_rate/
@@ -313,34 +305,39 @@ class VncSettings {
   static const VncSettings defaultValue = VncSettings();
 
   factory VncSettings.fromJson(Map<String, dynamic> json) => VncSettings(
-        colorDepth:
-            VncColorDepth.fromStrOrDefault((json['color_depth'] as String?) ?? ''),
-        encoding:
-            VncEncodingChoice.fromStrOrDefault((json['encoding'] as String?) ?? ''),
-        frameRate:
-            VncFrameRate.fromStrOrDefault((json['frame_rate'] as String?) ?? ''),
-        protocolVersion: VncProtocolVersion.fromStrOrDefault(
-            (json['protocol_version'] as String?) ?? ''),
-        share: json['share'] as bool? ?? true,
-        clipboardCharset: VncClipboardCharset.fromStrOrDefault(
-            (json['clipboard_charset'] as String?) ?? ''),
-      );
+    colorDepth: VncColorDepth.fromStrOrDefault(
+      (json['color_depth'] as String?) ?? '',
+    ),
+    encoding: VncEncodingChoice.fromStrOrDefault(
+      (json['encoding'] as String?) ?? '',
+    ),
+    frameRate: VncFrameRate.fromStrOrDefault(
+      (json['frame_rate'] as String?) ?? '',
+    ),
+    protocolVersion: VncProtocolVersion.fromStrOrDefault(
+      (json['protocol_version'] as String?) ?? '',
+    ),
+    share: json['share'] as bool? ?? true,
+    clipboardCharset: VncClipboardCharset.fromStrOrDefault(
+      (json['clipboard_charset'] as String?) ?? '',
+    ),
+  );
 
   Map<String, dynamic> toJson() => {
-        'color_depth': colorDepth.asStr,
-        'encoding': encoding.asStr,
-        'frame_rate': frameRate.asStr,
-        'protocol_version': protocolVersion.asStr,
-        'share': share,
-        'clipboard_charset': clipboardCharset.asStr,
-      };
+    'color_depth': colorDepth.asStr,
+    'encoding': encoding.asStr,
+    'frame_rate': frameRate.asStr,
+    'protocol_version': protocolVersion.asStr,
+    'share': share,
+    'clipboard_charset': clipboardCharset.asStr,
+  };
 
   /// Tight 只活在 32 位真彩下；选了高压缩又是 16/8 位时落回 adaptive。
   VncEncodingChoice get effectiveEncoding =>
       (encoding == VncEncodingChoice.highCompression &&
-              colorDepth != VncColorDepth.true32)
-          ? VncEncodingChoice.adaptive
-          : encoding;
+          colorDepth != VncColorDepth.true32)
+      ? VncEncodingChoice.adaptive
+      : encoding;
 }
 
 /// RDP 连接配置。serde(default)，字段：security/color_depth/performance/
@@ -367,26 +364,28 @@ class RdpSettings {
   static const RdpSettings defaultValue = RdpSettings();
 
   factory RdpSettings.fromJson(Map<String, dynamic> json) => RdpSettings(
-        security: RdpSecurity.fromStrOrDefault((json['security'] as String?) ?? ''),
-        colorDepth:
-            RdpColorDepth.fromStrOrDefault((json['color_depth'] as String?) ?? ''),
-        performance:
-            RdpPerformance.fromStrOrDefault((json['performance'] as String?) ?? ''),
-        clipboard: json['clipboard'] as bool? ?? true,
-        audio: json['audio'] as bool? ?? true,
-        compression: json['compression'] as bool? ?? true,
-        domain: json['domain'] as String? ?? '',
-      );
+    security: RdpSecurity.fromStrOrDefault((json['security'] as String?) ?? ''),
+    colorDepth: RdpColorDepth.fromStrOrDefault(
+      (json['color_depth'] as String?) ?? '',
+    ),
+    performance: RdpPerformance.fromStrOrDefault(
+      (json['performance'] as String?) ?? '',
+    ),
+    clipboard: json['clipboard'] as bool? ?? true,
+    audio: json['audio'] as bool? ?? true,
+    compression: json['compression'] as bool? ?? true,
+    domain: json['domain'] as String? ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'security': security.asStr,
-        'color_depth': colorDepth.asStr,
-        'performance': performance.asStr,
-        'clipboard': clipboard,
-        'audio': audio,
-        'compression': compression,
-        'domain': domain,
-      };
+    'security': security.asStr,
+    'color_depth': colorDepth.asStr,
+    'performance': performance.asStr,
+    'clipboard': clipboard,
+    'audio': audio,
+    'compression': compression,
+    'domain': domain,
+  };
 }
 
 /// 串口参数。serde(default)，字段：baud/data_bits/parity/stop_bits/
@@ -415,33 +414,37 @@ class SerialSettings {
   static const SerialSettings defaultValue = SerialSettings();
 
   factory SerialSettings.fromJson(Map<String, dynamic> json) => SerialSettings(
-        baud: SerialBaud.fromStrOrDefault((json['baud'] as String?) ?? ''),
-        dataBits:
-            SerialDataBits.fromStrOrDefault((json['data_bits'] as String?) ?? ''),
-        parity: SerialParity.fromStrOrDefault((json['parity'] as String?) ?? ''),
-        stopBits:
-            SerialStopBits.fromStrOrDefault((json['stop_bits'] as String?) ?? ''),
-        flowControl: SerialFlowControl.fromStrOrDefault(
-            (json['flow_control'] as String?) ?? ''),
-        dtr: SerialLineState.fromStrOrDefault((json['dtr'] as String?) ?? ''),
-        rts: SerialLineState.fromStrOrDefault((json['rts'] as String?) ?? ''),
-        localEcho: json['local_echo'] as bool? ?? false,
-      );
+    baud: SerialBaud.fromStrOrDefault((json['baud'] as String?) ?? ''),
+    dataBits: SerialDataBits.fromStrOrDefault(
+      (json['data_bits'] as String?) ?? '',
+    ),
+    parity: SerialParity.fromStrOrDefault((json['parity'] as String?) ?? ''),
+    stopBits: SerialStopBits.fromStrOrDefault(
+      (json['stop_bits'] as String?) ?? '',
+    ),
+    flowControl: SerialFlowControl.fromStrOrDefault(
+      (json['flow_control'] as String?) ?? '',
+    ),
+    dtr: SerialLineState.fromStrOrDefault((json['dtr'] as String?) ?? ''),
+    rts: SerialLineState.fromStrOrDefault((json['rts'] as String?) ?? ''),
+    localEcho: json['local_echo'] as bool? ?? false,
+  );
 
   Map<String, dynamic> toJson() => {
-        'baud': baud.asStr,
-        'data_bits': dataBits.asStr,
-        'parity': parity.asStr,
-        'stop_bits': stopBits.asStr,
-        'flow_control': flowControl.asStr,
-        'dtr': dtr.asStr,
-        'rts': rts.asStr,
-        'local_echo': localEcho,
-      };
+    'baud': baud.asStr,
+    'data_bits': dataBits.asStr,
+    'parity': parity.asStr,
+    'stop_bits': stopBits.asStr,
+    'flow_control': flowControl.asStr,
+    'dtr': dtr.asStr,
+    'rts': rts.asStr,
+    'local_echo': localEcho,
+  };
 
   /// `115200 8N1` 形式的摘要。
   String get summary {
-    var text = '${baud.rate} ${dataBits.bits}${parity.abbr}${stopBits == SerialStopBits.one ? 1 : 2}';
+    var text =
+        '${baud.rate} ${dataBits.bits}${parity.abbr}${stopBits == SerialStopBits.one ? 1 : 2}';
     switch (flowControl) {
       case SerialFlowControl.software:
         text += ' · XON/XOFF';
@@ -483,39 +486,36 @@ class EasyTierSettings {
 
   static const EasyTierSettings defaultValue = EasyTierSettings();
 
-  factory EasyTierSettings.fromJson(Map<String, dynamic> json) =>
-      EasyTierSettings(
-        peers: (json['peers'] as List?)
-                ?.map((e) => e as String)
-                .toList() ??
-            const [],
-        ipv4: json['ipv4'] as String? ?? '',
-        nodeName: json['node_name'] as String? ?? '',
-        proxyNetworks: (json['proxy_networks'] as List?)
-                ?.map((e) => e as String)
-                .toList() ??
-            const [],
-        access:
-            EasyTierAccess.fromStrOrDefault((json['access'] as String?) ?? ''),
-        socks5Port: (json['socks5_port'] as num?)?.toInt() ?? 11080,
-        listen: json['listen'] as bool? ?? false,
-        listenPort: (json['listen_port'] as num?)?.toInt() ?? 11010,
-        latencyFirst: json['latency_first'] as bool? ?? false,
-        encryption: json['encryption'] as bool? ?? true,
-      );
+  factory EasyTierSettings.fromJson(
+    Map<String, dynamic> json,
+  ) => EasyTierSettings(
+    peers:
+        (json['peers'] as List?)?.map((e) => e as String).toList() ?? const [],
+    ipv4: json['ipv4'] as String? ?? '',
+    nodeName: json['node_name'] as String? ?? '',
+    proxyNetworks:
+        (json['proxy_networks'] as List?)?.map((e) => e as String).toList() ??
+        const [],
+    access: EasyTierAccess.fromStrOrDefault((json['access'] as String?) ?? ''),
+    socks5Port: (json['socks5_port'] as num?)?.toInt() ?? 11080,
+    listen: json['listen'] as bool? ?? false,
+    listenPort: (json['listen_port'] as num?)?.toInt() ?? 11010,
+    latencyFirst: json['latency_first'] as bool? ?? false,
+    encryption: json['encryption'] as bool? ?? true,
+  );
 
   Map<String, dynamic> toJson() => {
-        'peers': peers,
-        'ipv4': ipv4,
-        'node_name': nodeName,
-        'proxy_networks': proxyNetworks,
-        'access': access.asStr,
-        'socks5_port': socks5Port,
-        'listen': listen,
-        'listen_port': listenPort,
-        'latency_first': latencyFirst,
-        'encryption': encryption,
-      };
+    'peers': peers,
+    'ipv4': ipv4,
+    'node_name': nodeName,
+    'proxy_networks': proxyNetworks,
+    'access': access.asStr,
+    'socks5_port': socks5Port,
+    'listen': listen,
+    'listen_port': listenPort,
+    'latency_first': latencyFirst,
+    'encryption': encryption,
+  };
 
   /// 用户态那一档的 SOCKS5 入口。虚拟网卡那一档返回 null。
   String? get socks5Address =>
@@ -539,39 +539,35 @@ class S3Settings {
   static const S3Settings defaultValue = S3Settings();
 
   factory S3Settings.fromJson(Map<String, dynamic> json) => S3Settings(
-        preset: json['preset'] as String? ?? 'custom',
-        bucket: json['bucket'] as String? ?? '',
-        region: json['region'] as String? ?? '',
-        addressing:
-            S3Addressing.fromStrOrDefault((json['addressing'] as String?) ?? ''),
-      );
+    preset: json['preset'] as String? ?? 'custom',
+    bucket: json['bucket'] as String? ?? '',
+    region: json['region'] as String? ?? '',
+    addressing: S3Addressing.fromStrOrDefault(
+      (json['addressing'] as String?) ?? '',
+    ),
+  );
 
   Map<String, dynamic> toJson() => {
-        'preset': preset,
-        'bucket': bucket,
-        'region': region,
-        'addressing': addressing.asStr,
-      };
+    'preset': preset,
+    'bucket': bucket,
+    'region': region,
+    'addressing': addressing.asStr,
+  };
 }
 
 /// FTP 加密方式。serde(default)，字段：security。
 class FtpSettings {
-  const FtpSettings({
-    this.security = FtpSecurity.plain,
-  });
+  const FtpSettings({this.security = FtpSecurity.plain});
 
   final FtpSecurity security;
 
   static const FtpSettings defaultValue = FtpSettings();
 
   factory FtpSettings.fromJson(Map<String, dynamic> json) => FtpSettings(
-        security:
-            FtpSecurity.fromStrOrDefault((json['security'] as String?) ?? ''),
-      );
+    security: FtpSecurity.fromStrOrDefault((json['security'] as String?) ?? ''),
+  );
 
-  Map<String, dynamic> toJson() => {
-        'security': security.asStr,
-      };
+  Map<String, dynamic> toJson() => {'security': security.asStr};
 }
 
 /// WebDAV 连接配置。serde(default)，字段：auth/root/allow_invalid_certs。
@@ -589,22 +585,26 @@ class WebdavSettings {
   static const WebdavSettings defaultValue = WebdavSettings();
 
   factory WebdavSettings.fromJson(Map<String, dynamic> json) => WebdavSettings(
-        auth: WebdavAuthMode.fromStrOrDefault((json['auth'] as String?) ?? ''),
-        root: json['root'] as String? ?? '',
-        allowInvalidCerts: json['allow_invalid_certs'] as bool? ?? false,
-      );
+    auth: WebdavAuthMode.fromStrOrDefault((json['auth'] as String?) ?? ''),
+    root: json['root'] as String? ?? '',
+    allowInvalidCerts: json['allow_invalid_certs'] as bool? ?? false,
+  );
 
   Map<String, dynamic> toJson() => {
-        'auth': auth.asStr,
-        'root': root,
-        'allow_invalid_certs': allowInvalidCerts,
-      };
+    'auth': auth.asStr,
+    'root': root,
+    'allow_invalid_certs': allowInvalidCerts,
+  };
 }
 
 // ── 各 Settings 的 encode / decode（与桌面端同口径）────────────
 
 /// 把设置编码成 JSON 字符串。出厂档写空串（不是 `{}`）。
-String _encodeSettings<T>(T settings, T defaultValue, Map<String, dynamic> Function(T) toJson) {
+String _encodeSettings<T>(
+  T settings,
+  T defaultValue,
+  Map<String, dynamic> Function(T) toJson,
+) {
   // 由于 Dart 没有运算符重载 == 对 struct，我们按序列化结果比较。
   // 如果序列化结果与出厂档相同，返回空串。
   final json = toJson(settings);
@@ -765,10 +765,7 @@ List<String> decodeFavorites(String raw) {
 
 /// 一个参数：命令里的 `{{name}}`，加上默认值。
 class SnippetVariable {
-  const SnippetVariable({
-    required this.name,
-    this.default$ = '',
-  });
+  const SnippetVariable({required this.name, this.default$ = ''});
 
   final String name;
   final String default$;
@@ -779,10 +776,7 @@ class SnippetVariable {
         default$: json['default'] as String? ?? '',
       );
 
-  Map<String, dynamic> toJson() => {
-        'name': name,
-        'default': default$,
-      };
+  Map<String, dynamic> toJson() => {'name': name, 'default': default$};
 }
 
 /// 把参数默认值列表编码成 `snippets.variables` 那一列。空列表编成空串。
@@ -809,10 +803,7 @@ List<SnippetVariable> decodeVariables(String raw) {
 
 /// 一台主机的运行时状态（非配置，由连接层推过来）。
 class HostStatus {
-  const HostStatus({
-    this.connected = false,
-    this.latencyMs,
-  });
+  const HostStatus({this.connected = false, this.latencyMs});
 
   final bool connected;
   final int? latencyMs;

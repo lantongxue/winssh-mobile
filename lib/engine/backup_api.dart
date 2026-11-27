@@ -19,11 +19,8 @@ import '../db/database.dart';
 import '../db/wspbak.dart';
 
 class DartBackupApi implements BackupApi {
-  DartBackupApi(
-    this._dbService,
-    this._dbPath, {
-    String? tempDir,
-  }) : _tempDirOverride = tempDir;
+  DartBackupApi(this._dbService, this._dbPath, {String? tempDir})
+    : _tempDirOverride = tempDir;
 
   /// 数据库服务（持有当前连接）。
   final DatabaseService _dbService;
@@ -36,8 +33,7 @@ class DartBackupApi implements BackupApi {
 
   @override
   Future<BackupExport> export({String? password}) async {
-    final tempDir =
-        _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
     final snapshotPath = '$tempDir/winssh_snapshot_${_timestampForFile()}.db';
 
     // 1. WAL checkpoint 后 VACUUM INTO 一致性快照

@@ -58,12 +58,22 @@ void main() {
         "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
       );
       final tableNames = rows.map((r) => r['name'] as String).toList();
-      expect(tableNames, containsAll([
-        'host_groups', 'hosts', 'credentials', 'snippets',
-        'ai_conversations', 'ai_messages', 'ai_images',
-        'command_history', 'settings', 'trusted_hosts',
-        'clash_subscriptions',
-      ]));
+      expect(
+        tableNames,
+        containsAll([
+          'host_groups',
+          'hosts',
+          'credentials',
+          'snippets',
+          'ai_conversations',
+          'ai_messages',
+          'ai_images',
+          'command_history',
+          'settings',
+          'trusted_hosts',
+          'clash_subscriptions',
+        ]),
+      );
     });
 
     test('索引也建出来了', () {
@@ -85,8 +95,11 @@ void main() {
         try {
           dbService.db.execute(migration);
         } on SqliteException catch (e) {
-          expect(e.message.contains('duplicate column name'), true,
-              reason: '非幂等错误: ${e.message}');
+          expect(
+            e.message.contains('duplicate column name'),
+            true,
+            reason: '非幂等错误: ${e.message}',
+          );
         }
       }
     });
@@ -167,12 +180,24 @@ void main() {
     });
 
     test('list 按排序返回', () {
-      hosts.insert(HostRecord(
-        id: 'h2', name: 'zzz', user: 'root', hostname: '1.1.1.1', sortOrder: 2,
-      ));
-      hosts.insert(HostRecord(
-        id: 'h1', name: 'aaa', user: 'root', hostname: '2.2.2.2', sortOrder: 1,
-      ));
+      hosts.insert(
+        HostRecord(
+          id: 'h2',
+          name: 'zzz',
+          user: 'root',
+          hostname: '1.1.1.1',
+          sortOrder: 2,
+        ),
+      );
+      hosts.insert(
+        HostRecord(
+          id: 'h1',
+          name: 'aaa',
+          user: 'root',
+          hostname: '2.2.2.2',
+          sortOrder: 1,
+        ),
+      );
       final list = hosts.list();
       expect(list.length, 2);
       expect(list[0].id, 'h1');
@@ -180,13 +205,19 @@ void main() {
     });
 
     test('update 整行覆盖', () {
-      hosts.insert(HostRecord(
-        id: 'h1', name: 'old', user: 'root', hostname: '1.1.1.1',
-      ));
-      hosts.update(HostRecord(
-        id: 'h1', name: 'new', user: 'admin', hostname: '2.2.2.2', port: 2222,
-        platform: 'CentOS 9',
-      ));
+      hosts.insert(
+        HostRecord(id: 'h1', name: 'old', user: 'root', hostname: '1.1.1.1'),
+      );
+      hosts.update(
+        HostRecord(
+          id: 'h1',
+          name: 'new',
+          user: 'admin',
+          hostname: '2.2.2.2',
+          port: 2222,
+          platform: 'CentOS 9',
+        ),
+      );
       final loaded = hosts.getById('h1');
       expect(loaded!.name, 'new');
       expect(loaded.user, 'admin');
@@ -196,16 +227,18 @@ void main() {
     });
 
     test('delete 删除主机', () {
-      hosts.insert(HostRecord(id: 'h1', name: 'test', user: 'u', hostname: 'h'));
+      hosts.insert(
+        HostRecord(id: 'h1', name: 'test', user: 'u', hostname: 'h'),
+      );
       hosts.delete('h1');
       expect(hosts.getById('h1'), isNull);
     });
 
     test('delete 连带删 command_history（CASCADE）', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
-      commandHistory.insert(CommandHistoryRow(
-        id: 'cmd-1', hostId: 'h1', command: 'ls -la',
-      ));
+      commandHistory.insert(
+        CommandHistoryRow(id: 'cmd-1', hostId: 'h1', command: 'ls -la'),
+      );
       expect(commandHistory.listByHost('h1').length, 1);
       hosts.delete('h1');
       expect(commandHistory.listByHost('h1').length, 0);
@@ -214,8 +247,13 @@ void main() {
     test('updateForwards 单独写 forwards 列', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
       hosts.updateForwards('h1', [
-        PortForward(id: 'f1', kind: ForwardKind.local, listenPort: 8080,
-            targetHost: 'localhost', targetPort: 80),
+        PortForward(
+          id: 'f1',
+          kind: ForwardKind.local,
+          listenPort: 8080,
+          targetHost: 'localhost',
+          targetPort: 80,
+        ),
       ]);
       final loaded = hosts.getById('h1');
       expect(loaded!.forwards.length, 1);
@@ -245,9 +283,10 @@ void main() {
 
     test('updateMonitorIntervals', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
-      hosts.updateMonitorIntervals('h1', MonitorIntervals(
-        monitorSecs: 10, statusSecs: 30,
-      ));
+      hosts.updateMonitorIntervals(
+        'h1',
+        MonitorIntervals(monitorSecs: 10, statusSecs: 30),
+      );
       final loaded = hosts.getById('h1');
       expect(loaded!.monitorIntervalSecs, 10);
       expect(loaded.statusIntervalSecs, 30);
@@ -255,9 +294,9 @@ void main() {
 
     test('nextSortOrder', () {
       expect(hosts.nextSortOrder(), 0);
-      hosts.insert(HostRecord(
-        id: 'h1', name: 'a', user: 'u', hostname: 'h', sortOrder: 5,
-      ));
+      hosts.insert(
+        HostRecord(id: 'h1', name: 'a', user: 'u', hostname: 'h', sortOrder: 5),
+      );
       expect(hosts.nextSortOrder(), 6);
     });
 
@@ -320,9 +359,9 @@ void main() {
 
     test('delete 连带删主机（CASCADE）', () {
       final id = groups.insert('Temp');
-      hosts.insert(HostRecord(
-        id: 'h1', groupId: id, name: 't', user: 'u', hostname: 'h',
-      ));
+      hosts.insert(
+        HostRecord(id: 'h1', groupId: id, name: 't', user: 'u', hostname: 'h'),
+      );
       groups.delete(id);
       expect(groups.getById(id), isNull);
       expect(hosts.getById('h1'), isNull);
@@ -367,25 +406,30 @@ void main() {
     });
 
     test('list 按 created_at 倒序', () {
-      credentials.insert(CredentialRow(
-        id: 'c1', name: 'old', createdAt: '2026-01-01 00:00:00',
-      ));
-      credentials.insert(CredentialRow(
-        id: 'c2', name: 'new', createdAt: '2026-02-01 00:00:00',
-      ));
+      credentials.insert(
+        CredentialRow(id: 'c1', name: 'old', createdAt: '2026-01-01 00:00:00'),
+      );
+      credentials.insert(
+        CredentialRow(id: 'c2', name: 'new', createdAt: '2026-02-01 00:00:00'),
+      );
       final list = credentials.list();
       expect(list[0].id, 'c2');
       expect(list[1].id, 'c1');
     });
 
     test('update 整行覆盖', () {
-      credentials.insert(CredentialRow(
-        id: 'c1', name: 'old', createdAt: '2026-01-01 00:00:00',
-      ));
-      credentials.update(CredentialRow(
-        id: 'c1', name: 'new', kind: CredentialKind.token, token: 'abc',
-        createdAt: '2026-01-01 00:00:00',
-      ));
+      credentials.insert(
+        CredentialRow(id: 'c1', name: 'old', createdAt: '2026-01-01 00:00:00'),
+      );
+      credentials.update(
+        CredentialRow(
+          id: 'c1',
+          name: 'new',
+          kind: CredentialKind.token,
+          token: 'abc',
+          createdAt: '2026-01-01 00:00:00',
+        ),
+      );
       final loaded = credentials.getById('c1');
       expect(loaded!.name, 'new');
       expect(loaded.kind, CredentialKind.token);
@@ -405,10 +449,14 @@ void main() {
     });
 
     test('getPem', () {
-      credentials.insert(CredentialRow(
-        id: 'c1', name: 'test', kind: CredentialKind.privateKey,
-        privateKey: '-----BEGIN PRIVATE KEY-----\n...',
-      ));
+      credentials.insert(
+        CredentialRow(
+          id: 'c1',
+          name: 'test',
+          kind: CredentialKind.privateKey,
+          privateKey: '-----BEGIN PRIVATE KEY-----\n...',
+        ),
+      );
       expect(credentials.getPem('c1'), startsWith('-----BEGIN'));
     });
 
@@ -427,15 +475,17 @@ void main() {
 
   group('TrustedHostRepository', () {
     test('insert + findByHost', () {
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-1',
-        hostname: '10.0.1.11',
-        port: 22,
-        keyType: 'ssh-ed25519',
-        fingerprint: 'SHA256:xyz',
-        createdAt: '2026-01-01 00:00:00',
-        lastSeen: '2026-01-02 00:00:00',
-      ));
+      trustedHosts.insert(
+        TrustedHostRow(
+          id: 'th-1',
+          hostname: '10.0.1.11',
+          port: 22,
+          keyType: 'ssh-ed25519',
+          fingerprint: 'SHA256:xyz',
+          createdAt: '2026-01-01 00:00:00',
+          lastSeen: '2026-01-02 00:00:00',
+        ),
+      );
       final loaded = trustedHosts.findByHost('10.0.1.11', 22);
       expect(loaded, isNotNull);
       expect(loaded!.keyType, 'ssh-ed25519');
@@ -443,34 +493,57 @@ void main() {
     });
 
     test('list 按 last_seen 倒序', () {
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-1', hostname: 'h1', port: 22, lastSeen: '2026-01-01 00:00:00',
-      ));
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-2', hostname: 'h2', port: 22, lastSeen: '2026-02-01 00:00:00',
-      ));
+      trustedHosts.insert(
+        TrustedHostRow(
+          id: 'th-1',
+          hostname: 'h1',
+          port: 22,
+          lastSeen: '2026-01-01 00:00:00',
+        ),
+      );
+      trustedHosts.insert(
+        TrustedHostRow(
+          id: 'th-2',
+          hostname: 'h2',
+          port: 22,
+          lastSeen: '2026-02-01 00:00:00',
+        ),
+      );
       final list = trustedHosts.list();
       expect(list[0].hostname, 'h2');
       expect(list[1].hostname, 'h1');
     });
 
     test('touchLastSeen', () {
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-1', hostname: 'h1', port: 22, lastSeen: '2026-01-01 00:00:00',
-      ));
+      trustedHosts.insert(
+        TrustedHostRow(
+          id: 'th-1',
+          hostname: 'h1',
+          port: 22,
+          lastSeen: '2026-01-01 00:00:00',
+        ),
+      );
       trustedHosts.touchLastSeen('h1', 22, '2026-03-01 00:00:00');
       final loaded = trustedHosts.findByHost('h1', 22);
       expect(loaded!.lastSeen, '2026-03-01 00:00:00');
     });
 
     test('updateFingerprint（密钥变更替换）', () {
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-1', hostname: 'h1', port: 22,
-        keyType: 'ssh-ed25519', fingerprint: 'SHA256:old',
-        lastSeen: '2026-01-01 00:00:00',
-      ));
-      trustedHosts.updateFingerprint('h1', 22,
-        keyType: 'rsa-sha2-512', fingerprint: 'SHA256:new',
+      trustedHosts.insert(
+        TrustedHostRow(
+          id: 'th-1',
+          hostname: 'h1',
+          port: 22,
+          keyType: 'ssh-ed25519',
+          fingerprint: 'SHA256:old',
+          lastSeen: '2026-01-01 00:00:00',
+        ),
+      );
+      trustedHosts.updateFingerprint(
+        'h1',
+        22,
+        keyType: 'rsa-sha2-512',
+        fingerprint: 'SHA256:new',
         lastSeen: '2026-02-01 00:00:00',
       );
       final loaded = trustedHosts.findByHost('h1', 22);
@@ -479,9 +552,7 @@ void main() {
     });
 
     test('delete', () {
-      trustedHosts.insert(TrustedHostRow(
-        id: 'th-1', hostname: 'h1', port: 22,
-      ));
+      trustedHosts.insert(TrustedHostRow(id: 'th-1', hostname: 'h1', port: 22));
       trustedHosts.delete('h1', 22);
       expect(trustedHosts.findByHost('h1', 22), isNull);
     });
@@ -494,14 +565,24 @@ void main() {
   group('CommandHistoryRepository', () {
     test('insert + listByHost', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
-      commandHistory.insert(CommandHistoryRow(
-        id: 'cmd-1', hostId: 'h1', command: 'ls -la',
-        exitCode: 0, createdAt: '2026-01-01 00:00:00',
-      ));
-      commandHistory.insert(CommandHistoryRow(
-        id: 'cmd-2', hostId: 'h1', command: 'whoami',
-        exitCode: 1, createdAt: '2026-01-02 00:00:00',
-      ));
+      commandHistory.insert(
+        CommandHistoryRow(
+          id: 'cmd-1',
+          hostId: 'h1',
+          command: 'ls -la',
+          exitCode: 0,
+          createdAt: '2026-01-01 00:00:00',
+        ),
+      );
+      commandHistory.insert(
+        CommandHistoryRow(
+          id: 'cmd-2',
+          hostId: 'h1',
+          command: 'whoami',
+          exitCode: 1,
+          createdAt: '2026-01-02 00:00:00',
+        ),
+      );
       final list = commandHistory.listByHost('h1');
       expect(list.length, 2);
       expect(list[0].command, 'whoami'); // 倒序
@@ -510,9 +591,14 @@ void main() {
 
     test('exit_code 可空', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
-      commandHistory.insert(CommandHistoryRow(
-        id: 'cmd-1', hostId: 'h1', command: 'ls', exitCode: null,
-      ));
+      commandHistory.insert(
+        CommandHistoryRow(
+          id: 'cmd-1',
+          hostId: 'h1',
+          command: 'ls',
+          exitCode: null,
+        ),
+      );
       final list = commandHistory.listByHost('h1');
       expect(list[0].exitCode, isNull);
       expect(list[0].succeeded, isNull);
@@ -521,10 +607,14 @@ void main() {
     test('prune 保留最近 N 条', () {
       hosts.insert(HostRecord(id: 'h1', name: 't', user: 'u', hostname: 'h'));
       for (var i = 0; i < 10; i++) {
-        commandHistory.insert(CommandHistoryRow(
-          id: 'cmd-$i', hostId: 'h1', command: 'cmd$i',
-          createdAt: '2026-01-${(i + 1).toString().padLeft(2, '0')} 00:00:00',
-        ));
+        commandHistory.insert(
+          CommandHistoryRow(
+            id: 'cmd-$i',
+            hostId: 'h1',
+            command: 'cmd$i',
+            createdAt: '2026-01-${(i + 1).toString().padLeft(2, '0')} 00:00:00',
+          ),
+        );
       }
       commandHistory.prune('h1', 3);
       final list = commandHistory.listByHost('h1');
@@ -593,9 +683,7 @@ void main() {
         command: 'nginx -t && systemctl reload nginx',
         description: '检查配置并热重载',
         tags: ['nginx', 'reload'],
-        variables: [
-          SnippetVariable(name: 'port', default$: '80'),
-        ],
+        variables: [SnippetVariable(name: 'port', default$: '80')],
         createdAt: '2026-01-01 00:00:00',
         updatedAt: '2026-01-02 00:00:00',
       );
@@ -613,12 +701,12 @@ void main() {
     });
 
     test('list 按 created_at 倒序', () {
-      snippets.insert(SnippetRow(
-        id: 's1', title: 'old', createdAt: '2026-01-01 00:00:00',
-      ));
-      snippets.insert(SnippetRow(
-        id: 's2', title: 'new', createdAt: '2026-02-01 00:00:00',
-      ));
+      snippets.insert(
+        SnippetRow(id: 's1', title: 'old', createdAt: '2026-01-01 00:00:00'),
+      );
+      snippets.insert(
+        SnippetRow(id: 's2', title: 'new', createdAt: '2026-02-01 00:00:00'),
+      );
       final list = snippets.list();
       expect(list[0].id, 's2');
       expect(list[1].id, 's1');
@@ -626,9 +714,9 @@ void main() {
 
     test('update', () {
       snippets.insert(SnippetRow(id: 's1', title: 'old'));
-      snippets.update(SnippetRow(
-        id: 's1', title: 'new', command: 'echo hello',
-      ));
+      snippets.update(
+        SnippetRow(id: 's1', title: 'new', command: 'echo hello'),
+      );
       final loaded = snippets.getById('s1');
       expect(loaded!.title, 'new');
       expect(loaded.command, 'echo hello');
@@ -656,15 +744,25 @@ void main() {
   group('磁盘库往返', () {
     test('openOnDisk + close + reopen 数据不丢', () {
       // 用临时文件
-      final tmpPath = '/tmp/winssh_test_${DateTime.now().millisecondsSinceEpoch}.db';
+      final tmpPath =
+          '/tmp/winssh_test_${DateTime.now().millisecondsSinceEpoch}.db';
       // 清理可能残留
-      try { dbService.db.execute('DROP TABLE IF EXISTS _noop'); } catch (_) {}
+      try {
+        dbService.db.execute('DROP TABLE IF EXISTS _noop');
+      } catch (_) {}
 
       final db1 = DatabaseService.openOnDisk(tmpPath);
       db1.ensureDefaultGroup();
       final h = HostRepository(db1.db);
-      h.insert(HostRecord(id: 'h1', name: 'persisted', user: 'root',
-          hostname: '1.1.1.1', tags: ['prod']));
+      h.insert(
+        HostRecord(
+          id: 'h1',
+          name: 'persisted',
+          user: 'root',
+          hostname: '1.1.1.1',
+          tags: ['prod'],
+        ),
+      );
       db1.close();
 
       // 重新打开

@@ -22,47 +22,56 @@ enum HostKind {
   easyTier;
 
   static const List<HostKind> all = [
-    ssh, sftp, ftp, s3, webdav, vnc, rdp, telnet, serial, easyTier,
+    ssh,
+    sftp,
+    ftp,
+    s3,
+    webdav,
+    vnc,
+    rdp,
+    telnet,
+    serial,
+    easyTier,
   ];
 
   /// 落库用的那个词。
   String get asStr => switch (this) {
-        ssh => 'ssh',
-        sftp => 'sftp',
-        ftp => 'ftp',
-        s3 => 's3',
-        webdav => 'webdav',
-        vnc => 'vnc',
-        rdp => 'rdp',
-        telnet => 'telnet',
-        serial => 'serial',
-        easyTier => 'easytier',
-      };
+    ssh => 'ssh',
+    sftp => 'sftp',
+    ftp => 'ftp',
+    s3 => 's3',
+    webdav => 'webdav',
+    vnc => 'vnc',
+    rdp => 'rdp',
+    telnet => 'telnet',
+    serial => 'serial',
+    easyTier => 'easytier',
+  };
 
   /// 界面上的名字（协议名不译）。
   String get label => switch (this) {
-        ssh => 'SSH',
-        sftp => 'SFTP',
-        ftp => 'FTP',
-        s3 => 'S3',
-        webdav => 'WebDAV',
-        vnc => 'VNC',
-        rdp => 'RDP',
-        telnet => 'Telnet',
-        serial => 'Serial',
-        easyTier => 'EasyTier',
-      };
+    ssh => 'SSH',
+    sftp => 'SFTP',
+    ftp => 'FTP',
+    s3 => 'S3',
+    webdav => 'WebDAV',
+    vnc => 'VNC',
+    rdp => 'RDP',
+    telnet => 'Telnet',
+    serial => 'Serial',
+    easyTier => 'EasyTier',
+  };
 
   /// 这一档的惯例端口。串口/EasyTier/S3/WebDAV 给 0（地址里不拼端口）。
   int get defaultPort => switch (this) {
-        ssh || sftp => 22,
-        ftp => 21,
-        s3 || webdav => 0,
-        vnc => 5900,
-        rdp => 3389,
-        telnet => 23,
-        serial || easyTier => 0,
-      };
+    ssh || sftp => 22,
+    ftp => 21,
+    s3 || webdav => 0,
+    vnc => 5900,
+    rdp => 3389,
+    telnet => 23,
+    serial || easyTier => 0,
+  };
 
   /// 从库里那一列读回来。认不出的按 ssh 处理（出厂档）。
   static HostKind fromStrOrDefault(String raw) {
@@ -88,10 +97,10 @@ enum AuthMethod {
   static const List<AuthMethod> all = [password, publicKey, agent];
 
   String get asStr => switch (this) {
-        password => 'password',
-        publicKey => 'key',
-        agent => 'agent',
-      };
+    password => 'password',
+    publicKey => 'key',
+    agent => 'agent',
+  };
 
   /// 从库里读回。容忍历史写法（publickey/privatekey/中文旧写法）。
   static AuthMethod fromStrOrDefault(String raw) {
@@ -115,10 +124,10 @@ enum CredentialKind {
   static const List<CredentialKind> all = [password, privateKey, token];
 
   String get asStr => switch (this) {
-        password => 'password',
-        privateKey => 'private_key',
-        token => 'token',
-      };
+    password => 'password',
+    privateKey => 'private_key',
+    token => 'token',
+  };
 
   static CredentialKind fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -141,17 +150,17 @@ enum KeyAlgorithm {
   static const List<KeyAlgorithm> all = [ed25519, rsa4096, ecdsaP384];
 
   String get asStr => switch (this) {
-        ed25519 => 'ed25519',
-        rsa4096 => 'rsa4096',
-        ecdsaP384 => 'ecdsa-p384',
-      };
+    ed25519 => 'ed25519',
+    rsa4096 => 'rsa4096',
+    ecdsaP384 => 'ecdsa-p384',
+  };
 
   /// 徽章与下拉上的算法名（不译）。
   String get badge => switch (this) {
-        ed25519 => 'Ed25519',
-        rsa4096 => 'RSA 4096',
-        ecdsaP384 => 'ECDSA P-384',
-      };
+    ed25519 => 'Ed25519',
+    rsa4096 => 'RSA 4096',
+    ecdsaP384 => 'ECDSA P-384',
+  };
 
   static KeyAlgorithm fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -176,7 +185,13 @@ enum SnippetCategory {
   git;
 
   static const List<SnippetCategory> all = [
-    docker, system, web, database, security, network, git,
+    docker,
+    system,
+    web,
+    database,
+    security,
+    network,
+    git,
   ];
 
   String get asStr => name;
@@ -234,7 +249,11 @@ enum ProxyMode {
   clash;
 
   static const List<ProxyMode> all = [
-    disabled, global, custom, easyTier, clash,
+    disabled,
+    global,
+    custom,
+    easyTier,
+    clash,
   ];
 
   String get asStr => name;
@@ -285,14 +304,14 @@ enum FtpSecurity {
   bool get isSecure => this != plain;
 
   int get defaultPort => switch (this) {
-        implicit => 990,
-        plain || explicit => 21,
-      };
+    implicit => 990,
+    plain || explicit => 21,
+  };
 
   String get label => switch (this) {
-        plain => 'FTP',
-        explicit || implicit => 'FTPS',
-      };
+    plain => 'FTP',
+    explicit || implicit => 'FTPS',
+  };
 
   static FtpSecurity fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -361,10 +380,10 @@ enum VncColorDepth {
   String get asStr => name;
 
   int get bytesPerPixel => switch (this) {
-        true32 => 4,
-        high16 => 2,
-        indexed8 => 1,
-      };
+    true32 => 4,
+    high16 => 2,
+    indexed8 => 1,
+  };
 
   static VncColorDepth fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -385,7 +404,9 @@ enum VncEncodingChoice {
   compatibility;
 
   static const List<VncEncodingChoice> all = [
-    adaptive, highCompression, compatibility,
+    adaptive,
+    highCompression,
+    compatibility,
   ];
 
   String get asStr => name;
@@ -413,10 +434,10 @@ enum VncFrameRate {
   String get asStr => name;
 
   int get intervalMs => switch (this) {
-        fifteen => 66,
-        thirty => 33,
-        sixty => 16,
-      };
+    fifteen => 66,
+    thirty => 33,
+    sixty => 16,
+  };
 
   static VncFrameRate fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -441,10 +462,10 @@ enum VncProtocolVersion {
   String get asStr => name;
 
   String get label => switch (this) {
-        rfb38 => '3.8',
-        rfb37 => '3.7',
-        rfb33 => '3.3',
-      };
+    rfb38 => '3.8',
+    rfb37 => '3.7',
+    rfb33 => '3.3',
+  };
 
   static VncProtocolVersion fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -469,15 +490,21 @@ enum VncClipboardCharset {
   latin1;
 
   static const List<VncClipboardCharset> all = [
-    auto, utf8, gbk, big5, shiftJis, eucKr, latin1,
+    auto,
+    utf8,
+    gbk,
+    big5,
+    shiftJis,
+    eucKr,
+    latin1,
   ];
 
   String get asStr => switch (this) {
-        utf8 => 'utf8',
-        shiftJis => 'shift_jis',
-        eucKr => 'euc_kr',
-        _ => name,
-      };
+    utf8 => 'utf8',
+    shiftJis => 'shift_jis',
+    eucKr => 'euc_kr',
+    _ => name,
+  };
 
   static VncClipboardCharset fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -525,9 +552,9 @@ enum RdpColorDepth {
   String get asStr => name;
 
   int get bitmapDepth => switch (this) {
-        true32 => 32,
-        high16 => 16,
-      };
+    true32 => 32,
+    high16 => 16,
+  };
 
   static RdpColorDepth fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -578,26 +605,36 @@ enum SerialBaud {
   b921600;
 
   static const List<SerialBaud> all = [
-    b300, b1200, b2400, b4800, b9600, b19200, b38400,
-    b57600, b115200, b230400, b460800, b921600,
+    b300,
+    b1200,
+    b2400,
+    b4800,
+    b9600,
+    b19200,
+    b38400,
+    b57600,
+    b115200,
+    b230400,
+    b460800,
+    b921600,
   ];
 
   String get asStr => name;
 
   int get rate => switch (this) {
-        b300 => 300,
-        b1200 => 1200,
-        b2400 => 2400,
-        b4800 => 4800,
-        b9600 => 9600,
-        b19200 => 19200,
-        b38400 => 38400,
-        b57600 => 57600,
-        b115200 => 115200,
-        b230400 => 230400,
-        b460800 => 460800,
-        b921600 => 921600,
-      };
+    b300 => 300,
+    b1200 => 1200,
+    b2400 => 2400,
+    b4800 => 4800,
+    b9600 => 9600,
+    b19200 => 19200,
+    b38400 => 38400,
+    b57600 => 57600,
+    b115200 => 115200,
+    b230400 => 230400,
+    b460800 => 460800,
+    b921600 => 921600,
+  };
 
   static SerialBaud fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
@@ -622,13 +659,19 @@ enum SerialDataBits {
   String get asStr => name;
 
   int get bits => switch (this) {
-        five => 5, six => 6, seven => 7, eight => 8,
-      };
+    five => 5,
+    six => 6,
+    seven => 7,
+    eight => 8,
+  };
 
   static SerialDataBits fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
     return switch (s) {
-      'five' => five, 'six' => six, 'seven' => seven, _ => eight,
+      'five' => five,
+      'six' => six,
+      'seven' => seven,
+      _ => eight,
     };
   }
 }
@@ -644,13 +687,17 @@ enum SerialParity {
   String get asStr => name;
 
   String get abbr => switch (this) {
-        none => 'N', odd => 'O', even => 'E',
-      };
+    none => 'N',
+    odd => 'O',
+    even => 'E',
+  };
 
   static SerialParity fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
     return switch (s) {
-      'odd' => odd, 'even' => even, _ => none,
+      'odd' => odd,
+      'even' => even,
+      _ => none,
     };
   }
 }
@@ -667,7 +714,8 @@ enum SerialStopBits {
   static SerialStopBits fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
     return switch (s) {
-      'two' => two, _ => one,
+      'two' => two,
+      _ => one,
     };
   }
 }
@@ -685,7 +733,9 @@ enum SerialFlowControl {
   static SerialFlowControl fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
     return switch (s) {
-      'software' => software, 'hardware' => hardware, _ => none,
+      'software' => software,
+      'hardware' => hardware,
+      _ => none,
     };
   }
 }
@@ -702,20 +752,20 @@ enum SerialLineState {
   static const List<SerialLineState> all = [default$, assert$, clear];
 
   String get asStr => switch (this) {
-        default$ => 'default',
-        assert$ => 'assert',
-        clear => 'clear',
-      };
+    default$ => 'default',
+    assert$ => 'assert',
+    clear => 'clear',
+  };
 
   /// 是否为出厂档（不动）。
   bool get isDefault => this == default$;
 
   /// 要显式设置时的电平；出厂档没有电平可言。
   bool? get level => switch (this) {
-        default$ => null,
-        assert$ => true,
-        clear => false,
-      };
+    default$ => null,
+    assert$ => true,
+    clear => false,
+  };
 
   static SerialLineState fromIndex(int i) =>
       (i >= 0 && i < all.length) ? all[i] : default$;
@@ -747,7 +797,8 @@ enum EasyTierAccess {
   static EasyTierAccess fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();
     return switch (s) {
-      'tun' => tun, _ => socks5,
+      'tun' => tun,
+      _ => socks5,
     };
   }
 }

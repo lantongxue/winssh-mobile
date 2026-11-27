@@ -46,8 +46,22 @@ const int gcmTagLen = 16;
 
 /// 裸 SQLite 文件魔数（前 16 字节）。
 const List<int> sqliteMagic = [
-  0x53, 0x51, 0x4C, 0x69, 0x74, 0x65, 0x20, 0x66,
-  0x6F, 0x72, 0x6D, 0x61, 0x74, 0x20, 0x33, 0x00,
+  0x53,
+  0x51,
+  0x4C,
+  0x69,
+  0x74,
+  0x65,
+  0x20,
+  0x66,
+  0x6F,
+  0x72,
+  0x6D,
+  0x61,
+  0x74,
+  0x20,
+  0x33,
+  0x00,
 ]; // "SQLite format 3\0"
 
 /// 将数据库二进制快照打包为备份数据包。
@@ -71,10 +85,12 @@ Uint8List encryptBackup(Uint8List rawDb, String? password) {
 
   // AES-256-GCM 加密
   final rng = Random.secure();
-  final salt =
-      Uint8List.fromList(List.generate(saltLen, (_) => rng.nextInt(256)));
-  final nonceBytes =
-      Uint8List.fromList(List.generate(nonceLen, (_) => rng.nextInt(256)));
+  final salt = Uint8List.fromList(
+    List.generate(saltLen, (_) => rng.nextInt(256)),
+  );
+  final nonceBytes = Uint8List.fromList(
+    List.generate(nonceLen, (_) => rng.nextInt(256)),
+  );
 
   // PBKDF2-HMAC-SHA256 派生 32B 密钥
   final key = _deriveKey(pw, salt);
@@ -83,9 +99,14 @@ Uint8List encryptBackup(Uint8List rawDb, String? password) {
   final cipher = GCMBlockCipher(AESEngine())
     ..init(
       true,
-      AEADParameters(KeyParameter(key), gcmTagLen * 8, nonceBytes, Uint8List(0)),
+      AEADParameters(
+        KeyParameter(key),
+        gcmTagLen * 8,
+        nonceBytes,
+        Uint8List(0),
+      ),
     );
-    final ciphertext = cipher.process(rawDb);
+  final ciphertext = cipher.process(rawDb);
 
   // 组装：魔数(6) + 版本(1) + 标志(1) + salt(16) + nonce(12) + 密文(含tag)
   final out = Uint8List(8 + saltLen + nonceLen + ciphertext.length);
@@ -140,17 +161,24 @@ Uint8List decryptBackup(Uint8List payload, String? password) {
       }
 
       final salt = Uint8List.sublistView(payload, 8, 8 + saltLen);
-      final nonceBytes =
-          Uint8List.sublistView(payload, 8 + saltLen, 8 + saltLen + nonceLen);
-      final ciphertext =
-          Uint8List.sublistView(payload, 8 + saltLen + nonceLen);
+      final nonceBytes = Uint8List.sublistView(
+        payload,
+        8 + saltLen,
+        8 + saltLen + nonceLen,
+      );
+      final ciphertext = Uint8List.sublistView(payload, 8 + saltLen + nonceLen);
 
       final key = _deriveKey(pw, salt);
 
       final cipher = GCMBlockCipher(AESEngine())
         ..init(
           false,
-          AEADParameters(KeyParameter(key), gcmTagLen * 8, nonceBytes, Uint8List(0)),
+          AEADParameters(
+            KeyParameter(key),
+            gcmTagLen * 8,
+            nonceBytes,
+            Uint8List(0),
+          ),
         );
 
       try {
@@ -168,7 +196,8 @@ Uint8List decryptBackup(Uint8List payload, String? password) {
 /// 裸 SQLite 文件返回 false（桌面端同款兼容）。
 bool isBackupEncrypted(Uint8List payload) {
   // 裸 SQLite 文件不算加密
-  if (payload.length >= sqliteMagic.length && _startsWith(payload, sqliteMagic)) {
+  if (payload.length >= sqliteMagic.length &&
+      _startsWith(payload, sqliteMagic)) {
     return false;
   }
   if (payload.length < 8 || !_startsWith(payload, backupMagic)) {

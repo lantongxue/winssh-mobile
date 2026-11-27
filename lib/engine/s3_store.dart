@@ -65,9 +65,7 @@ class S3Store {
   }) {
     final uri = Uri.parse(endpoint);
     // endPoint 只需要 host[:port]，不含 scheme。
-    final host = uri.hasPort
-        ? '${uri.host}:${uri.port}'
-        : uri.host;
+    final host = uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
     return Minio(
       endPoint: host,
       accessKey: accessKey,
@@ -85,7 +83,8 @@ class S3Store {
     // 去掉首尾 `/` 后加尾 `/`
     var trimmed = r;
     while (trimmed.startsWith('/')) trimmed = trimmed.substring(1);
-    while (trimmed.endsWith('/')) trimmed = trimmed.substring(0, trimmed.length - 1);
+    while (trimmed.endsWith('/'))
+      trimmed = trimmed.substring(0, trimmed.length - 1);
     return '$trimmed/';
   }
 
@@ -111,16 +110,16 @@ class S3Store {
       if (key == prefix) continue;
 
       // 去掉 prefix 得到文件名
-      final name = key.startsWith(prefix)
-          ? key.substring(prefix.length)
-          : key;
+      final name = key.startsWith(prefix) ? key.substring(prefix.length) : key;
       if (name.isEmpty) continue;
 
-      objects.add(S3Object(
-        name: name,
-        size: obj.size ?? 0,
-        updatedAt: obj.lastModified?.toUtc().toIso8601String(),
-      ));
+      objects.add(
+        S3Object(
+          name: name,
+          size: obj.size ?? 0,
+          updatedAt: obj.lastModified?.toUtc().toIso8601String(),
+        ),
+      );
     }
 
     return objects;
@@ -132,12 +131,7 @@ class S3Store {
     // putObject 需要 Stream<Uint8List>
     final stream = Stream.value(payload);
     try {
-      await _minio.putObject(
-        bucket,
-        objectKey,
-        stream,
-        size: payload.length,
-      );
+      await _minio.putObject(bucket, objectKey, stream, size: payload.length);
     } on MinioS3Error catch (e) {
       throw S3Exception(
         '上传 S3 备份失败: ${e.message ?? e.toString()}',
@@ -178,10 +172,7 @@ class S3Store {
       final code = _statusCodeFromError(e);
       // 404 = 对象不存在，视为删除成功（与原实现一致）
       if (code == 404) return;
-      throw S3Exception(
-        '删除 S3 备份失败: ${e.message ?? e.toString()}',
-        code,
-      );
+      throw S3Exception('删除 S3 备份失败: ${e.message ?? e.toString()}', code);
     } on Exception catch (e) {
       // 某些 S3 兼容服务对不存在的对象返回普通异常而非 MinioS3Error
       final msg = e.toString();
@@ -202,11 +193,7 @@ class S3Store {
 
 /// S3 对象元数据。
 class S3Object {
-  const S3Object({
-    required this.name,
-    required this.size,
-    this.updatedAt,
-  });
+  const S3Object({required this.name, required this.size, this.updatedAt});
 
   final String name;
   final int size;

@@ -23,8 +23,8 @@ import 'schema.dart';
 /// 退回内存库时每条连接更是独立的一座空库。
 class DatabaseService {
   DatabaseService._(Database db, bool persistent)
-      : _db = db,
-        _persistent = persistent;
+    : _db = db,
+      _persistent = persistent;
 
   /// 当前底层 sqlite3 Database 句柄（备份恢复后可能被替换）。
   Database _db;

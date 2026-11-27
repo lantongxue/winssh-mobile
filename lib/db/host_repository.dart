@@ -19,14 +19,11 @@ class HostRepository {
 
   final Database _db;
 
-
   /// 列出所有主机，按 sort_order → name 排序。
   ///
   /// 用 `SELECT *` 确保桌面端未来新增的未知列也能读出来进 passthrough。
   List<HostRecord> list() {
-    final rows = _db.select(
-      'SELECT * FROM hosts ORDER BY sort_order, name',
-    );
+    final rows = _db.select('SELECT * FROM hosts ORDER BY sort_order, name');
     return rows.map(HostRecord.fromRow).toList();
   }
 
@@ -34,10 +31,7 @@ class HostRepository {
   ///
   /// 用 `SELECT *` 确保桌面端未来新增的未知列也能读出来进 passthrough。
   HostRecord? getById(String id) {
-    final rows = _db.select(
-      'SELECT * FROM hosts WHERE id = ?',
-      [id],
-    );
+    final rows = _db.select('SELECT * FROM hosts WHERE id = ?', [id]);
     if (rows.isEmpty) return null;
     return HostRecord.fromRow(rows.first);
   }
@@ -60,10 +54,7 @@ class HostRepository {
     final placeholders = cols.map((_) => '?').join(', ');
     final colList = cols.join(', ');
     final values = cols.map((c) => row[c]).toList();
-    _db.execute(
-      'INSERT INTO hosts ($colList) VALUES ($placeholders)',
-      values,
-    );
+    _db.execute('INSERT INTO hosts ($colList) VALUES ($placeholders)', values);
   }
 
   /// 更新一条主机（整行覆盖）。
@@ -76,10 +67,7 @@ class HostRepository {
     final setClause = setCols.map((c) => '$c = ?').join(', ');
     final values = setCols.map((c) => row[c]).toList();
     values.add(id);
-    _db.execute(
-      'UPDATE hosts SET $setClause WHERE id = ?',
-      values,
-    );
+    _db.execute('UPDATE hosts SET $setClause WHERE id = ?', values);
   }
 
   /// 删除一条主机。外键 CASCADE 会连带删 command_history。
@@ -92,34 +80,34 @@ class HostRepository {
   /// 与桌面端 `update_forwards()` 同语义：转发是连上之后在对话框里加的，
   /// 不走整行覆盖。
   void updateForwards(String id, List<PortForward> forwards) {
-    _db.execute(
-      'UPDATE hosts SET forwards = ? WHERE id = ?',
-      [encodeForwards(forwards), id],
-    );
+    _db.execute('UPDATE hosts SET forwards = ? WHERE id = ?', [
+      encodeForwards(forwards),
+      id,
+    ]);
   }
 
   /// 更新主机的 SFTP 收藏夹（单独写 favorites 列）。
   void updateFavorites(String id, List<String> favorites) {
-    _db.execute(
-      'UPDATE hosts SET favorites = ? WHERE id = ?',
-      [encodeFavorites(favorites), id],
-    );
+    _db.execute('UPDATE hosts SET favorites = ? WHERE id = ?', [
+      encodeFavorites(favorites),
+      id,
+    ]);
   }
 
   /// 更新主机的 shell_integration 标记。
   void updateShellIntegration(String id, bool enabled) {
-    _db.execute(
-      'UPDATE hosts SET shell_integration = ? WHERE id = ?',
-      [enabled ? 1 : 0, id],
-    );
+    _db.execute('UPDATE hosts SET shell_integration = ? WHERE id = ?', [
+      enabled ? 1 : 0,
+      id,
+    ]);
   }
 
   /// 更新主机的终端配色方案 id。
   void updateTerminalScheme(String id, String schemeId) {
-    _db.execute(
-      'UPDATE hosts SET terminal_scheme = ? WHERE id = ?',
-      [schemeId, id],
-    );
+    _db.execute('UPDATE hosts SET terminal_scheme = ? WHERE id = ?', [
+      schemeId,
+      id,
+    ]);
   }
 
   /// 更新主机的监控采集间隔。

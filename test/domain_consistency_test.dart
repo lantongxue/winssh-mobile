@@ -62,8 +62,7 @@ void main() {
       expect(AuthMethod.fromStrOrDefault('key'), AuthMethod.publicKey);
       expect(AuthMethod.fromStrOrDefault('publickey'), AuthMethod.publicKey);
       expect(AuthMethod.fromStrOrDefault('privatekey'), AuthMethod.publicKey);
-      expect(AuthMethod.fromStrOrDefault('ssh 密钥对(私钥)'),
-          AuthMethod.publicKey);
+      expect(AuthMethod.fromStrOrDefault('ssh 密钥对(私钥)'), AuthMethod.publicKey);
       expect(AuthMethod.fromStrOrDefault('agent'), AuthMethod.agent);
       expect(AuthMethod.fromStrOrDefault('ssh agent 转发'), AuthMethod.agent);
       expect(AuthMethod.fromStrOrDefault(''), AuthMethod.password);
@@ -400,7 +399,8 @@ void main() {
         'jump_host_id': null,
         'monitor_interval_secs': 5,
         'status_interval_secs': 10,
-        'forwards': '[{"id":"fwd-1","name":"PG","type":"local",'
+        'forwards':
+            '[{"id":"fwd-1","name":"PG","type":"local",'
             '"bind_address":"127.0.0.1","listen_port":5432,'
             '"target_host":"10.0.4.15","target_port":5432,'
             '"enabled":true,"description":""}]',
@@ -577,8 +577,20 @@ void main() {
 
   group('CommandHistoryRow', () {
     test('exit_code 可空', () {
-      final rowWithCode = {'id': '1', 'host_id': 'h', 'command': 'ls', 'exit_code': 0, 'created_at': ''};
-      final rowWithoutCode = {'id': '2', 'host_id': 'h', 'command': 'ls', 'exit_code': null, 'created_at': ''};
+      final rowWithCode = {
+        'id': '1',
+        'host_id': 'h',
+        'command': 'ls',
+        'exit_code': 0,
+        'created_at': '',
+      };
+      final rowWithoutCode = {
+        'id': '2',
+        'host_id': 'h',
+        'command': 'ls',
+        'exit_code': null,
+        'created_at': '',
+      };
       expect(CommandHistoryRow.fromRow(rowWithCode).succeeded, true);
       expect(CommandHistoryRow.fromRow(rowWithoutCode).succeeded, null);
     });
@@ -601,15 +613,13 @@ void main() {
 
     test('所有建表语句都是 IF NOT EXISTS（幂等）', () {
       for (final s in schemaStatements) {
-        expect(s.contains('IF NOT EXISTS'), true,
-            reason: '建表语句必须幂等: $s');
+        expect(s.contains('IF NOT EXISTS'), true, reason: '建表语句必须幂等: $s');
       }
     });
 
     test('所有迁移语句都是 ADD COLUMN', () {
       for (final s in migrationStatements) {
-        expect(s.contains('ADD COLUMN'), true,
-            reason: '迁移必须是 ADD COLUMN: $s');
+        expect(s.contains('ADD COLUMN'), true, reason: '迁移必须是 ADD COLUMN: $s');
       }
     });
 
@@ -619,17 +629,41 @@ void main() {
     });
 
     test('hosts 表包含所有列', () {
-      final hostsSchema = schemaStatements.firstWhere((s) =>
-          s.startsWith('CREATE TABLE IF NOT EXISTS hosts'));
+      final hostsSchema = schemaStatements.firstWhere(
+        (s) => s.startsWith('CREATE TABLE IF NOT EXISTS hosts'),
+      );
       // 检查关键列名都在
       for (final col in [
-        'id', 'group_id', 'name', 'user', 'hostname', 'port', 'platform',
-        'sort_order', 'kind', 'auth_method', 'password', 'key_content',
-        'key_passphrase', 'jump_host_id', 'monitor_interval_secs',
-        'status_interval_secs', 'forwards', 'tags', 'proxy', 'vnc_settings',
-        'rdp_settings', 'serial_settings', 'easytier_settings', 's3_settings',
-        'ftp_settings', 'webdav_settings', 'shell_integration', 'favorites',
-        'sftp_settings', 'terminal_scheme',
+        'id',
+        'group_id',
+        'name',
+        'user',
+        'hostname',
+        'port',
+        'platform',
+        'sort_order',
+        'kind',
+        'auth_method',
+        'password',
+        'key_content',
+        'key_passphrase',
+        'jump_host_id',
+        'monitor_interval_secs',
+        'status_interval_secs',
+        'forwards',
+        'tags',
+        'proxy',
+        'vnc_settings',
+        'rdp_settings',
+        'serial_settings',
+        'easytier_settings',
+        's3_settings',
+        'ftp_settings',
+        'webdav_settings',
+        'shell_integration',
+        'favorites',
+        'sftp_settings',
+        'terminal_scheme',
       ]) {
         expect(hostsSchema.contains(col), true, reason: '缺少列: $col');
       }

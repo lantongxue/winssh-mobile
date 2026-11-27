@@ -25,10 +25,10 @@ class WebdavStore {
     required this.username,
     required this.password,
   }) : _client = WebdavClient.basicAuth(
-          url: _normalizeEndpoint(endpoint),
-          user: username,
-          pwd: password,
-        );
+         url: _normalizeEndpoint(endpoint),
+         user: username,
+         pwd: password,
+       );
 
   /// 服务器完整地址，如 `https://dav.jianguoyun.com/dav/`。
   final String endpoint;
@@ -76,11 +76,13 @@ class WebdavStore {
     final files = await _client.readDir(r);
     return files
         .where((f) => !f.isDir) // 只取文件，跳过子目录
-        .map((f) => WebdavFile(
-              name: f.name,
-              size: f.size ?? 0,
-              updatedAt: f.modified?.toIso8601String(),
-            ))
+        .map(
+          (f) => WebdavFile(
+            name: f.name,
+            size: f.size ?? 0,
+            updatedAt: f.modified?.toIso8601String(),
+          ),
+        )
         .toList();
   }
 
@@ -119,11 +121,7 @@ class WebdavStore {
 
 /// WebDAV 文件元数据。
 class WebdavFile {
-  const WebdavFile({
-    required this.name,
-    required this.size,
-    this.updatedAt,
-  });
+  const WebdavFile({required this.name, required this.size, this.updatedAt});
 
   final String name;
   final int size;

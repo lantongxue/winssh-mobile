@@ -158,10 +158,7 @@ void main() {
     test('文件过短报错', () {
       final short = Uint8List.fromList([0x57, 0x53]);
 
-      expect(
-        () => decryptBackup(short, null),
-        throwsA(isA<FormatException>()),
-      );
+      expect(() => decryptBackup(short, null), throwsA(isA<FormatException>()));
     });
 
     test('未知加密类型代码报错', () {
@@ -212,9 +209,7 @@ void main() {
     });
 
     test('大文件加密解密往返一致', () {
-      final rawDb = Uint8List.fromList(
-        List.generate(10000, (i) => i % 256),
-      );
+      final rawDb = Uint8List.fromList(List.generate(10000, (i) => i % 256));
       final payload = encryptBackup(rawDb, 'large_file_password');
       final decrypted = decryptBackup(payload, 'large_file_password');
 
@@ -239,28 +234,34 @@ void main() {
 
       // 插入测试数据
       final hosts = HostRepository(dbService.db);
-      hosts.insert(HostRecord(
-        id: 'h1',
-        name: 'Test Server',
-        user: 'root',
-        hostname: '192.168.1.1',
-        port: 22,
-      ));
-      hosts.insert(HostRecord(
-        id: 'h2',
-        name: 'Prod Server',
-        user: 'admin',
-        hostname: '10.0.0.1',
-        port: 2222,
-      ));
+      hosts.insert(
+        HostRecord(
+          id: 'h1',
+          name: 'Test Server',
+          user: 'root',
+          hostname: '192.168.1.1',
+          port: 22,
+        ),
+      );
+      hosts.insert(
+        HostRecord(
+          id: 'h2',
+          name: 'Prod Server',
+          user: 'admin',
+          hostname: '10.0.0.1',
+          port: 2222,
+        ),
+      );
 
       final credRepo = CredentialRepository(dbService.db);
-      credRepo.insert(CredentialRow(
-        id: 'c1',
-        name: 'My Key',
-        kind: CredentialKind.privateKey,
-        algorithm: KeyAlgorithm.ed25519,
-      ));
+      credRepo.insert(
+        CredentialRow(
+          id: 'c1',
+          name: 'My Key',
+          kind: CredentialKind.privateKey,
+          algorithm: KeyAlgorithm.ed25519,
+        ),
+      );
     });
 
     tearDown(() {
@@ -332,12 +333,14 @@ void main() {
 
       // 往库里加一条新主机（恢复后应该消失）
       final hosts = HostRepository(dbService.db);
-      hosts.insert(HostRecord(
-        id: 'h3',
-        name: 'Should Not Exist After Restore',
-        user: 'temp',
-        hostname: '1.2.3.4',
-      ));
+      hosts.insert(
+        HostRecord(
+          id: 'h3',
+          name: 'Should Not Exist After Restore',
+          user: 'temp',
+          hostname: '1.2.3.4',
+        ),
+      );
       expect(hosts.list().length, 3);
 
       // 恢复
@@ -482,8 +485,10 @@ void main() {
       final presets = await syncApi.s3Presets();
 
       expect(presets.length, 5);
-      expect(presets.map((p) => p.id).toList(),
-          containsAll(['aws', 'aliyun', 'tencent', 'qiniu', 'minio']));
+      expect(
+        presets.map((p) => p.id).toList(),
+        containsAll(['aws', 'aliyun', 'tencent', 'qiniu', 'minio']),
+      );
       expect(presets.first.id, 'aws');
       expect(presets.first.name, 'Amazon S3');
     });
@@ -539,10 +544,7 @@ void main() {
       );
 
       // backupNow 会因为 WebDAV 端点为空而失败
-      expect(
-        () => syncApi.backupNow(config),
-        throwsA(isA<EngineException>()),
-      );
+      expect(() => syncApi.backupNow(config), throwsA(isA<EngineException>()));
     });
 
     test('backupNow 导出并上传到临时目录后配置更新', () async {
@@ -551,20 +553,19 @@ void main() {
 
       // 先插入测试数据
       final hosts = HostRepository(dbService.db);
-      hosts.insert(HostRecord(
-        id: 'h1',
-        name: 'Test',
-        user: 'root',
-        hostname: '1.2.3.4',
-      ));
+      hosts.insert(
+        HostRecord(id: 'h1', name: 'Test', user: 'root', hostname: '1.2.3.4'),
+      );
 
       // 使用空端点会抛 EngineException，不会更新配置
       try {
-        await syncApi.backupNow(const BackupConfig(
-          enabled: true,
-          protocol: BackupProtocol.webdav,
-          webdav: WebdavConfig(endpoint: ''),
-        ));
+        await syncApi.backupNow(
+          const BackupConfig(
+            enabled: true,
+            protocol: BackupProtocol.webdav,
+            webdav: WebdavConfig(endpoint: ''),
+          ),
+        );
       } catch (_) {}
 
       // 配置不应被更新（失败时不写成功状态）
@@ -583,35 +584,40 @@ void main() {
       final dbPath = '${tempDir.path}/json_test.db';
       final dbService = DatabaseService.openOnDisk(dbPath);
       dbService.ensureDefaultGroup();
-      final syncApi = DartBackupSyncApi(dbService, dbPath,
-          tempDir: tempDir.path);
+      final syncApi = DartBackupSyncApi(
+        dbService,
+        dbPath,
+        tempDir: tempDir.path,
+      );
 
-      syncApi.configSet(const BackupConfig(
-        enabled: true,
-        protocol: BackupProtocol.s3,
-        intervalMins: 30,
-        retentionCount: 5,
-        encrypt: true,
-        password: 'pw',
-        s3: S3Config(
-          preset: 'aliyun',
-          endpoint: 'https://oss.example.com',
-          region: 'cn-hangzhou',
-          bucket: 'bk',
-          root: 'r',
-          accessKeyId: 'ak',
-          secretAccessKey: 'sk',
-          pathStyle: false,
+      syncApi.configSet(
+        const BackupConfig(
+          enabled: true,
+          protocol: BackupProtocol.s3,
+          intervalMins: 30,
+          retentionCount: 5,
+          encrypt: true,
+          password: 'pw',
+          s3: S3Config(
+            preset: 'aliyun',
+            endpoint: 'https://oss.example.com',
+            region: 'cn-hangzhou',
+            bucket: 'bk',
+            root: 'r',
+            accessKeyId: 'ak',
+            secretAccessKey: 'sk',
+            pathStyle: false,
+          ),
         ),
-      ));
+      );
 
       final rows = dbService.db.select(
         "SELECT value FROM settings WHERE key = 'backup.config'",
       );
       expect(rows, isNotEmpty);
 
-      final json = jsonDecode(rows.first['value'] as String)
-          as Map<String, dynamic>;
+      final json =
+          jsonDecode(rows.first['value'] as String) as Map<String, dynamic>;
 
       // 验证 snake_case 字段名
       expect(json.containsKey('enabled'), true);
@@ -668,7 +674,9 @@ void main() {
       db1.reattach(db2);
 
       // 现在 db1 应该看到 db2 的数据
-      final rows = db1.db.select('SELECT id, name FROM host_groups ORDER BY id');
+      final rows = db1.db.select(
+        'SELECT id, name FROM host_groups ORDER BY id',
+      );
       final ids = rows.map((r) => r['id'] as int).toList();
       expect(ids, contains(20));
       expect(ids, isNot(contains(10)));

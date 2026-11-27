@@ -43,10 +43,10 @@ class HostGroupRepository {
 
   /// 插入一条分组。id 自动分配（INTEGER PRIMARY KEY）。
   int insert(String name, {int sortOrder = 0}) {
-    _db.execute(
-      'INSERT INTO host_groups (name, sort_order) VALUES (?, ?)',
-      [name, sortOrder],
-    );
+    _db.execute('INSERT INTO host_groups (name, sort_order) VALUES (?, ?)', [
+      name,
+      sortOrder,
+    ]);
     // SQLite last_insert_rowid() 返回自增主键。
     final rows = _db.select('SELECT last_insert_rowid() AS id');
     return rows.first['id'] as int;
@@ -80,9 +80,23 @@ class CredentialRepository {
   final Database _db;
 
   static const _columns = [
-    'id', 'name', 'kind', 'category', 'username', 'password', 'algorithm',
-    'public_key', 'private_key', 'passphrase', 'fingerprint', 'token',
-    'tags', 'notes', 'favorite', 'created_at', 'updated_at',
+    'id',
+    'name',
+    'kind',
+    'category',
+    'username',
+    'password',
+    'algorithm',
+    'public_key',
+    'private_key',
+    'passphrase',
+    'fingerprint',
+    'token',
+    'tags',
+    'notes',
+    'favorite',
+    'created_at',
+    'updated_at',
   ];
 
   /// 列出所有凭据，按 created_at 倒序（新建在前）。
@@ -97,10 +111,9 @@ class CredentialRepository {
   /// 按 id 取一条凭据。
   CredentialRow? getById(String id) {
     final colList = _columns.join(', ');
-    final rows = _db.select(
-      'SELECT $colList FROM credentials WHERE id = ?',
-      [id],
-    );
+    final rows = _db.select('SELECT $colList FROM credentials WHERE id = ?', [
+      id,
+    ]);
     if (rows.isEmpty) return null;
     return CredentialRow.fromRow(rows.first);
   }
@@ -126,10 +139,7 @@ class CredentialRepository {
     final setClause = setCols.map((c) => '$c = ?').join(', ');
     final values = setCols.map((c) => row[c]).toList();
     values.add(id);
-    _db.execute(
-      'UPDATE credentials SET $setClause WHERE id = ?',
-      values,
-    );
+    _db.execute('UPDATE credentials SET $setClause WHERE id = ?', values);
   }
 
   /// 删除一条凭据。
@@ -139,10 +149,10 @@ class CredentialRepository {
 
   /// 只更新收藏标记。
   void updateFavorite(String id, bool favorite) {
-    _db.execute(
-      'UPDATE credentials SET favorite = ? WHERE id = ?',
-      [favorite ? 1 : 0, id],
-    );
+    _db.execute('UPDATE credentials SET favorite = ? WHERE id = ?', [
+      favorite ? 1 : 0,
+      id,
+    ]);
   }
 
   /// 获取凭据里的 PEM 私钥本体（主机行存内容不存引用，桌面端语义）。
@@ -170,8 +180,13 @@ class TrustedHostRepository {
   final Database _db;
 
   static const _columns = [
-    'id', 'hostname', 'port', 'key_type', 'fingerprint',
-    'created_at', 'last_seen',
+    'id',
+    'hostname',
+    'port',
+    'key_type',
+    'fingerprint',
+    'created_at',
+    'last_seen',
   ];
 
   /// 列出所有信任记录，按 last_seen 倒序。
@@ -217,7 +232,8 @@ class TrustedHostRepository {
 
   /// 更新指纹（密钥变更后用户显式确认替换）。
   void updateFingerprint(
-    String hostname, int port, {
+    String hostname,
+    int port, {
     required String keyType,
     required String fingerprint,
     required String lastSeen,
@@ -231,10 +247,10 @@ class TrustedHostRepository {
 
   /// 删除一条信任记录（按 hostname:port）。
   void delete(String hostname, int port) {
-    _db.execute(
-      'DELETE FROM trusted_hosts WHERE hostname = ? AND port = ?',
-      [hostname, port],
-    );
+    _db.execute('DELETE FROM trusted_hosts WHERE hostname = ? AND port = ?', [
+      hostname,
+      port,
+    ]);
   }
 }
 
@@ -280,10 +296,7 @@ class CommandHistoryRepository {
 
   /// 删除某台主机的全部历史。
   void deleteByHost(String hostId) {
-    _db.execute(
-      'DELETE FROM command_history WHERE host_id = ?',
-      [hostId],
-    );
+    _db.execute('DELETE FROM command_history WHERE host_id = ?', [hostId]);
   }
 
   /// 清空某台主机超过 [keepCount] 条的历史（保留最近的）。
@@ -313,10 +326,7 @@ class SettingsRepository {
 
   /// 读取一个键的值。不存在返回 null。
   String? get(String key) {
-    final rows = _db.select(
-      'SELECT value FROM settings WHERE key = ?',
-      [key],
-    );
+    final rows = _db.select('SELECT value FROM settings WHERE key = ?', [key]);
     if (rows.isEmpty) return null;
     return (rows.first['value'] ?? '').toString();
   }
@@ -337,18 +347,15 @@ class SettingsRepository {
 
   /// 列出所有键值对（调试 / 备份用）。
   List<SettingRow> list() {
-    final rows = _db.select(
-      'SELECT key, value FROM settings ORDER BY key',
-    );
+    final rows = _db.select('SELECT key, value FROM settings ORDER BY key');
     return rows.map(SettingRow.fromRow).toList();
   }
 
   /// 判断一个键是否存在。
   bool contains(String key) {
-    final rows = _db.select(
-      'SELECT 1 FROM settings WHERE key = ? LIMIT 1',
-      [key],
-    );
+    final rows = _db.select('SELECT 1 FROM settings WHERE key = ? LIMIT 1', [
+      key,
+    ]);
     return rows.isNotEmpty;
   }
 }
@@ -366,8 +373,15 @@ class SnippetRepository {
   final Database _db;
 
   static const _columns = [
-    'id', 'title', 'category', 'command', 'description',
-    'tags', 'variables', 'created_at', 'updated_at',
+    'id',
+    'title',
+    'category',
+    'command',
+    'description',
+    'tags',
+    'variables',
+    'created_at',
+    'updated_at',
   ];
 
   /// 列出所有片段，按 created_at 倒序。
@@ -382,10 +396,7 @@ class SnippetRepository {
   /// 按 id 取一条片段。
   SnippetRow? getById(String id) {
     final colList = _columns.join(', ');
-    final rows = _db.select(
-      'SELECT $colList FROM snippets WHERE id = ?',
-      [id],
-    );
+    final rows = _db.select('SELECT $colList FROM snippets WHERE id = ?', [id]);
     if (rows.isEmpty) return null;
     return SnippetRow.fromRow(rows.first);
   }
@@ -411,10 +422,7 @@ class SnippetRepository {
     final setClause = setCols.map((c) => '$c = ?').join(', ');
     final values = setCols.map((c) => row[c]).toList();
     values.add(id);
-    _db.execute(
-      'UPDATE snippets SET $setClause WHERE id = ?',
-      values,
-    );
+    _db.execute('UPDATE snippets SET $setClause WHERE id = ?', values);
   }
 
   /// 删除一条片段。

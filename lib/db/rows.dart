@@ -23,16 +23,16 @@ class HostGroupRow {
   final int sortOrder;
 
   factory HostGroupRow.fromRow(Map<String, dynamic> row) => HostGroupRow(
-        id: (row['id'] as num?)?.toInt() ?? 0,
-        name: (row['name'] ?? '').toString(),
-        sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
-      );
+    id: (row['id'] as num?)?.toInt() ?? 0,
+    name: (row['name'] ?? '').toString(),
+    sortOrder: (row['sort_order'] as num?)?.toInt() ?? 0,
+  );
 
   Map<String, dynamic> toRow() => {
-        'id': id,
-        'name': name,
-        'sort_order': sortOrder,
-      };
+    'id': id,
+    'name': name,
+    'sort_order': sortOrder,
+  };
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -83,10 +83,10 @@ class CredentialRow {
 
   /// 这一档凭据里那段要打码的东西（密码/私钥/令牌）。
   String get secret => switch (kind) {
-        CredentialKind.password => password,
-        CredentialKind.privateKey => privateKey,
-        CredentialKind.token => token,
-      };
+    CredentialKind.password => password,
+    CredentialKind.privateKey => privateKey,
+    CredentialKind.token => token,
+  };
 
   factory CredentialRow.fromRow(Map<String, dynamic> row) {
     String? getString(String key) {
@@ -124,24 +124,24 @@ class CredentialRow {
   }
 
   Map<String, dynamic> toRow() => {
-        'id': id,
-        'name': name,
-        'kind': kind.asStr,
-        'category': category,
-        'username': username,
-        'password': password,
-        'algorithm': algorithm.asStr,
-        'public_key': publicKey,
-        'private_key': privateKey,
-        'passphrase': passphrase,
-        'fingerprint': fingerprint,
-        'token': token,
-        'tags': encodeTags(tags),
-        'notes': notes,
-        'favorite': favorite ? 1 : 0,
-        'created_at': createdAt,
-        'updated_at': updatedAt,
-      };
+    'id': id,
+    'name': name,
+    'kind': kind.asStr,
+    'category': category,
+    'username': username,
+    'password': password,
+    'algorithm': algorithm.asStr,
+    'public_key': publicKey,
+    'private_key': privateKey,
+    'passphrase': passphrase,
+    'fingerprint': fingerprint,
+    'token': token,
+    'tags': encodeTags(tags),
+    'notes': notes,
+    'favorite': favorite ? 1 : 0,
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+  };
 
   CredentialRow copyWith({
     String? id,
@@ -233,16 +233,16 @@ class SnippetRow {
   }
 
   Map<String, dynamic> toRow() => {
-        'id': id,
-        'title': title,
-        'category': category.asStr,
-        'command': command,
-        'description': description,
-        'tags': encodeTags(tags),
-        'variables': encodeVariables(variables),
-        'created_at': createdAt,
-        'updated_at': updatedAt,
-      };
+    'id': id,
+    'title': title,
+    'category': category.asStr,
+    'command': command,
+    'description': description,
+    'tags': encodeTags(tags),
+    'variables': encodeVariables(variables),
+    'created_at': createdAt,
+    'updated_at': updatedAt,
+  };
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -289,14 +289,14 @@ class TrustedHostRow {
   }
 
   Map<String, dynamic> toRow() => {
-        'id': id,
-        'hostname': hostname,
-        'port': port,
-        'key_type': keyType,
-        'fingerprint': fingerprint,
-        'created_at': createdAt,
-        'last_seen': lastSeen,
-      };
+    'id': id,
+    'hostname': hostname,
+    'port': port,
+    'key_type': keyType,
+    'fingerprint': fingerprint,
+    'created_at': createdAt,
+    'last_seen': lastSeen,
+  };
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -329,18 +329,20 @@ class CommandHistoryRow {
       id: (row['id'] ?? '').toString(),
       hostId: (row['host_id'] ?? '').toString(),
       command: (row['command'] ?? '').toString(),
-      exitCode: ec == null ? null : (ec is int ? ec : int.tryParse(ec.toString())),
+      exitCode: ec == null
+          ? null
+          : (ec is int ? ec : int.tryParse(ec.toString())),
       createdAt: (row['created_at'] ?? '').toString(),
     );
   }
 
   Map<String, dynamic> toRow() => {
-        'id': id,
-        'host_id': hostId,
-        'command': command,
-        'exit_code': exitCode,
-        'created_at': createdAt,
-      };
+    'id': id,
+    'host_id': hostId,
+    'command': command,
+    'exit_code': exitCode,
+    'created_at': createdAt,
+  };
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -349,21 +351,15 @@ class CommandHistoryRow {
 
 /// `settings` 表的行：键值对。值一律字符串，结构化自编码 JSON。
 class SettingRow {
-  const SettingRow({
-    required this.key,
-    this.value = '',
-  });
+  const SettingRow({required this.key, this.value = ''});
 
   final String key;
   final String value;
 
   factory SettingRow.fromRow(Map<String, dynamic> row) => SettingRow(
-        key: (row['key'] ?? '').toString(),
-        value: (row['value'] ?? '').toString(),
-      );
+    key: (row['key'] ?? '').toString(),
+    value: (row['value'] ?? '').toString(),
+  );
 
-  Map<String, dynamic> toRow() => {
-        'key': key,
-        'value': value,
-      };
+  Map<String, dynamic> toRow() => {'key': key, 'value': value};
 }
