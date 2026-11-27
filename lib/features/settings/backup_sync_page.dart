@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../engine/api.dart';
-import '../../engine/mock/mock_native.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/button.dart';
@@ -59,8 +58,6 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
   Timer? _saveDebounce;
   bool _dirty = false;
 
-  bool get _enginePending => Engine.instance is MockEngineApi;
-
   @override
   void initState() {
     super.initState();
@@ -73,9 +70,17 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     // 离开页面时把未落库的表单改动写回（自动备份读的是库里的配置）。
     if (_dirty) unawaited(_persist());
     for (final c in [
-      _webdavEndpoint, _webdavRoot, _webdavUser, _webdavPassword,
-      _s3Endpoint, _s3Region, _s3Bucket, _s3Root, _s3AccessKey,
-      _s3SecretKey, _encryptPassword,
+      _webdavEndpoint,
+      _webdavRoot,
+      _webdavUser,
+      _webdavPassword,
+      _s3Endpoint,
+      _s3Region,
+      _s3Bucket,
+      _s3Root,
+      _s3AccessKey,
+      _s3SecretKey,
+      _encryptPassword,
     ]) {
       c.dispose();
     }
@@ -152,7 +157,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     try {
       await Engine.instance.backupSync.configSet(_formConfig());
     } on EngineUnavailableException {
-      // mock 阶段不落库，也不打扰。
+      // 占位阶段不落库，也不打扰。
     } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
@@ -355,10 +360,6 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
           : ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
-                if (_enginePending) ...[
-                  _hintBanner('backupSync.engineHint'.tr),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
                 _autoSection(context),
                 const SizedBox(height: AppSpacing.lg),
                 _storageSection(context),
@@ -392,23 +393,6 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     );
   }
 
-  Widget _hintBanner(String text) {
-    final t = context.tokens;
-    return AppSurface(
-      color: t.muted,
-      bordered: false,
-      child: Row(
-        children: [
-          AppIcon(AppIcons.info, size: AppIconSize.sm, color: t.mutedForeground),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _sectionTitle(BuildContext context, String text) =>
       Text(text, style: Theme.of(context).textTheme.titleSmall);
 
@@ -429,9 +413,8 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
               if (subtitle != null)
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: t.mutedForeground,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: t.mutedForeground),
                 ),
             ],
           ),
@@ -482,7 +465,10 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
             label: 'backupSync.interval'.tr,
             value: _config.intervalMins,
             options: [
-              for (final mins in _merged(_intervalOptions, _config.intervalMins))
+              for (final mins in _merged(
+                _intervalOptions,
+                _config.intervalMins,
+              ))
                 AppSelectOption(value: mins, label: _intervalLabel(mins)),
             ],
             onChanged: (v) {
@@ -496,7 +482,10 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
             label: 'backupSync.retention'.tr,
             value: _config.retentionCount,
             options: [
-              for (final n in _merged(_retentionOptions, _config.retentionCount))
+              for (final n in _merged(
+                _retentionOptions,
+                _config.retentionCount,
+              ))
                 AppSelectOption(
                   value: n,
                   label: 'backupSync.copies'.trParams({'n': '$n'}),
@@ -671,9 +660,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Row(
               children: [
-                Expanded(
-                  child: _sectionTitle(context, 'backupSync.cloud'.tr),
-                ),
+                Expanded(child: _sectionTitle(context, 'backupSync.cloud'.tr)),
                 if (_listing)
                   const Padding(
                     padding: EdgeInsets.all(AppSpacing.sm),
@@ -695,9 +682,8 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Text(
                 'backupSync.cloudHint'.tr,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: t.mutedForeground,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: t.mutedForeground),
               ),
             )
           else if (files.isEmpty)
@@ -705,9 +691,8 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: Text(
                 'backupSync.cloudEmpty'.tr,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: t.mutedForeground,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: t.mutedForeground),
               ),
             )
           else
@@ -788,9 +773,8 @@ class _RestoreDialogContentState extends State<_RestoreDialogContent> {
       children: [
         Text(
           'backupSync.restoreMessage'.tr,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: context.tokens.foreground,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: context.tokens.foreground),
         ),
         const SizedBox(height: AppSpacing.lg),
         AppTextField(

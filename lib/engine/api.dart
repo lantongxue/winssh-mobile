@@ -1,9 +1,14 @@
 /// 引擎边界契约（design-v1.md §3.5，纯 Dart）。
 ///
-/// 唯一引擎入口：当前为内存占位实现（mock/，§11.1 测试策略同源）；
-/// Dart 引擎（dartssh2 + sqlite3 + pointycastle）按 design §12 落地后
-/// 实现同一组接口，UI 层零改动替换。列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
+/// 唯一引擎入口：Dart 引擎（sqlite3 + pointycastle）已落地数据持久化与备份，
+/// SSH/SFTP/传输暂用占位实现（dartssh2 接入后同接口替换）。
+/// 列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
 library;
+
+import '../domain/enums.dart';
+import '../domain/models.dart';
+import '../db/host_record.dart';
+import '../db/rows.dart' as db;
 
 // ── 数据模型 ──────────────────────────────────────────────────
 
@@ -101,6 +106,52 @@ class HostRow {
       passthrough: passthrough ?? this.passthrough,
     );
   }
+
+  // ── 与 HostRecord（domain/db 层）的桥接 ──────────────────────
+
+  /// 转成完整类型化的 HostRecord（含 JSON 列结构化解析）。
+  HostRecord toRecord() {
+    return HostRecord(
+      id: id,
+      groupId: groupId,
+      name: name,
+      user: user,
+      hostname: hostname,
+      port: port,
+      platform: platform,
+      sortOrder: sortOrder,
+      kind: HostKind.fromStrOrDefault(kind),
+      authMethod: AuthMethod.fromStrOrDefault(authMethod),
+      password: password,
+      keyContent: keyContent,
+      keyPassphrase: keyPassphrase,
+      tags: tags,
+      favorites: decodeFavorites(favorites),
+      passthrough: passthrough,
+    );
+  }
+
+  /// 从完整类型化的 HostRecord 构造（JSON 列编码回字符串列）。
+  factory HostRow.fromRecord(HostRecord r) {
+    return HostRow(
+      id: r.id,
+      groupId: r.groupId,
+      name: r.name,
+      user: r.user,
+      hostname: r.hostname,
+      port: r.port,
+      platform: r.platform,
+      kind: r.kind.asStr,
+      authMethod: r.authMethod.asStr,
+      password: r.password,
+      keyContent: r.keyContent,
+      keyPassphrase: r.keyPassphrase,
+      tags: r.tags,
+      sortOrder: r.sortOrder,
+      favorites: encodeFavorites(r.favorites),
+      passthrough: r.passthrough,
+    );
+  }
 }
 
 class HostGroup {
@@ -109,6 +160,13 @@ class HostGroup {
   final int id;
   final String name;
   final int sortOrder;
+
+  /// 与 db 层 HostGroupRow 的桥接。
+  db.HostGroupRow toRow() =>
+      db.HostGroupRow(id: id, name: name, sortOrder: sortOrder);
+
+  factory HostGroup.fromRow(db.HostGroupRow row) =>
+      HostGroup(id: row.id, name: row.name, sortOrder: row.sortOrder);
 }
 
 /// credentials 保险箱条目（与 hosts 无外键，桌面端语义）。
@@ -132,6 +190,29 @@ class CredentialEntry {
   final String algorithm;
   final bool encrypted;
   final String createdAt;
+
+  /// 与 db 层 CredentialRow 的桥接。
+  db.CredentialRow toRow() {
+    final kindEnum = CredentialKind.fromStrOrDefault(kind);
+    return db.CredentialRow(
+      id: id,
+      name: name,
+      kind: kindEnum,
+      algorithm: KeyAlgorithm.fromStrOrDefault(algorithm),
+      fingerprint: fingerprint,
+      createdAt: createdAt,
+    );
+  }
+
+  factory CredentialEntry.fromRow(db.CredentialRow row) => CredentialEntry(
+    id: row.id,
+    name: row.name,
+    kind: row.kind.asStr,
+    fingerprint: row.fingerprint,
+    algorithm: row.algorithm.asStr,
+    encrypted: row.passphrase.isNotEmpty,
+    createdAt: row.createdAt,
+  );
 }
 
 class ImportedKey {
@@ -165,6 +246,26 @@ class TrustedHostEntry {
   final String fingerprint;
   final String createdAt;
   final String lastSeen;
+
+  /// 与 db 层 TrustedHostRow 的桥接。
+  db.TrustedHostRow toRow() => db.TrustedHostRow(
+    id: '',
+    hostname: hostname,
+    port: port,
+    keyType: keyType,
+    fingerprint: fingerprint,
+    createdAt: createdAt,
+    lastSeen: lastSeen,
+  );
+
+  factory TrustedHostEntry.fromRow(db.TrustedHostRow row) => TrustedHostEntry(
+    hostname: row.hostname,
+    port: row.port,
+    keyType: row.keyType,
+    fingerprint: row.fingerprint,
+    createdAt: row.createdAt,
+    lastSeen: row.lastSeen,
+  );
 }
 
 // ── SSH 会话 ──────────────────────────────────────────────────
@@ -288,6 +389,16 @@ abstract interface class SftpChannelApi {
 
 abstract interface class SftpApi {
   Future<SftpChannelApi> open(String sessionId);
+}
+
+/// SFTP 错误（code = ENOENT / EACCES / EEXIST / ENOTDIR / EISDIR / ENOTEMPTY）。
+class SftpError implements Exception {
+  const SftpError(this.code);
+
+  final String code;
+
+  @override
+  String toString() => 'SftpError($code)';
 }
 
 // ── 传输引擎 ──────────────────────────────────────────────────
@@ -659,7 +770,7 @@ class EngineException implements Exception {
   String toString() => message;
 }
 
-/// 引擎未接入（mock 阶段无法提供的能力，UI 明确提示而非伪造结果）。
+/// 引擎未接入（SSH/SFTP/传输占位阶段无法提供的能力，UI 明确提示而非伪造结果）。
 class EngineUnavailableException implements Exception {
   const EngineUnavailableException(this.capability);
 

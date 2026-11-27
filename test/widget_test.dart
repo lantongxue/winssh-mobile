@@ -1,11 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/app.dart';
 import 'package:winssh/engine/api.dart';
-import 'package:winssh/engine/mock/mock_files_memory.dart';
-import 'package:winssh/engine/mock/mock_native.dart';
+import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/routes.dart';
 import 'package:winssh/shell/shell_controller.dart';
 import 'package:winssh/state/hosts_controller.dart';
@@ -24,11 +25,13 @@ import 'package:xterm/xterm.dart' hide TerminalController;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockEngineApi native;
+  late DartEngineApi native;
+  late Directory tempDir;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = await MockEngineApi.create(fileStore: MemoryFileStore());
+    tempDir = await Directory.systemTemp.createTemp('widget_test_');
+    native = DartEngineApi.forTest(dbPath: '${tempDir.path}/test.db');
     Engine.register(native);
     Get.testMode = true;
     await native.hosts.create(
@@ -41,7 +44,10 @@ void main() {
     );
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    Get.reset();
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
 
   void useCompact(WidgetTester tester) {
     tester.view.physicalSize = const Size(390, 844);
@@ -70,7 +76,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(shell.dockVisible, isFalse);
 
-    // mock 400ms 后进入 hostkey：TOFU 对话框。
+    // stub 400ms 后进入 hostkey：TOFU 对话框。
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('First connection to this server'), findsOneWidget);
@@ -285,7 +291,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Server requires authentication'), findsOneWidget);
 
-    // 空口令 → mock 判失败 → 卡片须即时渲染失败文案（state 仍 auth）。
+    // 空口令 → stub 判失败 → 卡片须即时渲染失败文案（state 仍 auth）。
     await tester.tap(find.widgetWithText(AppButton, 'Connect'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../engine/api.dart';
-import '../../engine/mock/mock_sftp.dart';
 import '../../state/downloads_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../ui/dialog.dart';
@@ -149,8 +148,9 @@ class SftpController extends GetxController {
   }
 
   void jumpTo(int index) {
-    path.value =
-        index < 0 ? '/' : '/${segments.sublist(0, index + 1).join('/')}';
+    path.value = index < 0
+        ? '/'
+        : '/${segments.sublist(0, index + 1).join('/')}';
     load();
   }
 
@@ -239,8 +239,9 @@ class SftpController extends GetxController {
   /// 批量下载：仅所选文件（目录/链接跳过），逐个入传输队列。
   Future<void> batchDownload() async {
     final files = visible
-        .where((e) =>
-            selected.contains(e.name) && e.kind == RemoteEntryKind.file)
+        .where(
+          (e) => selected.contains(e.name) && e.kind == RemoteEntryKind.file,
+        )
         .toList();
     if (files.isEmpty) return;
     final store = Get.find<DownloadsController>().store;
@@ -303,9 +304,7 @@ class SftpController extends GetxController {
       for (final file in files) {
         final bytes = await file.readAsBytes();
         if (bytes.length > maxUploadBytes) {
-          AppToast.error(
-            'sftp.tooLarge'.trParams({'name': file.name}),
-          );
+          AppToast.error('sftp.tooLarge'.trParams({'name': file.name}));
           continue;
         }
         final remotePath = join(file.name);
@@ -332,13 +331,13 @@ class SftpController extends GetxController {
   }
 
   static String errorText(String code) => switch (code) {
-        'ENOENT' => 'sftp.errNotExist'.tr,
-        'EACCES' => 'sftp.errPermission'.tr,
-        'EEXIST' => 'sftp.errExists'.tr,
-        'ENOTDIR' => 'sftp.errNotDir'.tr,
-        'ENOTEMPTY' => 'sftp.errNotEmpty'.tr,
-        _ => 'sftp.errUnknown'.tr,
-      };
+    'ENOENT' => 'sftp.errNotExist'.tr,
+    'EACCES' => 'sftp.errPermission'.tr,
+    'EEXIST' => 'sftp.errExists'.tr,
+    'ENOTDIR' => 'sftp.errNotDir'.tr,
+    'ENOTEMPTY' => 'sftp.errNotEmpty'.tr,
+    _ => 'sftp.errUnknown'.tr,
+  };
 
   @override
   void onClose() {

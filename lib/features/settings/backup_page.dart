@@ -3,13 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../engine/api.dart';
-import '../../engine/mock/mock_native.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
-import '../../ui/icon.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/surface.dart';
@@ -18,7 +16,6 @@ import '../../ui/tokens.dart';
 import '../../utils/share.dart';
 
 /// 备份与恢复（§6.5）：.wspbak 与桌面端互认。
-/// mock 引擎阶段明确提示不可用（不伪造容器格式）。
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key, this.pickFile = FilePicker.pickFile});
 
@@ -32,8 +29,6 @@ class BackupPage extends StatefulWidget {
 class _BackupPageState extends State<BackupPage> {
   final _passwordCtrl = TextEditingController();
   bool _busy = false;
-
-  bool get _enginePending => Engine.instance is MockEngineApi;
 
   @override
   void dispose() {
@@ -148,36 +143,12 @@ class _BackupPageState extends State<BackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     return AppPage(
       title: 'backup.title'.tr,
       showBack: true,
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          if (_enginePending) ...[
-            AppSurface(
-              color: t.muted,
-              bordered: false,
-              child: Row(
-                children: [
-                  AppIcon(
-                    AppIcons.info,
-                    size: AppIconSize.sm,
-                    color: t.mutedForeground,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      'backup.engineHint'.tr,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
           AppSurface(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

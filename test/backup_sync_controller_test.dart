@@ -1,28 +1,35 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/engine/api.dart';
-import 'package:winssh/engine/mock/mock_native.dart';
+import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/state/backup_sync_controller.dart';
 
 /// 自动备份触发（§6.5 P1）：启动/回前台检查到期，重叠触发跳过，
-/// mock 阶段静默不可用。到期判定本身在引擎侧（tests/remote_backup.rs）。
+/// 占位阶段静默不可用。到期判定本身在引擎侧。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _FakeSyncApi sync;
+  late Directory tempDir;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    tempDir = await Directory.systemTemp.createTemp('backup_sync_ctrl_test_');
     sync = _FakeSyncApi();
-    Engine.register(_FakeNative(MockEngineApi(), sync));
+    final native = DartEngineApi.forTest(dbPath: '${tempDir.path}/test.db');
+    Engine.register(_FakeNative(native, sync));
     Get.testMode = true;
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    Get.reset();
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
 
   /// 放行 check() 里的异步链。
   Future<void> flush() async {
@@ -73,18 +80,20 @@ void main() {
     expect(sync.calls, 2);
   });
 
-  test('mock 阶段静默不可用', () async {
-    Engine.register(MockEngineApi());
+  test('占位阶段静默不可用', () async {
+    final dir = await Directory.systemTemp.createTemp('backup_sync_ctrl_test2_');
+    Engine.register(DartEngineApi.forTest(dbPath: '${dir.path}/test.db'));
     Get.put(BackupSyncController());
     await flush();
     // 不抛异常即通过。
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 }
 
 class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backupSync);
 
-  final MockEngineApi _inner;
+  final DartEngineApi _inner;
 
   @override
   final BackupSyncApi backupSync;

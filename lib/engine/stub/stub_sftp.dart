@@ -3,21 +3,20 @@ import 'dart:typed_data';
 
 import '../api.dart';
 
-/// mock 远程文件系统（每会话一棵虚拟树）。
-class MockFs {
-  MockFs() {
+/// 占位远程文件系统（每会话一棵虚拟树）。
+class StubFs {
+  StubFs() {
     _seed();
   }
 
-  final Map<String, MockFsNode> nodes = {'/': MockFsNode.dir(0)};
+  final Map<String, StubFsNode> nodes = {'/': StubFsNode.dir(0)};
 
   static const home = '/home/deploy';
 
   void _seed() {
-    void dir(String path, int ageDays) =>
-        nodes[path] = MockFsNode.dir(ageDays);
+    void dir(String path, int ageDays) => nodes[path] = StubFsNode.dir(ageDays);
     void file(String path, int size, int ageDays, {int mode = 0x1A4}) =>
-        nodes[path] = MockFsNode.file(size, ageDays, mode);
+        nodes[path] = StubFsNode.file(size, ageDays, mode);
 
     dir('/home', 90);
     dir(home, 0);
@@ -30,7 +29,7 @@ class MockFs {
     dir('$home/shared/logs', 2);
     file('$home/shared/logs/app.log', 98304, 0);
     dir('$home/app', 0);
-    nodes['$home/app/current'] = MockFsNode.link('releases/42', 1);
+    nodes['$home/app/current'] = StubFsNode.link('releases/42', 1);
     file('$home/app/.env', 2150, 2, mode: 0x180);
     file('$home/app/deploy.log', 86016, 0);
     file('$home/app/config.yml', 2150, 5);
@@ -68,7 +67,7 @@ class MockFs {
 
   String join(String dir, String name) => dir == '/' ? '/$name' : '$dir/$name';
 
-  MockFsNode? node(String path) => nodes[normalize(path)];
+  StubFsNode? node(String path) => nodes[normalize(path)];
 
   List<RemoteEntry> list(String path) {
     final p = normalize(path);
@@ -84,8 +83,9 @@ class MockFs {
       }
     }
     entries.sort((a, b) {
-      final dirFirst = (a.kind == RemoteEntryKind.dir ? 0 : 1)
-          .compareTo(b.kind == RemoteEntryKind.dir ? 0 : 1);
+      final dirFirst = (a.kind == RemoteEntryKind.dir ? 0 : 1).compareTo(
+        b.kind == RemoteEntryKind.dir ? 0 : 1,
+      );
       if (dirFirst != 0) return dirFirst;
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
@@ -103,7 +103,7 @@ class MockFs {
     final p = normalize(path);
     if (nodes.containsKey(p)) throw const SftpError('EEXIST');
     if (!nodes.containsKey(parentOf(p))) throw const SftpError('ENOENT');
-    nodes[p] = MockFsNode.dir(0);
+    nodes[p] = StubFsNode.dir(0);
   }
 
   void rename(String from, String to) {
@@ -111,7 +111,7 @@ class MockFs {
     final t = normalize(to);
     if (!nodes.containsKey(f)) throw const SftpError('ENOENT');
     if (nodes.containsKey(t)) throw const SftpError('EEXIST');
-    final moved = <String, MockFsNode>{};
+    final moved = <String, StubFsNode>{};
     for (final e in nodes.entries) {
       if (e.key == f || e.key.startsWith('$f/')) {
         moved[t + e.key.substring(f.length)] = e.value;
@@ -144,7 +144,7 @@ class MockFs {
     final n = nodes[p];
     if (n == null) throw const SftpError('ENOENT');
     if (n.content != null) return n.content!;
-    final line = utf8.encode('# mock content of $p\n');
+    final line = utf8.encode('# stub content of $p\n');
     final out = BytesBuilder();
     while (out.length < n.size) {
       out.add(line);
@@ -154,10 +154,10 @@ class MockFs {
 
   void writeRemote(String path, Uint8List bytes) {
     final p = normalize(path);
-    nodes[p] = MockFsNode.file(bytes.length, 0, 0x1A4)..content = bytes;
+    nodes[p] = StubFsNode.file(bytes.length, 0, 0x1A4)..content = bytes;
   }
 
-  RemoteEntry _toEntry(String path, MockFsNode n) => RemoteEntry(
+  RemoteEntry _toEntry(String path, StubFsNode n) => RemoteEntry(
     name: path.split('/').last,
     kind: n.kind,
     size: n.size,
@@ -171,24 +171,24 @@ class MockFs {
   );
 }
 
-class MockFsNode {
-  MockFsNode.dir(this.ageDays)
-      : kind = RemoteEntryKind.dir,
-        size = 4096,
-        mode = 0x1ED,
-        linkTarget = null,
-        content = null;
+class StubFsNode {
+  StubFsNode.dir(this.ageDays)
+    : kind = RemoteEntryKind.dir,
+      size = 4096,
+      mode = 0x1ED,
+      linkTarget = null,
+      content = null;
 
-  MockFsNode.file(this.size, this.ageDays, this.mode)
-      : kind = RemoteEntryKind.file,
-        linkTarget = null,
-        content = null;
+  StubFsNode.file(this.size, this.ageDays, this.mode)
+    : kind = RemoteEntryKind.file,
+      linkTarget = null,
+      content = null;
 
-  MockFsNode.link(this.linkTarget, this.ageDays)
-      : kind = RemoteEntryKind.link,
-        size = 0,
-        mode = 0x1FF,
-        content = null;
+  StubFsNode.link(this.linkTarget, this.ageDays)
+    : kind = RemoteEntryKind.link,
+      size = 0,
+      mode = 0x1FF,
+      content = null;
 
   final RemoteEntryKind kind;
   final int size;
@@ -198,27 +198,18 @@ class MockFsNode {
   Uint8List? content;
 }
 
-class SftpError implements Exception {
-  const SftpError(this.code);
+/// 占位 SFTP channel（独立 channel 语义由引擎实现，这里仅模拟数据面）。
+class StubSftpChannel implements SftpChannelApi {
+  StubSftpChannel(this._fs);
 
-  final String code;
-
-  @override
-  String toString() => 'SftpError($code)';
-}
-
-/// mock SFTP channel（独立 channel 语义由引擎实现，这里仅模拟数据面）。
-class MockSftpChannel implements SftpChannelApi {
-  MockSftpChannel(this._fs);
-
-  final MockFs _fs;
+  final StubFs _fs;
 
   Future<T> _io<T>(T Function() fn) =>
       Future.delayed(const Duration(milliseconds: 120), fn);
 
   @override
   Future<String> realPath(String path) =>
-      _io(() => path == '.' ? MockFs.home : _fs.normalize(path));
+      _io(() => path == '.' ? StubFs.home : _fs.normalize(path));
 
   @override
   Future<List<RemoteEntry>> list(String path) => _io(() => _fs.list(path));

@@ -50,8 +50,7 @@ class AppTranslations extends Translations {
     'hosts.starred': '已收藏',
     'hosts.unstarred': '已取消收藏',
     'hosts.deleteTitle': '删除主机',
-    'hosts.deleteMessage':
-        '将删除「@name」及其保存的密码/口令，无法恢复。已信任的主机密钥记录会保留。',
+    'hosts.deleteMessage': '将删除「@name」及其保存的密码/口令，无法恢复。已信任的主机密钥记录会保留。',
     'hosts.deleted': '已删除主机',
     'hosts.desktopOnly': '桌面端专用',
 
@@ -94,8 +93,7 @@ class AppTranslations extends Translations {
     'session.stateDisconnected': '已断开',
     'session.stateFailed': '连接失败',
     'session.hostkeyUnknownTitle': '首次连接此服务器',
-    'session.hostkeyUnknownMessage':
-        '@endpoint 的主机密钥尚未记录。请与你已知的指纹核对后再信任。',
+    'session.hostkeyUnknownMessage': '@endpoint 的主机密钥尚未记录。请与你已知的指纹核对后再信任。',
     'session.hostkeyChangedTitle': '主机密钥已变更！',
     'session.hostkeyChangedMessage':
         '该服务器的密钥与之前记录不符，可能存在中间人攻击。除非你确认服务器重装或更换了密钥，否则应取消连接。',
@@ -255,12 +253,12 @@ class AppTranslations extends Translations {
     'backup.restore': '恢复',
     'backup.restored': '已恢复备份',
     'backup.engineRequired': 'Dart 引擎尚未接入，备份暂不可用',
-    'backup.engineHint': '当前为 mock 引擎阶段：备份容器（.wspbak）需 Dart 引擎接入后与桌面端字节级互认。',
+    'backup.engineHint': '备份容器（.wspbak）与桌面端字节级互认。',
     'backup.failed': '备份操作失败',
     'backup.shareText': 'WinSSH Pro 备份（含敏感凭据，请妥善保管）',
 
     'backupSync.title': '备份同步',
-    'backupSync.engineHint': '当前为 mock 引擎阶段：WebDAV / S3 远程备份需 Dart 引擎接入。',
+    'backupSync.engineHint': 'WebDAV / S3 远程备份已接入 Dart 引擎。',
     'backupSync.auto': '自动备份',
     'backupSync.autoDesc': '回前台或到期时自动备份，不后台常驻。',
     'backupSync.interval': '备份频率',
@@ -296,16 +294,14 @@ class AppTranslations extends Translations {
     'backupSync.now': '立即备份',
     'backupSync.uploaded': '已上传 @name',
     'backupSync.plaintextTitle': '明文上传？',
-    'backupSync.plaintextMessage':
-        '未开启加密或未设密码：备份将明文包含全部主机与凭据上传到云端。建议开启加密备份。',
+    'backupSync.plaintextMessage': '未开启加密或未设密码：备份将明文包含全部主机与凭据上传到云端。建议开启加密备份。',
     'backupSync.uploadAnyway': '仍要明文上传',
     'backupSync.cloud': '云端副本',
     'backupSync.cloudHint': '点右上角刷新加载云端副本。',
     'backupSync.cloudEmpty': '云端暂无备份副本',
     'backupSync.restore': '恢复',
     'backupSync.restoreTitle': '从云端恢复',
-    'backupSync.restoreMessage':
-        '将用该副本替换当前全部数据（旧库加时间戳保留）。加密副本需输入备份密码，明文副本留空。',
+    'backupSync.restoreMessage': '将用该副本替换当前全部数据（旧库加时间戳保留）。加密副本需输入备份密码，明文副本留空。',
     'backupSync.restorePassword': '备份密码（明文副本留空）',
     'backupSync.restored': '已从云端恢复',
     'backupSync.delete': '删除副本',
@@ -375,8 +371,7 @@ class AppTranslations extends Translations {
     'hosts.starred': 'Starred',
     'hosts.unstarred': 'Unstarred',
     'hosts.deleteTitle': 'Delete host',
-    'hosts.deleteMessage':
-        'This deletes "@name" and its saved password/passphrase. Trusted host key records are kept.',
+    'hosts.deleteMessage': 'This deletes "@name" and its saved password/passphrase. Trusted host key records are kept.',
     'hosts.deleted': 'Host deleted',
     'hosts.desktopOnly': 'Desktop only',
 
@@ -420,11 +415,9 @@ class AppTranslations extends Translations {
     'session.stateDisconnected': 'Disconnected',
     'session.stateFailed': 'Connection failed',
     'session.hostkeyUnknownTitle': 'First connection to this server',
-    'session.hostkeyUnknownMessage':
-        'The host key of @endpoint is not recorded yet. Verify the fingerprint against a known value before trusting.',
+    'session.hostkeyUnknownMessage': 'The host key of @endpoint is not recorded yet. Verify the fingerprint against a known value before trusting.',
     'session.hostkeyChangedTitle': 'Host key has changed!',
-    'session.hostkeyChangedMessage':
-        'The key does not match the recorded one — this could be a man-in-the-middle attack. Cancel unless you know the server was reinstalled or rekeyed.',
+    'session.hostkeyChangedMessage': 'The key does not match the recorded one — this could be a man-in-the-middle attack. Cancel unless you know the server was reinstalled or rekeyed.',
     'session.hostkeyTrust': 'Trust & continue',
     'session.hostkeyConnectAnyway': 'Connect anyway',
     'session.authRequired': 'Server requires authentication',
@@ -462,8 +455,7 @@ class AppTranslations extends Translations {
     'sftp.newName': 'New name',
     'sftp.renamed': 'Renamed',
     'sftp.deleteTitle': 'Confirm delete',
-    'sftp.deleteDirMessage':
-        'This deletes folder "@name" and everything inside it. Cannot be undone.',
+    'sftp.deleteDirMessage': 'This deletes folder "@name" and everything inside it. Cannot be undone.',
     'sftp.deleteFileMessage': 'This deletes file "@name". Cannot be undone.',
     'sftp.deleted': 'Deleted',
     'sftp.download': 'Download',
@@ -476,8 +468,7 @@ class AppTranslations extends Translations {
     'sftp.select': 'Select',
     'sftp.selectedCount': '@count selected',
     'sftp.selectAll': 'Select all',
-    'sftp.batchDeleteMessage':
-        'This deletes @count selected item(s), including folder contents. This cannot be undone.',
+    'sftp.batchDeleteMessage': 'This deletes @count selected item(s), including folder contents. This cannot be undone.',
     'sftp.batchDeleteFailed': '@n item(s) failed to delete',
     'sftp.fullPath': 'Full path',
     'sftp.size': 'Size',
@@ -543,8 +534,7 @@ class AppTranslations extends Translations {
     'knownHosts.title': 'Known hosts',
     'knownHosts.empty': 'No trusted records',
     'knownHosts.deleteTitle': 'Delete trust record',
-    'knownHosts.deleteMessage':
-        'After deleting the key record of @endpoint, the next connect will ask to verify the fingerprint again.',
+    'knownHosts.deleteMessage': 'After deleting the key record of @endpoint, the next connect will ask to verify the fingerprint again.',
     'knownHosts.deleted': 'Record deleted',
     'knownHosts.trustedAt': 'Trusted',
 
@@ -557,14 +547,12 @@ class AppTranslations extends Translations {
     'keys.name': 'Name',
     'keys.nameEmpty': 'Name is required',
     'keys.deleteTitle': 'Delete key',
-    'keys.deleteMessage':
-        'This deletes "@name". Hosts using it are unaffected (credentials live with the host).',
+    'keys.deleteMessage': 'This deletes "@name". Hosts using it are unaffected (credentials live with the host).',
     'keys.deleted': 'Key deleted',
 
     'backup.title': 'Backup & restore',
     'backup.export': 'Export backup',
-    'backup.exportDesc':
-        'Full snapshot .wspbak including hosts and credentials. Encrypting with a password is recommended (AES-256-GCM).',
+    'backup.exportDesc': 'Full snapshot .wspbak including hosts and credentials. Encrypting with a password is recommended (AES-256-GCM).',
     'backup.password': 'Encryption password (optional)',
     'backup.passwordHint': 'Leave empty for plaintext',
     'backup.decryptTitle': 'Enter decryption password',
@@ -573,31 +561,27 @@ class AppTranslations extends Translations {
     'backup.decryptConfirm': 'Decrypt & preview',
     'backup.passwordEmpty': 'Enter the password',
     'backup.plaintextTitle': 'Export without encryption?',
-    'backup.plaintextMessage':
-        'No password set: the backup will contain all hosts and credentials in plaintext, readable by anyone who gets the file. Consider going back and setting an encryption password.',
+    'backup.plaintextMessage': 'No password set: the backup will contain all hosts and credentials in plaintext, readable by anyone who gets the file. Consider going back and setting an encryption password.',
     'backup.exportAnyway': 'Export anyway',
     'backup.exportAction': 'Export & share',
     'backup.import': 'Import backup',
-    'backup.importDesc':
-        'Pick a .wspbak from desktop or the app, preview, then restore the whole database (old DB kept).',
+    'backup.importDesc': 'Pick a .wspbak from desktop or the app, preview, then restore the whole database (old DB kept).',
     'backup.importAction': 'Choose backup file…',
     'backup.restoreConfirmTitle': 'Restore database',
-    'backup.restoreConfirmMessage':
-        'Backup contains @hosts hosts, @credentials credentials, @trusted trust records. Restoring replaces all current data; the old DB is kept with a timestamp suffix.',
+    'backup.restoreConfirmMessage': 'Backup contains @hosts hosts, @credentials credentials, @trusted trust records. Restoring replaces all current data; the old DB is kept with a timestamp suffix.',
     'backup.restore': 'Restore',
     'backup.restored': 'Backup restored',
     'backup.engineRequired': 'Dart engine not wired yet; backup unavailable',
-    'backup.engineHint':
-        'Mock engine stage: the .wspbak container requires the Dart engine for byte-level interop with desktop.',
+    'backup.engineHint': 'The .wspbak container has byte-level interop with desktop.',
     'backup.failed': 'Backup operation failed',
     'backup.shareText':
         'WinSSH Pro backup (contains sensitive credentials — keep it safe)',
 
     'backupSync.title': 'Backup sync',
-    'backupSync.engineHint':
-        'Mock engine stage: WebDAV / S3 remote backup requires the Dart engine.',
+    'backupSync.engineHint': 'WebDAV / S3 remote backup is wired to the Dart engine.',
     'backupSync.auto': 'Auto backup',
-    'backupSync.autoDesc': 'Backs up on resume or when due; no background service.',
+    'backupSync.autoDesc':
+        'Backs up on resume or when due; no background service.',
     'backupSync.interval': 'Backup interval',
     'backupSync.minutes': '@n min',
     'backupSync.hours': '@n h',
@@ -631,21 +615,20 @@ class AppTranslations extends Translations {
     'backupSync.now': 'Back up now',
     'backupSync.uploaded': 'Uploaded @name',
     'backupSync.plaintextTitle': 'Upload without encryption?',
-    'backupSync.plaintextMessage':
-        'Encryption is off or no password set: the backup will upload all hosts and credentials in plaintext. Consider enabling encrypted backups.',
+    'backupSync.plaintextMessage': 'Encryption is off or no password set: the backup will upload all hosts and credentials in plaintext. Consider enabling encrypted backups.',
     'backupSync.uploadAnyway': 'Upload anyway',
     'backupSync.cloud': 'Cloud copies',
     'backupSync.cloudHint': 'Tap refresh above to load cloud copies.',
     'backupSync.cloudEmpty': 'No backups in the cloud yet',
     'backupSync.restore': 'Restore',
     'backupSync.restoreTitle': 'Restore from cloud',
-    'backupSync.restoreMessage':
-        'This copy replaces all current data (old DB kept with a timestamp suffix). Enter the backup password for encrypted copies; leave empty for plaintext.',
+    'backupSync.restoreMessage': 'This copy replaces all current data (old DB kept with a timestamp suffix). Enter the backup password for encrypted copies; leave empty for plaintext.',
     'backupSync.restorePassword': 'Backup password (empty for plaintext)',
     'backupSync.restored': 'Restored from cloud',
     'backupSync.delete': 'Delete copy',
     'backupSync.deleteTitle': 'Delete cloud copy?',
-    'backupSync.deleteMessage': 'This deletes @name from the cloud. Cannot be undone.',
+    'backupSync.deleteMessage':
+        'This deletes @name from the cloud. Cannot be undone.',
     'backupSync.deleted': 'Copy deleted',
     'backupSync.failed': 'Backup sync operation failed',
 

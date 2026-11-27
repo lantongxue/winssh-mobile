@@ -30,14 +30,14 @@ class BackupSyncController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  /// 跑一次 autoCheck；重叠触发跳过。mock 阶段静默不可用。
+  /// 跑一次 autoCheck；重叠触发跳过。占位阶段静默不可用。
   Future<void> check() async {
     if (_checking) return;
     _checking = true;
     try {
       await Engine.instance.backupSync.autoCheck();
     } on EngineUnavailableException {
-      // mock：无远程备份能力。
+      // 占位：无远程备份能力。
     } catch (_) {
       // 引擎已把失败状态写进 backup.config，这里不打扰 UI。
     } finally {

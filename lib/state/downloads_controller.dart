@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 
-import '../engine/mock/mock_files.dart';
-import '../engine/mock/mock_files_base.dart';
+import '../engine/file_store_base.dart';
 import '../utils/share.dart';
 
 /// 已下载文件管理（§5.8 存储组）：文件本体在 dataDir/downloads/，
@@ -11,10 +10,10 @@ class DownloadsController extends GetxController {
   final totalSize = 0.obs;
   final loading = false.obs;
 
-  final MockFileStore _store = createFileStore();
+  final FileStore _store = createFileStore();
 
   /// 下载落盘共用同一存储实例（SFTP 下载目标路径计算）。
-  MockFileStore get store => _store;
+  FileStore get store => _store;
 
   @override
   void onInit() {

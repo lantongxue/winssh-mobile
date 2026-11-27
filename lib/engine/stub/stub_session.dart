@@ -4,18 +4,17 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../api.dart';
-import 'mock_store.dart';
 
-/// mock SSH 会话：完整状态机 + 回声 shell（M1 开发/测试用，
-/// 引擎接入后由 dartssh2 实现替换，接口不变）。
+/// 占位 SSH 会话：完整状态机 + 回声 shell（开发/测试用，
+/// dartssh2 接入后由真实实现替换，接口不变）。
 ///
 /// 演示约定：任意非空密码/私钥通过；主机名 `changed.*` 模拟密钥变更高危路径。
-class MockSshSession implements SshSessionApi {
-  MockSshSession(this._store, this.options, this.id) {
+class StubSshSession implements SshSessionApi {
+  StubSshSession(this._trusted, this.options, this.id) {
     _start();
   }
 
-  final MockStore _store;
+  final TrustedHostStore _trusted;
   final ConnectOptions options;
 
   @override
@@ -93,7 +92,7 @@ class MockSshSession implements SshSessionApi {
   }
 
   void _checkHostKey() {
-    final record = _store.trustedFor(options.host, options.port);
+    final record = _trusted.trustedFor(options.host, options.port);
     if (record == null) {
       _emitState(SessionState.hostkey);
       _hostKey.add(
@@ -116,7 +115,7 @@ class MockSshSession implements SshSessionApi {
       );
       return;
     }
-    _store.touchTrust(options.host, options.port);
+    _trusted.touchTrust(options.host, options.port);
     _toAuth();
   }
 
@@ -127,7 +126,7 @@ class MockSshSession implements SshSessionApi {
       _emitState(SessionState.failed, reason: 'hostkey-rejected');
       return;
     }
-    _store.recordTrust(options.host, options.port, 'ED25519', _fingerprint);
+    _trusted.recordTrust(options.host, options.port, 'ED25519', _fingerprint);
     _toAuth();
   }
 
@@ -222,7 +221,7 @@ class MockSshSession implements SshSessionApi {
     if (cmd.isEmpty) {
       out = '';
     } else if (cmd == 'help') {
-      out = 'mock shell: help ls pwd whoami uname clear echo exit';
+      out = 'stub shell: help ls pwd whoami uname clear echo exit';
     } else if (cmd == 'ls') {
       out = 'app  backup.tar.gz  big.iso  config.yml  current  deploy.log  releases  shared';
     } else if (cmd == 'pwd') {
@@ -287,5 +286,77 @@ class MockSshSession implements SshSessionApi {
     _state.close();
     _data.close();
     _exit.close();
+  }
+}
+
+/// TOFU 信任记录内存仓（占位实现用，dartssh2 接入后走 trusted_hosts 表）。
+class TrustedHostStore {
+  final List<TrustedHostEntry> trusted = [];
+
+  TrustedHostEntry? trustedFor(String hostname, int port) {
+    for (final t in trusted) {
+      if (t.hostname == hostname && t.port == port) return t;
+    }
+    return null;
+  }
+
+  void recordTrust(
+    String hostname,
+    int port,
+    String keyType,
+    String fingerprint,
+  ) {
+    final existing = trustedFor(hostname, port);
+    final nowStr = _nowStr();
+    if (existing != null) {
+      trusted.remove(existing);
+      trusted.add(
+        TrustedHostEntry(
+          hostname: hostname,
+          port: port,
+          keyType: keyType,
+          fingerprint: fingerprint,
+          createdAt: existing.createdAt,
+          lastSeen: nowStr,
+        ),
+      );
+    } else {
+      trusted.add(
+        TrustedHostEntry(
+          hostname: hostname,
+          port: port,
+          keyType: keyType,
+          fingerprint: fingerprint,
+          createdAt: nowStr,
+          lastSeen: nowStr,
+        ),
+      );
+    }
+  }
+
+  void touchTrust(String hostname, int port) {
+    final existing = trustedFor(hostname, port);
+    if (existing == null) return;
+    trusted.remove(existing);
+    trusted.add(
+      TrustedHostEntry(
+        hostname: existing.hostname,
+        port: existing.port,
+        keyType: existing.keyType,
+        fingerprint: existing.fingerprint,
+        createdAt: existing.createdAt,
+        lastSeen: _nowStr(),
+      ),
+    );
+  }
+
+  static String _nowStr() {
+    final now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')} '
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}:'
+        '${now.second.toString().padLeft(2, '0')}';
   }
 }

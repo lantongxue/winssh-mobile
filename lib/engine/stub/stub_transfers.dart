@@ -3,19 +3,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
-import 'mock_files_base.dart';
-import 'mock_sftp.dart';
+import '../file_store_base.dart';
+import 'stub_sftp.dart';
 
-/// mock 传输引擎：进度节流 ≤4 次/秒/任务（§3.5），
+/// 占位传输引擎：进度节流 ≤4 次/秒/任务（§3.5），
 /// 同一连接最多 2 个并行传输、其余排队（§5.6 设计常量）。
-class MockTransfersApi implements TransfersApi {
-  MockTransfersApi(this._files, this._fsResolver, this._hostLabelResolver);
+class StubTransfersApi implements TransfersApi {
+  StubTransfersApi(this._files, this._fsResolver, this._hostLabelResolver);
 
   static const int maxParallelPerSession = 2;
   static const Duration tick = Duration(milliseconds: 250);
 
-  final MockFileStore _files;
-  final MockFs? Function(String sessionId) _fsResolver;
+  final FileStore _files;
+  final StubFs? Function(String sessionId) _fsResolver;
   final String Function(String sessionId) _hostLabelResolver;
 
   final Map<String, TransferProgress> _tasks = {};
@@ -33,7 +33,9 @@ class MockTransfersApi implements TransfersApi {
   }
 
   int _runningCount(String sessionId) => _tasks.values
-      .where((t) => t.sessionId == sessionId && t.state == TransferState.running)
+      .where(
+        (t) => t.sessionId == sessionId && t.state == TransferState.running,
+      )
       .length;
 
   void _pump() {
@@ -67,13 +69,16 @@ class MockTransfersApi implements TransfersApi {
         _finish(current, fs);
       } else {
         _emit(
-          current.copyWith(done: done, bytesPerSec: step * (1000 ~/ tick.inMilliseconds)),
+          current.copyWith(
+            done: done,
+            bytesPerSec: step * (1000 ~/ tick.inMilliseconds),
+          ),
         );
       }
     });
   }
 
-  void _finish(TransferProgress t, MockFs fs) {
+  void _finish(TransferProgress t, StubFs fs) {
     try {
       if (t.direction == TransferDirection.down) {
         final bytes = fs.readBytes(t.remotePath);
@@ -82,11 +87,7 @@ class MockTransfersApi implements TransfersApi {
         fs.writeRemote(t.remotePath, fs.readBytes(t.remotePath));
       }
       _emit(
-        t.copyWith(
-          done: t.total,
-          state: TransferState.done,
-          bytesPerSec: 0,
-        ),
+        t.copyWith(done: t.total, state: TransferState.done, bytesPerSec: 0),
       );
     } catch (_) {
       _emit(t.copyWith(state: TransferState.failed, error: '写盘失败'));
@@ -192,7 +193,12 @@ class MockTransfersApi implements TransfersApi {
     final t = _tasks[transferId];
     if (t == null) throw StateError('unknown transfer');
     _emit(
-      t.copyWith(done: 0, state: TransferState.queued, bytesPerSec: 0, error: ''),
+      t.copyWith(
+        done: 0,
+        state: TransferState.queued,
+        bytesPerSec: 0,
+        error: '',
+      ),
     );
     _pump();
     return transferId;
@@ -201,8 +207,10 @@ class MockTransfersApi implements TransfersApi {
   @override
   Future<List<TransferProgress>> list() async {
     final values = _tasks.values.toList()
-      ..sort((a, b) => (b.createdAt ?? DateTime(0))
-          .compareTo(a.createdAt ?? DateTime(0)));
+      ..sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+      );
     return values;
   }
 

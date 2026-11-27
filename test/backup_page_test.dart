@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,7 @@ import 'package:share_plus/share_plus.dart' show XFile;
 import 'package:winssh/features/settings/backup_page.dart';
 import 'package:winssh/l10n/translations.dart';
 import 'package:winssh/engine/api.dart';
-import 'package:winssh/engine/stub_engine.dart';
+import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/settings_controller.dart';
 import 'package:winssh/ui/theme.dart';
@@ -21,18 +22,23 @@ import 'package:winssh/ui/theme.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late StubEngine native;
+  late DartEngineApi native;
   late _FakeBackupApi backup;
+  late Directory tempDir;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = StubEngine();
+    tempDir = await Directory.systemTemp.createTemp('backup_page_test_');
+    native = DartEngineApi.forTest(dbPath: '${tempDir.path}/test.db');
     backup = _FakeBackupApi();
     Engine.register(_FakeNative(native, backup));
     Get.testMode = true;
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    Get.reset();
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
 
   // 与 widget_test 同口径：固定 pump 序列（busy 态 AppSpinner 无限动画，
   // pumpAndSettle 不会收敛）。
@@ -166,11 +172,11 @@ void main() {
   });
 }
 
-/// 只替换 backup 面，其余委托占位引擎（hosts/settings 供恢复后刷新走真契约）。
+/// 只替换 backup 面，其余委托 DartEngineApi（hosts/settings 供恢复后刷新走真契约）。
 class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backup);
 
-  final StubEngine _inner;
+  final DartEngineApi _inner;
 
   @override
   final BackupApi backup;
