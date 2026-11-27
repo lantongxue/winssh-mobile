@@ -52,7 +52,10 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     icon: AppIcons.chevronLeft,
                     color: fg,
                     tooltip: 'common.back'.tr,
-                    onPressed: onBack ?? () => Get.back(),
+                    // 页面都在嵌套导航栈内（各 tab / 内容栏）；Get.back()
+                    // 默认作用于根栈会落空，必须 pop 页面所在的最近 Navigator。
+                    onPressed: onBack ??
+                        () => Navigator.maybeOf(context)?.maybePop(),
                   ),
                 Expanded(
                   child: Padding(

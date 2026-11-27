@@ -131,8 +131,11 @@ class HostEditController extends GetxController {
     }
   }
 
-  Future<void> save() async {
+  Future<void> save(BuildContext context) async {
     if (!validate()) return;
+    // 先捕获页面所在嵌套栈的 Navigator，异步落库后原栈 pop（Get.back()
+    // 默认根栈会落空）。
+    final nav = Navigator.maybeOf(context);
     saving.value = true;
     try {
       final method = authMethod.value;
@@ -170,7 +173,7 @@ class HostEditController extends GetxController {
         await hosts.create(row);
       }
       AppToast.success('edit.saved'.tr);
-      Get.back();
+      nav?.pop();
     } finally {
       saving.value = false;
     }
@@ -179,6 +182,7 @@ class HostEditController extends GetxController {
   Future<void> delete(BuildContext context) async {
     final o = original;
     if (o == null) return;
+    final nav = Navigator.maybeOf(context);
     final ok = await showAppConfirm(
       context,
       title: 'hosts.deleteTitle'.tr,
@@ -189,7 +193,7 @@ class HostEditController extends GetxController {
     if (!ok) return;
     await Get.find<HostsController>().remove(o.id);
     AppToast.success('hosts.deleted'.tr);
-    Get.back();
+    nav?.pop();
   }
 }
 
@@ -208,7 +212,7 @@ class HostEditPage extends StatelessWidget {
               label: 'edit.save'.tr,
               size: AppButtonSize.sm,
               loading: c.saving.value,
-              onPressed: c.save,
+              onPressed: () => c.save(context),
             )),
         const SizedBox(width: AppSpacing.sm),
       ],

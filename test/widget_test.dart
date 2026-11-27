@@ -194,4 +194,66 @@ void main() {
       expect(endDx, greaterThan(startDx));
     });
   });
+
+  // 返回回归：页面在嵌套导航栈内，默认返回/保存后 pop 必须作用于
+  // 页面所在的最近 Navigator（Get.back() 默认根栈会落空）。
+  testWidgets('compact: host edit back button pops nested stack',
+      (tester) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 「+」push 新建主机到当前 tab 栈。
+    await tester.tap(find.byTooltip('Add host'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('New host'), findsOneWidget);
+    expect(Get.find<ShellController>().dockVisible, isFalse);
+
+    // 点返回 → 回主机根页，dock 复现。
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('New host'), findsNothing);
+    expect(find.text('Demo'), findsOneWidget);
+    expect(Get.find<ShellController>().dockVisible, isTrue);
+  });
+
+  testWidgets('compact: saving new host pops back to list', (tester) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byTooltip('Add host'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    Future<void> fill(String hint, String value) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.widgetWithText(AppTextField, hint),
+          matching: find.byType(TextField),
+        ),
+        value,
+      );
+    }
+
+    await fill('prod-web-01', 'web-01');
+    await fill('10.0.0.8 or example.com', '10.0.0.8');
+    await fill('root', 'deploy');
+    await tester.tap(find.widgetWithText(AppButton, 'Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // 保存后自动离页，新主机出现在列表。
+    expect(find.text('New host'), findsNothing);
+    expect(find.text('web-01'), findsOneWidget);
+    expect(Get.find<ShellController>().dockVisible, isTrue);
+
+    // 让保存 Toast（2200ms + 退场动画）播完，避免残留 Timer。
+    await tester.pump(const Duration(milliseconds: 2200));
+    await tester.pump(const Duration(milliseconds: 300));
+  });
 }

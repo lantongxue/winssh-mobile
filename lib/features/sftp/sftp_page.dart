@@ -205,7 +205,8 @@ class SftpPage extends StatelessWidget {
             title: c.entry.host.displayName,
             showBack: true,
             onBack: () {
-              if (!c.goUp()) Get.back();
+              // 嵌套栈内 pop 页面所在 Navigator（Get.back() 根栈落空）。
+              if (!c.goUp()) Navigator.maybeOf(context)?.maybePop();
             },
             actions: [
               Obx(() {
