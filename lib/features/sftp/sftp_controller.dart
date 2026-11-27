@@ -4,8 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
-import '../../native/mock/mock_sftp.dart';
+import '../../engine/api.dart';
+import '../../engine/mock/mock_sftp.dart';
 import '../../state/downloads_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../ui/dialog.dart';
@@ -54,7 +54,7 @@ class SftpController extends GetxController {
   Future<void> _open(String? initialPath) async {
     loading.value = true;
     try {
-      _channel = await Native.instance.sftp.open(sessionId);
+      _channel = await Engine.instance.sftp.open(sessionId);
       path.value = initialPath ?? await _channel!.realPath('.');
       await load();
     } catch (_) {
@@ -228,7 +228,7 @@ class SftpController extends GetxController {
   Future<void> download(RemoteEntry e) async {
     final store = Get.find<DownloadsController>().store;
     final localPath = await store.downloadPath(entry.host.id, e.name);
-    await Native.instance.transfers.download(
+    await Engine.instance.transfers.download(
       sessionId,
       join(e.name),
       localPath,
@@ -246,7 +246,7 @@ class SftpController extends GetxController {
     final store = Get.find<DownloadsController>().store;
     for (final e in files) {
       final localPath = await store.downloadPath(entry.host.id, e.name);
-      await Native.instance.transfers.download(
+      await Engine.instance.transfers.download(
         sessionId,
         join(e.name),
         localPath,
@@ -309,19 +309,19 @@ class SftpController extends GetxController {
           continue;
         }
         final remotePath = join(file.name);
-        final stageId = await Native.instance.transfers.uploadStage(
+        final stageId = await Engine.instance.transfers.uploadStage(
           sessionId,
           remotePath,
           bytes.length,
         );
         for (var offset = 0; offset < bytes.length; offset += chunkBytes) {
           final end = (offset + chunkBytes).clamp(0, bytes.length);
-          await Native.instance.transfers.uploadChunk(
+          await Engine.instance.transfers.uploadChunk(
             stageId,
             base64Encode(bytes.sublist(offset, end)),
           );
         }
-        await Native.instance.transfers.uploadCommit(stageId);
+        await Engine.instance.transfers.uploadCommit(stageId);
       }
       AppToast.success('sftp.addedToTransfers'.tr);
     } catch (_) {

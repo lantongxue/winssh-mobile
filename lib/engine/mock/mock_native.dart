@@ -13,11 +13,11 @@ import 'mock_transfers.dart';
 
 /// M1 mock 引擎聚合入口。
 ///
-/// 边界即 §3.5 契约：Rust 引擎（russh + winssh-db + .wspbak）经 frb 接入后
+/// 边界即 §3.5 契约：Dart 引擎（dartssh2 + sqlite3 + .wspbak）落地后
 /// 以同接口替换本实现，UI/state 层零改动。备份能力在 mock 阶段明确不可用
 /// （不伪造 .wspbak 字节格式，§6.5 硬规则）。
-class MockNativeApi implements NativeApi {
-  MockNativeApi({MockFileStore? fileStore})
+class MockEngineApi implements EngineApi {
+  MockEngineApi({MockFileStore? fileStore})
       : fileStore = fileStore ?? createFileStore() {
     hosts = _MockHostsApi(_store);
     credentials = _MockCredentialsApi(_store);
@@ -34,8 +34,8 @@ class MockNativeApi implements NativeApi {
     backupSync = const _UnavailableBackupSyncApi();
   }
 
-  static Future<MockNativeApi> create({MockFileStore? fileStore}) async {
-    final api = MockNativeApi(fileStore: fileStore);
+  static Future<MockEngineApi> create({MockFileStore? fileStore}) async {
+    final api = MockEngineApi(fileStore: fileStore);
     await (api.settings as _MockSettingsApi).load();
     return api;
   }
@@ -77,7 +77,7 @@ class MockNativeApi implements NativeApi {
 class _MockSshApi implements SshApi {
   _MockSshApi(this._native);
 
-  final MockNativeApi _native;
+  final MockEngineApi _native;
 
   @override
   Future<SshSessionApi> connect(ConnectOptions options) async {
@@ -91,7 +91,7 @@ class _MockSshApi implements SshApi {
 class _MockSftpApi implements SftpApi {
   _MockSftpApi(this._native);
 
-  final MockNativeApi _native;
+  final MockEngineApi _native;
 
   @override
   Future<SftpChannelApi> open(String sessionId) async {
@@ -266,19 +266,19 @@ class _UnavailableBackupApi implements BackupApi {
 
   @override
   Future<BackupExport> export({String? password}) async =>
-      throw const NativeUnavailableException('backup');
+      throw const EngineUnavailableException('backup');
 
   @override
   Future<bool> isEncrypted(String path) async =>
-      throw const NativeUnavailableException('backup');
+      throw const EngineUnavailableException('backup');
 
   @override
   Future<BackupSummary> inspect(String path, {String? password}) async =>
-      throw const NativeUnavailableException('backup');
+      throw const EngineUnavailableException('backup');
 
   @override
   Future<void> restore(String path, {String? password}) async =>
-      throw const NativeUnavailableException('backup');
+      throw const EngineUnavailableException('backup');
 }
 
 /// 远程备份同步在 mock 阶段同样明确不可用（不伪造远端行为，§6.5）。
@@ -287,37 +287,37 @@ class _UnavailableBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<BackupConfig> configGet() async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<void> configSet(BackupConfig config) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<List<S3PresetInfo>> s3Presets() async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<void> test(BackupConfig config) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<String> backupNow(BackupConfig config) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<List<BackupRemoteFile>> list(BackupConfig config) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<void> restore(BackupConfig config, String name, {String? password}) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<void> delete(BackupConfig config, String name) async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 
   @override
   Future<bool> autoCheck() async =>
-      throw const NativeUnavailableException('backup_sync');
+      throw const EngineUnavailableException('backup_sync');
 }

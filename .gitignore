@@ -47,6 +47,3 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Rust 引擎构建产物（frb 生成的绑定代码 lib/native/frb/ 与 rust/src/frb_generated.rs 入库）
-/rust/target/
-/android/app/src/main/jniLibs/

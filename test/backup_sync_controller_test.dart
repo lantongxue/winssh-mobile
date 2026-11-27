@@ -4,8 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
 import 'package:winssh/state/backup_sync_controller.dart';
 
 /// 自动备份触发（§6.5 P1）：启动/回前台检查到期，重叠触发跳过，
@@ -18,7 +18,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     sync = _FakeSyncApi();
-    Native.register(_FakeNative(MockNativeApi(), sync));
+    Engine.register(_FakeNative(MockEngineApi(), sync));
     Get.testMode = true;
   });
 
@@ -64,7 +64,7 @@ void main() {
   });
 
   test('引擎错误不打断 UI（失败状态由引擎落库）', () async {
-    sync.error = const NativeException('解析备份配置失败');
+    sync.error = const EngineException('解析备份配置失败');
     final c = Get.put(BackupSyncController());
     await flush();
     expect(sync.calls, 1);
@@ -74,17 +74,17 @@ void main() {
   });
 
   test('mock 阶段静默不可用', () async {
-    Native.register(MockNativeApi());
+    Engine.register(MockEngineApi());
     Get.put(BackupSyncController());
     await flush();
     // 不抛异常即通过。
   });
 }
 
-class _FakeNative implements NativeApi {
+class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backupSync);
 
-  final MockNativeApi _inner;
+  final MockEngineApi _inner;
 
   @override
   final BackupSyncApi backupSync;
@@ -118,7 +118,7 @@ class _FakeNative implements NativeApi {
 class _FakeSyncApi implements BackupSyncApi {
   int calls = 0;
   Completer<void>? gate;
-  NativeException? error;
+  EngineException? error;
 
   @override
   Future<bool> autoCheck() async {

@@ -8,26 +8,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
 import 'package:winssh/features/settings/backup_page.dart';
 import 'package:winssh/l10n/translations.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/settings_controller.dart';
 import 'package:winssh/ui/theme.dart';
 
 /// 备份页流程（§6.5）：加密导入取密码 → 错口令内联重试 → 预览确认 → 整库恢复
-/// 后刷新内存态；明文导出引导。容器字节互证在 Rust 侧（tests/store.rs），
+/// 后刷新内存态；明文导出引导。容器字节互证在 Dart 引擎侧（M1 落地），
 /// 这里用假 BackupApi 走 UI 契约；Picker 经 seam 注入。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockNativeApi native;
+  late MockEngineApi native;
   late _FakeBackupApi backup;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = await MockNativeApi.create();
+    native = await MockEngineApi.create();
     backup = _FakeBackupApi();
-    Native.register(_FakeNative(native, backup));
+    Engine.register(_FakeNative(native, backup));
     Get.testMode = true;
   });
 
@@ -162,10 +162,10 @@ void main() {
 }
 
 /// 只替换 backup 面，其余委托 mock（hosts/settings 供恢复后刷新走真契约）。
-class _FakeNative implements NativeApi {
+class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backup);
 
-  final MockNativeApi _inner;
+  final MockEngineApi _inner;
 
   @override
   final BackupApi backup;
@@ -212,7 +212,7 @@ class _FakeBackupApi implements BackupApi {
   Future<BackupSummary> inspect(String path, {String? password}) async {
     inspected.add(password);
     if (encrypted && password != correctPassword) {
-      throw const NativeException('解密失败：密码错误或备份文件已损坏');
+      throw const EngineException('解密失败：密码错误或备份文件已损坏');
     }
     return BackupSummary(
       hosts: hosts,

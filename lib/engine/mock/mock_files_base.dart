@@ -1,4 +1,4 @@
-/// mock 下载/暂存文件存储接口（引擎接入后由 Rust 直写真实 dataDir）。
+/// mock 下载/暂存文件存储接口（引擎接入后由 Dart 引擎直写真实 dataDir）。
 abstract interface class MockFileStore {
   /// 下载目标路径；同名冲突自动追加 ` (1)` 序号（§10）。
   Future<String> downloadPath(String hostId, String fileName);

@@ -7,7 +7,7 @@ import '../api.dart';
 import 'mock_store.dart';
 
 /// mock SSH 会话：完整状态机 + 回声 shell（M1 开发/测试用，
-/// 引擎接入后由 russh 实现替换，接口不变）。
+/// 引擎接入后由 dartssh2 实现替换，接口不变）。
 ///
 /// 演示约定：任意非空密码/私钥通过；主机名 `changed.*` 模拟密钥变更高危路径。
 class MockSshSession implements SshSessionApi {

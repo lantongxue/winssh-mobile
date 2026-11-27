@@ -1,8 +1,8 @@
-/// native 边界契约（design-v1.md §3.5 的 Dart 镜像）。
+/// 引擎边界契约（design-v1.md §3.5，纯 Dart）。
 ///
-/// 唯一桥接入口：当前为 mock 实现（M1，§11.1 测试策略）；
-/// Rust 引擎经 flutter_rust_bridge 接入后，frb 生成的绑定实现同一组接口，
-/// UI 层零改动替换。列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
+/// 唯一引擎入口：当前为内存占位实现（mock/，§11.1 测试策略同源）；
+/// Dart 引擎（dartssh2 + sqlite3 + pointycastle）按 design §12 落地后
+/// 实现同一组接口，UI 层零改动替换。列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
 library;
 
 // ── 数据模型 ──────────────────────────────────────────────────
@@ -608,7 +608,7 @@ abstract interface class BackupSyncApi {
 
 // ── 聚合入口 ──────────────────────────────────────────────────
 
-abstract interface class NativeApi {
+abstract interface class EngineApi {
   HostsApi get hosts;
   CredentialsApi get credentials;
   TrustedHostsApi get trustedHosts;
@@ -648,10 +648,10 @@ abstract interface class SettingsApi {
   Future<void> set(String key, String value);
 }
 
-/// 引擎通用错误（Rust EngineError::Message 的 Dart 落点）。
+/// 引擎通用错误（引擎文案的 Dart 落点）。
 /// toString 即引擎文案，UI 兜底 toast 直接可读。
-class NativeException implements Exception {
-  const NativeException(this.message);
+class EngineException implements Exception {
+  const EngineException(this.message);
 
   final String message;
 
@@ -660,23 +660,23 @@ class NativeException implements Exception {
 }
 
 /// 引擎未接入（mock 阶段无法提供的能力，UI 明确提示而非伪造结果）。
-class NativeUnavailableException implements Exception {
-  const NativeUnavailableException(this.capability);
+class EngineUnavailableException implements Exception {
+  const EngineUnavailableException(this.capability);
 
   final String capability;
 
   @override
-  String toString() => 'NativeUnavailableException($capability)';
+  String toString() => 'EngineUnavailableException($capability)';
 }
 
-/// 唯一桥接入口持有者。main 启动时 register；测试注入隔离实例。
-abstract final class Native {
-  static NativeApi? _instance;
+/// 唯一引擎入口持有者。main 启动时 register；测试注入隔离实例。
+abstract final class Engine {
+  static EngineApi? _instance;
 
-  static void register(NativeApi api) => _instance = api;
+  static void register(EngineApi api) => _instance = api;
 
-  static NativeApi get instance {
-    assert(_instance != null, 'Native.register() must be called first');
+  static EngineApi get instance {
+    assert(_instance != null, 'Engine.register() must be called first');
     return _instance!;
   }
 }

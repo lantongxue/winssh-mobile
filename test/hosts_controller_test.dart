@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_files_memory.dart';
-import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_files_memory.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/settings_controller.dart';
 import 'package:winssh/state/transfers_controller.dart';
@@ -14,7 +14,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    Native.register(MockNativeApi(fileStore: MemoryFileStore()));
+    Engine.register(MockEngineApi(fileStore: MemoryFileStore()));
     Get.testMode = true;
     Get.put(TransfersController());
   });
@@ -83,7 +83,7 @@ void main() {
       promptEveryTime: true,
     ));
     final raw =
-        await Native.instance.settings.get(SettingsController.kPromptHosts);
+        await Engine.instance.settings.get(SettingsController.kPromptHosts);
     expect(raw, contains(row.id));
 
     // 重新 load：标记以 settings 为准（§6.2）。
@@ -92,14 +92,14 @@ void main() {
 
     await c.updateHost(row.copyWith(promptEveryTime: false));
     final raw2 =
-        await Native.instance.settings.get(SettingsController.kPromptHosts);
+        await Engine.instance.settings.get(SettingsController.kPromptHosts);
     expect(raw2, isNot(contains(row.id)));
 
     // 删除主机后标记一并清理。
     await c.updateHost(row.copyWith(promptEveryTime: true));
     await c.remove(row.id);
     final raw3 =
-        await Native.instance.settings.get(SettingsController.kPromptHosts);
+        await Engine.instance.settings.get(SettingsController.kPromptHosts);
     expect(raw3, isNot(contains(row.id)));
   });
 
@@ -158,7 +158,7 @@ void main() {
     // 收藏是 App 侧元数据，不挪用桌面端 SFTP 收藏夹列（§6.2）。
     expect(c.byId(b.id)!.favorites, '');
     final raw =
-        await Native.instance.settings.get(SettingsController.kStarredHosts);
+        await Engine.instance.settings.get(SettingsController.kStarredHosts);
     expect(raw, contains(b.id));
 
     // 重新 load：星标以 settings 为准，置顶保持。
@@ -171,7 +171,7 @@ void main() {
     expect(c.isStarred(b.id), isFalse);
     expect(c.filtered.first.id, a.id);
     final raw2 =
-        await Native.instance.settings.get(SettingsController.kStarredHosts);
+        await Engine.instance.settings.get(SettingsController.kStarredHosts);
     expect(raw2, isNot(contains(b.id)));
   });
 
@@ -188,7 +188,7 @@ void main() {
 
     await c.remove(row.id);
     final raw =
-        await Native.instance.settings.get(SettingsController.kStarredHosts);
+        await Engine.instance.settings.get(SettingsController.kStarredHosts);
     expect(raw, isNot(contains(row.id)));
   });
 }

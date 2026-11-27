@@ -254,13 +254,13 @@ class AppTranslations extends Translations {
         '备份含 @hosts 台主机、@credentials 条凭据、@trusted 条信任记录。恢复将替换当前全部数据，旧库加时间戳保留。',
     'backup.restore': '恢复',
     'backup.restored': '已恢复备份',
-    'backup.engineRequired': 'Rust 引擎尚未接入，备份暂不可用',
-    'backup.engineHint': '当前为 mock 引擎阶段：备份容器（.wspbak）需 Rust 引擎接入后与桌面端字节级互认。',
+    'backup.engineRequired': 'Dart 引擎尚未接入，备份暂不可用',
+    'backup.engineHint': '当前为 mock 引擎阶段：备份容器（.wspbak）需 Dart 引擎接入后与桌面端字节级互认。',
     'backup.failed': '备份操作失败',
     'backup.shareText': 'WinSSH Pro 备份（含敏感凭据，请妥善保管）',
 
     'backupSync.title': '备份同步',
-    'backupSync.engineHint': '当前为 mock 引擎阶段：WebDAV / S3 远程备份需 Rust 引擎接入。',
+    'backupSync.engineHint': '当前为 mock 引擎阶段：WebDAV / S3 远程备份需 Dart 引擎接入。',
     'backupSync.auto': '自动备份',
     'backupSync.autoDesc': '回前台或到期时自动备份，不后台常驻。',
     'backupSync.interval': '备份频率',
@@ -586,16 +586,16 @@ class AppTranslations extends Translations {
         'Backup contains @hosts hosts, @credentials credentials, @trusted trust records. Restoring replaces all current data; the old DB is kept with a timestamp suffix.',
     'backup.restore': 'Restore',
     'backup.restored': 'Backup restored',
-    'backup.engineRequired': 'Rust engine not wired yet; backup unavailable',
+    'backup.engineRequired': 'Dart engine not wired yet; backup unavailable',
     'backup.engineHint':
-        'Mock engine stage: the .wspbak container requires the Rust engine for byte-level interop with desktop.',
+        'Mock engine stage: the .wspbak container requires the Dart engine for byte-level interop with desktop.',
     'backup.failed': 'Backup operation failed',
     'backup.shareText':
         'WinSSH Pro backup (contains sensitive credentials — keep it safe)',
 
     'backupSync.title': 'Backup sync',
     'backupSync.engineHint':
-        'Mock engine stage: WebDAV / S3 remote backup requires the Rust engine.',
+        'Mock engine stage: WebDAV / S3 remote backup requires the Dart engine.',
     'backupSync.auto': 'Auto backup',
     'backupSync.autoDesc': 'Backs up on resume or when due; no background service.',
     'backupSync.interval': 'Backup interval',

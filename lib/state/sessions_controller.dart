@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import '../native/api.dart';
+import '../engine/api.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
 
@@ -86,7 +86,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   Future<SessionEntry> connect(HostRow host) async {
     final settings = Get.find<SettingsController>();
-    final session = await Native.instance.ssh.connect(
+    final session = await Engine.instance.ssh.connect(
       ConnectOptions(
         host: host.hostname,
         port: host.port,

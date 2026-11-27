@@ -1,6 +1,6 @@
 # winssh
 
-WinSSH Pro 移动端（iOS / Android），Flutter + Rust 协议引擎。
+WinSSH Pro 移动端（iOS / Android），纯 Flutter/Dart（dartssh2 + sqlite3 + pointycastle）。
 包名 / Bundle ID：`net.winssh.app`。
 
 - 项目规范：[CLAUDE.md](CLAUDE.md)

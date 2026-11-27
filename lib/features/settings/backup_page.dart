@@ -2,8 +2,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
-import '../../native/mock/mock_native.dart';
+import '../../engine/api.dart';
+import '../../engine/mock/mock_native.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/button.dart';
@@ -33,7 +33,7 @@ class _BackupPageState extends State<BackupPage> {
   final _passwordCtrl = TextEditingController();
   bool _busy = false;
 
-  bool get _enginePending => Native.instance is MockNativeApi;
+  bool get _enginePending => Engine.instance is MockEngineApi;
 
   @override
   void dispose() {
@@ -59,11 +59,11 @@ class _BackupPageState extends State<BackupPage> {
     }
     setState(() => _busy = true);
     try {
-      final result = await Native.instance.backup.export(password: password);
+      final result = await Engine.instance.backup.export(password: password);
       await shareFile(result.path, text: 'backup.shareText'.tr);
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backup.failed'.tr);
@@ -79,7 +79,7 @@ class _BackupPageState extends State<BackupPage> {
     if (path == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final backup = Native.instance.backup;
+      final backup = Engine.instance.backup;
       String? password;
       BackupSummary summary;
       if (await backup.isEncrypted(path)) {
@@ -102,7 +102,7 @@ class _BackupPageState extends State<BackupPage> {
             summary = await backup.inspect(path, password: input);
             password = input;
             break;
-          } on NativeException catch (e) {
+          } on EngineException catch (e) {
             error = e.message; // 密码错误或文件损坏：带回下一轮输入框
           }
         }
@@ -125,9 +125,9 @@ class _BackupPageState extends State<BackupPage> {
       await backup.restore(path, password: password);
       AppToast.success('backup.restored'.tr);
       await _reloadAfterRestore();
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backup.failed'.tr);

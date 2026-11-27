@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import '../native/api.dart';
+import '../engine/api.dart';
 
 /// 自动备份触发（§6.5 P1）：App 不做后台常驻，启动与回前台时检查到期
 /// （引擎按 backup.config 的 enabled + interval_mins 判定，未到期不跑）。
@@ -35,8 +35,8 @@ class BackupSyncController extends GetxController with WidgetsBindingObserver {
     if (_checking) return;
     _checking = true;
     try {
-      await Native.instance.backupSync.autoCheck();
-    } on NativeUnavailableException {
+      await Engine.instance.backupSync.autoCheck();
+    } on EngineUnavailableException {
       // mock：无远程备份能力。
     } catch (_) {
       // 引擎已把失败状态写进 backup.config，这里不打扰 UI。

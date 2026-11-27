@@ -1,4 +1,5 @@
-/// M0 真机（模拟器）走查：真实 Rust 引擎 + 本机 OpenSSH（127.0.0.1:2222）。
+/// M0 真机（模拟器）走查：Dart 引擎（dartssh2，待接入）+ 本机 OpenSSH（127.0.0.1:2222）。
+/// 当前内存占位引擎无法跑真实协议分支，待引擎落地复跑（见 m0-device-walkthrough.md §7）。
 ///
 /// 运行（仓库根目录，先起本机 sshd，见 docs/m0-device-walkthrough.md）：
 ///   `flutter drive --driver=test_driver/integration_test.dart`
@@ -22,8 +23,8 @@ import 'package:winssh/features/hosts/hosts_page.dart';
 import 'package:winssh/features/sftp/sftp_page.dart';
 import 'package:winssh/features/terminal/terminal_controller.dart';
 import 'package:winssh/features/transfers/transfers_page.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/registry.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/registry.dart';
 import 'package:winssh/state/downloads_controller.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/sessions_controller.dart';
@@ -77,9 +78,9 @@ void main() {
       expect(hostFp, isNotEmpty, reason: 'pass --dart-define=M0_HOST_FP');
 
       // 与 main() 同序：先注册真实引擎再 runApp（测试直接 pumpWidget，
-      // 不经 main，必须自行注册，否则 Native.instance 断言失败）。
+      // 不经 main，必须自行注册，否则 Engine.instance 断言失败）。
       _step('register begin');
-      Native.register(await createNativeApi());
+      Engine.register(await createEngineApi());
       _step('register done');
       await tester.pumpWidget(const WinSshApp());
       _step('pumped');
@@ -112,7 +113,7 @@ void main() {
         await hosts.remove(h.id);
       }
       _step('hosts cleaned');
-      await Native.instance.trustedHosts.remove(_host, _port);
+      await Engine.instance.trustedHosts.remove(_host, _port);
       _step('trust cleaned');
       await _pump(tester);
 
@@ -220,7 +221,7 @@ void main() {
 
       // 自愈：真实 home 持久，失败轮次会遗留 m0-* 目录 → mkdir 重名
       // 报错且对话框不关（第十二轮取证）。经引擎递归删清场。
-      final staleCh = await Native.instance.sftp.open(
+      final staleCh = await Engine.instance.sftp.open(
         Get.find<SessionsController>().entries.first.id,
       );
       for (final n in ['m0-demo-dir', 'm0-renamed']) {
@@ -368,7 +369,7 @@ void main() {
       await binding.takeScreenshot('06-transfers-done');
 
       // §4 备份：.wspbak 导出 → 错口令拒绝 → 正确口令 inspect/restore。
-      final backup = Native.instance.backup;
+      final backup = Engine.instance.backup;
       final exported = await backup.export(password: 'm0-pass');
       _step('export');
       expect(exported.size, greaterThan(0));

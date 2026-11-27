@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/app.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_files_memory.dart';
-import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_files_memory.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
 import 'package:winssh/routes.dart';
 import 'package:winssh/shell/shell_controller.dart';
 import 'package:winssh/state/hosts_controller.dart';
@@ -22,12 +22,12 @@ import 'package:xterm/xterm.dart' hide TerminalController;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockNativeApi native;
+  late MockEngineApi native;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = await MockNativeApi.create(fileStore: MemoryFileStore());
-    Native.register(native);
+    native = await MockEngineApi.create(fileStore: MemoryFileStore());
+    Engine.register(native);
     Get.testMode = true;
     await native.hosts.create(const HostRow(
       id: '',

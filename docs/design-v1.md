@@ -2,22 +2,22 @@
 
 | | |
 |---|---|
-| 版本 | v0.6（评审稿 · UI 框架定为 Flutter，产品/视觉/数据设计不变） |
+| 版本 | v0.7（评审稿 · Dart 优先：协议引擎与数据层改纯 Dart，产品/视觉/数据格式不变） |
 | 日期 | 2026-11-27 |
 | 范围 | 第一版 App：基本 SSH + SFTP |
 | 平台 | **仅 iOS / Android（手机 + 平板）**；桌面端已有 WinSSH Pro，不在 App 版范围 |
 | 品牌 | **与桌面端同一产品、共用品牌资产**（`assets/` 源自 `../winssh-pro/assets/`，见 7.6） |
 | 数据 | **与桌面端 `winssh-pro` 完全同格式**：同一 SQLite schema + 同一 `.wspbak` 备份容器（见第 6 章） |
 | 一致性 | **iOS/Android 视觉与操作完全一致，平板同理**（硬规则，见 [CLAUDE.md](../CLAUDE.md) 与 7.0） |
-| 技术 | **Flutter**（Dart UI + Impeller 自绘）· Rust 协议引擎（russh 生态，经 flutter_rust_bridge 桥接 + 复用桌面数据 crate） |
+| 技术 | **Flutter（纯 Dart）**：Dart UI + Impeller 自绘 · Dart 协议引擎（dartssh2 + sqlite3 + pointycastle）；与桌面端兼容靠格式契约，不复用 Rust 代码 |
 | 视觉稿 | [visual-v1.html](visual-v1.html)（手机 + 平板，深/浅双外观，悬浮圆角 dock） |
-| 状态 | UI 框架已定（Flutter，选型依据 [tech-selection-v1.md](tech-selection-v1.md)）；待 M0 真机验证，未开始实现 |
+| 状态 | Flutter + 纯 Dart 定案（选型依据 [tech-selection-v1.md](tech-selection-v1.md)）；Rust 引擎已移除，Dart 引擎待评审后实现；UI 层与内存占位引擎已就绪 |
 
 > **一句话方案**：全部界面用 Flutter（Dart + Impeller 自绘）按第 7 章设计系统实现（仅 iOS/Android，
-> 手机优先、平板自适应），SSH/SFTP 协议引擎放在 Rust 侧（russh 生态，经 frb 桥接），
-> 终端用 xterm.dart（自维护 fork）原生 VT 渲染（能力要求见 2.1 / 3.4），主机密钥 TOFU 校验；
-> **数据层直接复用桌面端 `winssh-db` crate（同一 SQLite schema），备份用同一 `.wspbak`
-> 容器（`winssh-backup` crate），与桌面端备份/同步无缝互通**。
+> 手机优先、平板自适应），SSH/SFTP 协议引擎用**纯 Dart**（dartssh2），终端用 xterm.dart
+> （自维护 fork）原生 VT 渲染（能力要求见 2.1 / 3.4），主机密钥 TOFU 校验；
+> **数据层用 sqlite3 镜像桌面端同一 SQLite schema，备份用 pointycastle 重实现同一 `.wspbak`
+> 容器字节格式，与桌面端备份/同步无缝互通**——兼容靠格式契约，不复用 Rust 代码。
 > V1 只做「连得上、敲得爽、传得明白」三件事。
 
 ---
@@ -133,83 +133,85 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 
 > **UI 框架已定：Flutter**（Dart + Impeller 自绘渲染；选型依据 [tech-selection-v1.md](tech-selection-v1.md)，
 > 2026-11-27 评审定案）。Impeller 自绘同源满足 7.0 一致性硬规则；终端用 xterm.dart 自维护 fork
-> （ServerBox 先例）。**Rust 协议引擎与数据层复用决策不变**（数据格式硬规则锚定，见 3.2 与第 6 章）。
+> （ServerBox 先例）。**协议引擎与数据层为纯 Dart**（Dart 优先硬规则，见 3.2 与第 6 章）；
+> 与桌面端兼容靠格式契约（同一 schema + 同一 `.wspbak` 字节），不复用 Rust 代码。
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│  UI 层（Flutter / Dart，Impeller 自绘）                      │
+│  UI 层（Flutter / Dart，Impeller 自绘，UI isolate）          │
 │  ui/        设计系统层（全 App 唯一控件来源，第 7 章）        │
 │  features/  hosts / terminal / sftp / transfers / …         │
 │  state/     全局状态：会话表、传输表、设置                    │
-│  native/    frb 生成的 Dart 绑定 + 封装（唯一桥接入口）       │
+│  engine/    引擎边界：api.dart 契约 + 实现（唯一入口）        │
 ├────────────────────────────────────────────────────────────┤
 │  Flutter 框架 / OS 能力（缺项 ui 层自绘补齐）                │
 │  终端渲染 · 导航栈/双栏 · 列表 · 弹层/Toast                  │
 │  KV 存储 · 文件系统 · Picker/Share/Clipboard                │
 │  键盘帧 / lifecycle / network / Haptics                     │
 ├────────────────────────────────────────────────────────────┤
-│  Rust 协议引擎（原生信任域，编译进 App）                     │
-│  SshSession   连接/认证/shell channel（russh）               │
-│  Sftp         目录与文件操作（russh-sftp，独立 channel）      │
+│  Dart 引擎（专用后台 isolate，纯 Dart）                      │
+│  SshSession   连接/认证/shell channel（dartssh2）            │
+│  Sftp         目录与文件操作（dartssh2 SFTP，独立 channel）   │
 │  Transfers    上传/下载任务引擎（每任务独立 channel）         │
-│  Data         复用桌面端 winssh-db（同一 SQLite schema）     │
-│  Backup       .wspbak 容器（与桌面端同格式，见 6.5）         │
-│  ── 异步 runtime + 有界队列桥接（要求见 3.3）──              │
+│  Store        sqlite3（与桌面端同一 schema，Dart 镜像 DDL）   │
+│  Backup       .wspbak 容器（pointycastle，与桌面同字节，6.5） │
+│  Sync         WebDAV/S3（http 自实现，P1）                   │
+│  ── 有界队列 + 合帧交付（要求见 3.3）──                      │
 └────────────────────────────────────────────────────────────┘
 ```
 
-### 3.2 为什么协议引擎用 Rust
+### 3.2 为什么协议引擎与数据层用纯 Dart
 
-1. **数据格式硬规则锚定**：必须复用桌面端 `winssh-db` crate（Rust）才能保证同一
-   SQLite schema 与迁移（第 6 章），数据/协议层放 Rust 是自然结论。
-2. **SSH 是二进制协议 + 完整密码学**：密钥交换与加密需要 AES、Curve25519、Ed25519
-   等经审计的实现；russh 生态纯 Rust 异步、成熟可用，UI 层脚本环境不宜自造传输层。
-3. **性能关键路径**：加解密与 IO 在异步 runtime 线程，不占 UI 线程；洪水输出在
-   Rust 侧批处理合帧（3.4），UI 只消费合并后的文本。
+1. **Dart 优先硬规则**：能用 Dart 实现的绝不用 Rust。早先「复用桌面 Rust crate」路线
+   把数据兼容误读成代码复用，堆出 rust/ 引擎 + frb 桥接 + 交叉编译链，编译困难、环境要求高，
+   已整体移除（否决理由见 tech-selection §4）。
+2. **数据兼容是格式契约，不是代码复用**：同一 SQLite schema 与 `.wspbak` 字节格式，
+   在 Dart 侧镜像同一份 DDL（sqlite3）与同一套容器读写（pointycastle）即可满足（第 6 章），
+   无需把桌面 crate 编进 App。
+3. **SSH 有成熟纯 Dart 实现**：dartssh2（纯 Dart，无原生依赖）覆盖密钥交换、认证、
+   channel 多路复用、SFTP v3；不必自造传输层，也不必引第二语言。
+4. **性能关键路径**：加解密与 IO 在专用后台 isolate，不占 UI isolate；洪水输出在
+   引擎侧批处理合帧（3.4），UI 只消费合并后的文本。
 
-| crate | 用途 |
+| 包 | 用途 |
 |---|---|
-| `russh` | 纯 Rust 异步 SSH2 客户端（密钥交换、认证、channel 多路复用） |
-| `russh-sftp` | SFTP 客户端（基于 russh channel） |
-| `russh-keys` | OpenSSH 私钥解析/解密、指纹计算（0.49.x 更新停滞，可评估改用 `ssh-key`，见 tech-selection §2） |
-| `winssh-db`（复用桌面端） | SeaORM + sqlx（静态编译 SQLite）：与桌面端**同一份建表语句与迁移**，数据格式天然一致 |
-| `.wspbak` 容器（与桌面端 `winssh-backup` 同源） | WSPBAK 魔数、AES-256-GCM / PBKDF2 加密、WebDAV/S3 落点（P1）；整 crate 含远端依赖，复用预案见 6.5 与 R3 |
-| `tokio` | russh 所需的异步运行时（引擎 crate 自持，frb 集成，见 3.3） |
+| `dartssh2` | 纯 Dart SSH2 客户端（密钥交换、认证、channel 多路复用、SFTP v3、端口转发） |
+| `sqlite3` | dart:ffi 绑定 SQLite C 库（3.x 自带原生资产打包）：Dart 镜像桌面端**同一份建表语句与迁移**，数据格式天然一致 |
+| `pointycastle` | 纯 Dart 加密：PBKDF2-HMAC-SHA256 + AES-256-GCM，重实现 `.wspbak` 容器（6.5） |
+| `http` + `xml` + `crypto` | WebDAV/S3 四动作自实现（PROPFIND + SigV4 签名），P1 同步落点（6.5） |
 
-复用方式：引擎 crate 以 path/git 依赖引入 `../winssh-pro/crates/winssh-db`
-（锁定版本，随桌面端 schema 演进同步升级）。注意 `winssh-domain`
-依赖 `gpui_kit`（桌面 UI 框架），**不复用**；App 侧类型按 DB 列自行镜像（见 6.2）。
-`winssh-db` 的 rust-i18n 语言表按该 crate 自己的 `CARGO_MANIFEST_DIR` 解析，
-path 依赖下原样可用，**无需适配**（主机侧已验证）。`winssh-backup` 整 crate
-经 s3/webdav → domain → gpui_kit 依赖桌面 GUI，移动端编不过；容器格式
-`encrypt_backup` / `decrypt_backup` 两函数逐字复制 + 同版本加密依赖（6.5 / R3）。
+桌面端 crate 是**格式事实来源**而非依赖：`winssh-db/src/lib.rs`（SCHEMA 13 / MIGRATIONS 36）
+与 `winssh-backup/src/lib.rs`（容器字节）逐字对照镜像，锁版本随桌面 schema 演进同步（6.2 / 6.5）。
+`winssh-domain` 依赖桌面 UI 框架 gpui_kit，本就不复用；App 侧类型按 DB 列自行镜像（6.2）。
 
-UI ↔ Rust 边界经 **flutter_rust_bridge（frb）**：Rust `async fn`→Dart `Future`、
-`StreamSink<T>`→Dart `Stream<T>`，codegen 类型化、可评审（接口契约见 3.5）；须满足 3.3 的硬性要求。
+UI ↔ 引擎边界是**纯 Dart 接口**（`lib/engine/api.dart`，唯一入口，契约见 3.5）：
+异步调用 → `Future`、事件流 → `Stream`；引擎跑在专用后台 isolate，经消息通道与 UI isolate
+通信，须满足 3.3 的硬性要求。无桥接 codegen、无第二语言。
 
-### 3.3 UI ↔ Rust 桥接要求（frb 传输 + 引擎侧语义）
+### 3.3 UI ↔ 引擎数据流要求（isolate 消息通道 + 引擎侧语义）
 
-russh `Handler` 回调跑在异步 runtime 的 worker 线程，而 Dart UI 回调只能在 UI isolate
-投递。frb 负责传输，下列语义在引擎侧实现：
+dartssh2 的 socket 回调与加解密跑在引擎后台 isolate，而 UI 回调只能在 UI isolate 投递。
+两 isolate 经 `SendPort`/`ReceivePort` 消息通道通信，下列语义在引擎侧实现：
 
-- **下行**：连接/认证/write/resize/close 等 `async fn` 经 frb 导出为 Dart `Future`，
-  直接在 runtime 上下文 await russh，加解密与 IO 不占 UI isolate。
-- **上行**：Handler 事件经**有界队列**投递（背压一路传回 TCP 窗口，绝不无界缓冲）；
-  在 UI 线程侧取出、合并后交付。
-- **UTF-8 组帧**：跨包的多字节字符保留尾字节到下一批；非法字节 → U+FFFD。
+- **下行**：连接/认证/write/resize/close 等经接口导出为 Dart `Future`，命令消息送引擎
+  isolate await dartssh2，加解密与 IO 不占 UI isolate。
+- **上行**：会话事件经**有界队列**投递（背压一路传回 TCP 窗口——dartssh2 socket 订阅
+  pause/resume，绝不无界缓冲）；在 UI isolate 侧取出、合并后交付。
+- **UTF-8 组帧**：跨包的多字节字符保留尾字节到下一批（`Utf8Decoder` 流式解码）；非法字节 → U+FFFD。
 - **合帧是硬要求**：洪水输出下每个 UI 帧至多一次 data 交付（见 3.4）。
 
-此形态（有界 mpsc + 事件泵 + 合帧交付）已在主机侧 headless 全链路验证可行；
-Flutter 栈定型，M0 真机重验（frb Stream 背压、xterm fork 合帧）。
+此形态（有界队列 + 事件泵 + 合帧交付）与早先 Rust 版同构，只是传输换成 Dart isolate 消息；
+M0 真机验证（背压传回 TCP、合帧、xterm fork）。isolate 划分（每会话 vs 共享引擎 isolate）
+M0 定，接口不变。
 
 ### 3.4 终端数据流（性能关键路径）
 
 ```
 SSH 服务器字节流
-  → russh channel data（tokio 线程）
+  → dartssh2 channel data（引擎 isolate）
   → 流式 UTF-8 解码（跨包保留半个码点；非法字节 → U+FFFD）
-  → 8–16ms 窗口批处理合并（防止 yes/cat 大文件刷爆事件桥）
-  → frb Stream → Dart session.on("data")
+  → 8–16ms 窗口批处理合并（防止 yes/cat 大文件刷爆事件通道）
+  → isolate 消息流 → Dart session.onData
   → xterm Terminal.write(text)（fork，原生 VT 仿真与渲染）
 
 用户键入（含扩展栏合成键）
@@ -222,17 +224,19 @@ SSH 服务器字节流
 
 设计约束：
 - **批处理是硬要求**：`data` 事件频率上限约 60–120 次/秒，单次 payload 无上限
-  （Rust 侧合并），保证 UI 线程不被事件风暴打满。
-- 会话在 Rust 侧保留**最近 256KB 输出环形缓冲**：页面被弹出后重新进入时回放，
+  （引擎侧合并），保证 UI isolate 不被事件风暴打满。
+- 会话在引擎侧保留**最近 256KB 输出环形缓冲**：页面被弹出后重新进入时回放，
   解决「切走再切回丢屏」问题（页面在导航栈内保持挂载，但跨 tab 重开会话页
   是新实例）。
 - `Terminal.write` 接受字符串，二进制输出（如 `cat` 二进制文件）按 U+FFFD 呈现，
   与主流终端行为一致，V1 接受。
 
-### 3.5 Rust 引擎对外接口（设计草案，非实现）
+### 3.5 引擎对外接口（Dart 契约）
 
-> 以下是接口契约草案（TS 记法示意），用于评审边界。落地由 **frb 从 Rust 签名生成 Dart 接口**：
-> 异步调用 → `Future`；事件流 → `Stream`（`StreamSink`）；语义不变，命名按 Dart 约定适配。
+> **事实来源是 `lib/engine/api.dart`（纯 Dart 接口，唯一边界）**，UI/state 层只依赖它。
+> 以下 TS 记法为评审示意，与 api.dart 同构：异步调用 → `Future`；事件流 → `Stream`。
+> 当前实现为内存占位引擎（`lib/engine/mock/`，web 预览与测试同源）；dartssh2/sqlite3
+> 真实引擎按 §12 里程碑落地，同接口替换，UI 层零改动。
 
 ```ts
 // ── SSH 会话 ──────────────────────────────────────────────
@@ -309,9 +313,9 @@ interface TransferProgress {
 }
 
 const Transfers: {
-  /** 下载：Rust 直写本地路径，不经 UI 桥 */
+  /** 下载：引擎直写本地路径，不经 UI isolate */
   download(sessionId: string, remotePath: string, localPath: string): Promise<string>;
-  /** 上传两段式：先分块暂存到本地临时文件，再走 SFTP */
+  /** 上传两段式（占位接口）：分块暂存 → commit 走 SFTP；Dart 引擎 M3 收敛为直读暂存文件 */
   uploadStage(sessionId: string, remotePath: string, totalSize: number): Promise<string>;
   uploadChunk(stageId: string, dataBase64: string): Promise<void>;
   uploadCommit(stageId: string): Promise<string>;   // → transferId
@@ -322,7 +326,7 @@ const Transfers: {
   on(e: "progress" | "done", cb: (v: TransferProgress) => void): () => void;
 };
 
-// ── 数据层（复用桌面端 winssh-db，同一 SQLite schema，见第 6 章）──
+// ── 数据层（sqlite3 镜像桌面端同一 SQLite schema，见第 6 章）──
 // 列名与桌面端 hosts / credentials / trusted_hosts / settings 表逐字一致。
 interface HostRow {
   id: string; groupId: number; name: string;
@@ -366,7 +370,7 @@ const Settings: {                               // settings 键值表（值一�
   set(key: string, value: string): Promise<void>;
 };
 
-// ── 备份（复用桌面端 winssh-backup，.wspbak 容器，见 6.5）────
+// ── 备份（pointycastle 重实现 .wspbak 容器，与桌面同字节，见 6.5）────
 const Backup: {
   /** VACUUM INTO 一致性快照 → .wspbak（password 非空则 AES-256-GCM） */
   export(password?: string): Promise<{ path: string; size: number }>;
@@ -380,13 +384,15 @@ const Backup: {
 
 ```
 
-**桥接数据量约束**（设计决策）：
-- 上传分块 base64，每块原始 768KB（编码后 ≈1MB 字符串），`await` 逐块形成背压；
-  V1 单文件上限 **256MB**（暂存盘占用上限），超限在选择器处提示。
-- 下载完全在 Rust 侧落盘（App 数据目录下），UI 只收进度事件，无桥接流量。
+**数据量约束**（设计决策）：
+- V1 单文件上限 **256MB**（暂存盘占用上限），超限在选择器处提示。
+- 下载完全在引擎 isolate 落盘（App 数据目录下），UI 只收进度事件，无跨 isolate 大流量。
 - 进度事件节流 ≤4 次/秒/任务。
+- **上传简化（M3）**：base64 分块过桥（uploadStage/Chunk/Commit）是 frb 时代的背压 workaround；
+  Dart 引擎落地时收敛为引擎直读本地暂存文件流式上传（`upload(sessionId, remotePath, localPath)`），
+  去掉分块过桥——占位接口届时同步简化。暂存仍保留（Picker 在 iOS 给字节不给路径）。
 
-### 3.6 目录结构（Flutter 工程草案）
+### 3.6 目录结构（Flutter 工程）
 
 ```
 winssh-app/
@@ -397,16 +403,22 @@ winssh-app/
 │   ├── state/               hosts / sessions / transfers / settings
 │   ├── features/            hosts / terminal / sftp / transfers / settings
 │   ├── shell/               compact/regular 两套壳与路由（Navigator / Router）
-│   └── native/              frb 生成的 Dart 绑定 + 封装与错误归一（唯一桥接入口）
-├── engine/（Rust crate）    session / sftp / transfers / data（winssh-db 接线）/
-│                            backup（.wspbak 容器）；frb 桥接；path 依赖桌面端 winssh-db
+│   ├── l10n/                zh-Hans / en 文案
+│   └── engine/              引擎边界（纯 Dart，唯一入口）
+│       ├── api.dart         接口契约 + 数据模型（§3.5）
+│       ├── registry.dart    入口注册（当前返回内存占位实现）
+│       ├── mock/            内存占位引擎（web 预览 / 测试 / 真实引擎落地前占位）
+│       ├── ssh/             dartssh2 会话（M2）
+│       ├── sftp/            dartssh2 SFTP（M3）
+│       ├── transfers/       传输引擎（M3）
+│       ├── store/           sqlite3 数据层（M1）
+│       └── backup/          .wspbak 容器 + WebDAV/S3 同步（M1 / P1）
 ├── third_party/xterm/       xterm.dart 自维护 fork（ServerBox 式 vendored，见 R12）
-├── locales/                 zh-Hans / en
-└── test/                    flutter test（widget/单元）+ 引擎 cargo test
+└── test/                    flutter test（widget/单元/引擎，全部 Dart）
 ```
 
-「ui 层唯一控件来源、native 唯一桥接入口」两条原则不变；
-入口 main.dart mount Root，frb codegen 生成 lib/native/ 绑定。
+「ui 层唯一控件来源、engine 唯一引擎入口」两条原则；入口 main.dart mount Root。
+无 Rust crate、无 frb codegen、无交叉编译脚本——构建只需 Flutter SDK。
 
 ---
 
@@ -460,12 +472,12 @@ type Route =
 
 ### 4.3 会话与页面的关系（重要设计决策）
 
-- **会话是全局对象**（Rust `SshSession` + UI store 条目），页面只是会话的视图。
+- **会话是全局对象**（Dart `SshSession` + UI store 条目），页面只是会话的视图。
 - 从主机列表点按 → 创建会话 → 在当前栈 push 终端页。
 - 返回（手势/返回键）**只离开页面，不断开连接**；会话仍在「会话」tab 可见。
 - 从会话 tab 重开 → push 新终端页实例 → `session.backlog()` 回放最近输出。
 - 显式断开只在：终端页菜单「断开」、会话列表滑动「断开」、认证失败放弃。
-- 同一主机允许多个会话（各自独立连接），V1 不做数量上限（russh 轻量）。
+- 同一主机允许多个会话（各自独立连接），V1 不做数量上限（dartssh2 轻量）。
 
 ---
 
@@ -647,7 +659,7 @@ connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ 
 - 回前台（active）：立即探活（keepalive 探针）；死链 → 顶部横幅「连接已断开」+ [重连]。
 - `network()` 离线：横幅「网络不可用」，恢复在线后自动探活。
 - 重连 = 新连接沿用会话 id 与配置，重走状态机；成功后 Toast「已重连」，
-  旧输出保留在屏（Rust backlog 不清空）。
+  旧输出保留在屏（引擎 backlog 不清空）。
 - 断线期间键入：忽略并轻提示（不缓存 keystroke，避免重连后误执行）。
 
 **复制/粘贴**：菜单「复制全部输出」→ 终端组件全文 → Clipboard；
@@ -740,7 +752,7 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 ```
 
 - 活跃会话置顶（状态点实时），断开的会话保留条目供重连/查看 backlog，
-  显式「关闭」移除条目并 dispose Rust 会话。
+  显式「关闭」移除条目并 dispose 引擎会话。
 - P1：最近连接历史（来自 KV 元数据，点按 = 新建会话）。
 
 ### 5.8 设置页（settings）
@@ -775,17 +787,18 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 > **第一原则：数据格式与桌面端 `winssh-pro` 完全一致**（已确认的产品约束，为备份与同步互通）。
 > 桌面端数据层是 SQLite（SeaORM/sqlx，`winssh-db` crate，库文件 `winssh-pro/winssh-pro.db`），
 > 备份是 `.wspbak` 容器包裹 SQLite 快照（`winssh-backup` crate）。
-> App **复用 `winssh-db` crate 与同一 `.wspbak` 容器格式**（backup 复用预案见 6.5），不另造 JSON/KV 存储格式。
+> App **用 sqlite3 镜像同一 schema、用 pointycastle 重实现同一 `.wspbak` 容器字节**（见 6.5），
+> 不另造 JSON/KV 存储格式，也不复用桌面 Rust 代码（兼容靠格式契约，Dart 优先硬规则）。
 
 ### 6.1 存储分层
 
 | 层 | 介质 | 内容 | 约束 |
 |---|---|---|---|
-| 主存储 | SQLite `dataDir/winssh-pro.db`（复用 `winssh-db`） | 主机、分组、凭据、信任记录、设置 | **与桌面端同一 schema 与迁移**；Rust 侧独占读写 |
+| 主存储 | SQLite `dataDir/winssh-pro.db`（sqlite3 镜像 DDL） | 主机、分组、凭据、信任记录、设置 | **与桌面端同一 schema 与迁移**；引擎 isolate 独占读写 |
 | UI 本地态 | Flutter KV（shared_preferences） | 表单草稿、列表展开态等瞬态 | 不进备份，不存业务数据与秘密 |
 | 下载文件 | `dataDir/downloads/<hostId>/<remotePath>` | 文件本体 | 设置页可清理 |
 | 上传暂存 | `dataDir/staging/<stageId>` | 分块暂存 | commit/abort 后即删 |
-| 会话输出 | Rust 内存环形缓冲 256KB/会话 | 最近终端输出 | 不持久化（V1） |
+| 会话输出 | 引擎内存环形缓冲 256KB/会话 | 最近终端输出 | 不持久化（V1） |
 
 ### 6.2 Schema 对齐（以桌面端为准）
 
@@ -866,11 +879,11 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
            密钥派生：PBKDF2-SHA256，100,000 轮，32B 密钥
 ```
 
-- **复用预案（主机侧已验证）**：`winssh-backup` 整 crate 经 s3/webdav → domain → gpui_kit
-  依赖桌面 GUI，移动端不可整包复用；容器 `encrypt_backup` / `decrypt_backup` 两函数
-  逐字复制进引擎 crate，加密依赖钉与桌面 workspace 同版本（aes-gcm 0.11.1 / pbkdf2 0.13 /
-  sha2 0.11 / rand 0.10），文件头注明出处与同步规则；推动上游拆出无远端依赖的
-  `winssh-backup-format` 小 crate 后恢复单一事实来源（R3）。
+- **Dart 重实现（格式事实来源 = 桌面 `winssh-backup/src/lib.rs`）**：pointycastle 重实现
+  `encrypt_backup` / `decrypt_backup` 的字节逻辑——PBKDF2-HMAC-SHA256（100,000 轮，32B 密钥）
+  + AES-256-GCM（salt16 / nonce12 / tag16），密码 trim、空密码走裸备份；解密兼容裸 SQLite
+  （`SQLite format 3\0` 魔数）。与桌面端逐字节互解（CI 互操作夹具，§11）；桌面 crate 演进时
+  对照同步（R3）。不复用 Rust 代码、不引加密原生依赖。
 - 快照：`VACUUM INTO` 一致性只读快照（兜底 `wal_checkpoint(TRUNCATE)` 后读文件），与桌面端同。
 - 文件名 `winssh_backup_YYYYMMDD_HHMMSS.wspbak`；导入兼容裸 SQLite 文件（桌面端同款兼容）。
 - **V1（P0）手动备份**：导出 → 系统分享面板；导入 → Picker → `Backup.inspect` 预览
@@ -1022,7 +1035,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 ```
 用户点主机行
  → UI: 创建 SessionEntry，push 终端页（state=connecting）
- → Rust: SshSession.connect（TCP + KEX）
+ → 引擎: SshSession.connect（TCP + KEX，dartssh2）
  → 事件 hostkey：
      trusted → 静默继续
      unknown/changed → UI 弹确认 → respondHostKey(true/false)
@@ -1039,7 +1052,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 [+] → Picker.pickFiles（≤256MB/文件）
  → Transfers.uploadStage(sessionId, remotePath, size) → stageId
  → 循环：文件切片 768KB → base64 → uploadChunk（await 背压）
- → uploadCommit → transferId（Rust 暂存文件 → 独立 SFTP channel 流式上传）
+ → uploadCommit → transferId（引擎暂存文件 → 独立 SFTP channel 流式上传）
  → 事件 progress（≤4/s）→ 传输页/角标
  → 事件 done → Toast + Haptics；后台 → 通知（P1）
 ```
@@ -1048,7 +1061,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 
 ```
 文件菜单 [下载] → Transfers.download(sessionId, remote, dataDir/downloads/…)
- → Rust 独立 channel 流式写盘 → progress 事件
+ → 引擎独立 channel 流式写盘 → progress 事件
  → done → 传输页 [分享] → Share.show({files}) → 系统面板（存到 Files/发给他人）
 ```
 
@@ -1070,9 +1083,9 @@ keepalive 超时 / socket 错误 / 回前台探活失败
    剪贴板复制密码不做（只允许复制指纹/路径/输出）。
 2. **主机密钥**：TOFU + 变更强警告（6.4），指纹 SHA256 展示。
 3. **传输**：仅 SSH/SFTP（无明文协议）；不实现「忽略主机密钥」选项。
-4. **日志**：Rust 侧日志脱敏（密码/PEM 不落日志）；终端输出不持久化。
+4. **日志**：引擎侧日志脱敏（密码/PEM 不落日志）；终端输出不持久化。
 5. **商店合规**：App Store 2.5.2 禁止下发可执行代码——商店构建**禁用 OTA/动态加载**；
-   Flutter UI 为 AOT 编译原生代码、Rust 引擎静态编译进 App，无动态代码下发。
+   Flutter UI 与 Dart 引擎均为 AOT 编译原生代码，无动态代码下发。
 6. **权限最小化**：不申请相机/位置/通讯录；通知权限仅在用户开启「后台完成通知」时请求；
    文件选择走系统 Picker（无需存储权限）。
 7. **私钥**：支持加密 PEM；口令可保存（随库）；删除密钥级联清理口令。
@@ -1094,9 +1107,9 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 | 上传暂存超 256MB / 磁盘不足 | 选择时拦截提示；写盘失败 → 任务 failed |
 | 文件名冲突（下载） | 自动追加 ` (1)` 序号 |
 | 同名远程文件（上传） | V1 直接覆盖前 AlertDialog 确认 |
-| 终端输出洪水（yes / 大文件 cat） | Rust 批处理（3.4）；UI 不掉帧；回滚按设置截断 |
+| 终端输出洪水（yes / 大文件 cat） | 引擎批处理（3.4）；UI 不掉帧；回滚按设置截断 |
 | 中文/emoji 输入 | xterm fork IME 路径（Flutter 文本输入），M0 验证（R2） |
-| 多字节 UTF-8 跨包 | Rust 流式解码保留半码点（3.4） |
+| 多字节 UTF-8 跨包 | 引擎流式解码保留半码点（3.4） |
 | 系统深色切换 | token 原生跟随，无重渲染闪烁 |
 | 键盘遮挡终端 | 键盘帧响应式布局，终端可视区随键盘收缩并触发 resize |
 | Android 返回键 | 优先级：弹层 > SFTP 上级目录 > 导航栈 > 退出（BackHandler 约定） |
@@ -1113,8 +1126,8 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 
 | 层 | 工具 | 覆盖 |
 |---|---|---|
-| UI 单元/交互 | `flutter test`（widget/单元） | 路由、主机 CRUD、表单校验、认证状态机、传输列表；**在 native 边界 mock frb 绑定（SshSession/Sftp/Transfers/Hosts/Backup）**，无需真服务器 |
-| Rust 引擎 | `cargo test`（引擎 crate 内） | 协议层对本地 sshd（Docker openssh-server）集成测试：三种认证、TOFU、channel 复用、大文件传输、断线；**备份互操作：用桌面端生成的 `.wspbak`（明文/加密）做导入夹具，App 导出物回灌桌面端测试** |
+| UI 单元/交互 | `flutter test`（widget/单元） | 路由、主机 CRUD、表单校验、认证状态机、传输列表；**在 engine 边界注入内存占位引擎（MockEngineApi）**，无需真服务器 |
+| Dart 引擎 | `flutter test`（引擎 isolate 内） | 协议层对本地 sshd（Docker openssh-server）集成测试：两种认证、TOFU、channel 复用、大文件传输、断线；**备份互操作：用桌面端生成的 `.wspbak`（明文/加密）做导入夹具，App 导出物回灌桌面端测试** |
 | 桥接压力 | 手动 + 脚本 | `yes` 洪水、100MB 上传/下载、弱网（Network Link Conditioner） |
 | 设备矩阵 | 手动 | iPhone（小屏+灵动岛）、Android（中端+低端）、iPad / Android 平板分栏；深浅色 × 中英文 |
 | **双端一致性走查** | 手动 + 截图比对 | 同页面 iOS/Android 逐屏对照（7.0）：组件观感、间距、导航手势、双栏行为；差异只允许出现在 OS 层清单内 |
@@ -1133,7 +1146,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 - [ ] **双端一致性**：iOS/Android 同页面截图比对无组件级差异；iPad/Android 平板
   双栏操作一致；内嵌字体两端渲染一致
 - [ ] VoiceOver / TalkBack 可完成「连接一台主机并执行命令」主路径
-- [ ] flutter test 全绿；cargo test 全绿；TestFlight / Play 内测包可安装
+- [ ] flutter test 全绿（含引擎集成）；TestFlight / Play 内测包可安装
 
 ---
 
@@ -1143,8 +1156,8 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 
 | 阶段 | 内容 | 出口标准 |
 |---|---|---|
-| **M0 Flutter 栈真机验证**（先行，不可跳过） | Flutter 工程骨架 + frb 桥接；xterm fork 中文 IME/触摸选择；russh 连真实 sshd；数据打进终端；iOS/Android 真机跑通；frb Stream 背压/合帧；winssh-db/备份容器移动端交叉编译与复用验证（主机侧已通过）；Impeller 双端一致走查 | 手机上敲命令看到回显，洪水测试不掉帧；桌面备份在手机上可解包；中文 IME 真机通过 |
-| **M1 地基** | ui 层全组件 + Gallery（含 FloatingDock）；两套壳与路由；数据层（winssh-db 接线）；主机 CRUD；备份导出/导入 | 主机管理全流程可用（未连网）；与桌面备份互通 |
+| **M0 Dart 栈真机验证**（先行，不可跳过） | Flutter 工程骨架 + 引擎 isolate 通道；xterm fork 中文 IME/触摸选择；dartssh2 连真实 sshd；数据打进终端；iOS/Android 真机跑通；背压/合帧；sqlite3 原生资产双端打包 + 建库读写；.wspbak 与桌面字节互解；Impeller 双端一致走查 | 手机上敲命令看到回显，洪水测试不掉帧；桌面备份在手机上可解包；中文 IME 真机通过；干净环境 flutter build 双端通过 |
+| **M1 地基** | ui 层全组件 + Gallery（含 FloatingDock）；两套壳与路由；数据层（sqlite3 镜像 DDL）；主机 CRUD；备份导出/导入 | 主机管理全流程可用（未连网）；与桌面备份互通 |
 | **M2 SSH** | 会话状态机、认证卡片、主机密钥弹窗、扩展栏、生命周期/重连、会话页 | DoD 中 SSH 项全过 |
 | **M3 SFTP** | 浏览器、文件操作、传输引擎与传输页、分享导出 | DoD 中 SFTP 项全过 |
 | **M4 收尾** | 设置全项、i18n、无障碍走查、测试补全、打包内测 | 11.2 全绿 |
@@ -1153,17 +1166,17 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 
 | # | 风险 | 等级 | 缓解 |
 |---|---|---|---|
-| R1 | russh × frb 桥接不顺 | 中（M0 真机重验） | 有界队列 + 背压 + 合帧交付形态已在主机侧验证可行（3.3）；frb Stream 传输，ServerBox 先例；M0 真机重验 |
+| R1 | dartssh2 背压/合帧不顺 | 中（M0 真机验证） | 有界队列 + 背压（socket pause/resume）+ 合帧交付（3.3）；与早先 Rust 版同构，传输换 isolate 消息；M0 真机验证 |
 | R2 | xterm fork IME/文本选择/控制键细节 | 中 | M0 真机验证（Flutter 文本输入路径）；兜底：隐藏输入框承接 IME + 自绘选择层（仍用 fork 渲染） |
-| R3 | winssh-db/winssh-backup 移动端复用 | 中（预案已定） | winssh-db 无 GUI 依赖，path 直接复用（rust-i18n 无需适配，主机侧建库/读写已验证）；winssh-backup 整 crate 不可复用（s3/webdav→domain→gpui_kit），容器加密两函数逐字副本 + 同版本加密依赖；M1 推动上游拆 winssh-backup-format 小 crate 恢复单一来源 |
-| R4 | 大文件上传桥接吞吐（base64 分块） | 中 | 768KB 块 + await 背压；V1 限 256MB；V2 优化为共享内存/流式 |
+| R3 | schema/容器 Dart 镜像与桌面漂移 | 中 | DDL 与容器字节逐字对照桌面 crate（6.2/6.5）；CI「桌面备份 → App 导入」互操作夹具 + App 导出回灌；未知表/列/键原样保留兜底；锁版本同步 |
+| R4 | 大文件上传吞吐 | 低 | Dart 引擎直读暂存文件流式上传（无 base64 过桥，3.5）；V1 限 256MB；每任务独立 channel |
 | R5 | iOS 后台 socket 冻结导致「假在线」 | 中 | 回前台强制探活；不承诺后台保活（产品文案明确） |
-| R6 | Flutter / frb 版本迭代，API 变动 | 低 | 锁定 Flutter stable + frb 版本；frb 边界类型化，编译期暴露 |
+| R6 | Flutter / Dart 包版本迭代，API 变动 | 低 | 锁定 Flutter stable + dartssh2/sqlite3/pointycastle 版本；engine 边界类型化，编译期暴露 |
 | R7 | 商店审核（SSH 工具类目） | 低 | 静态 bundle、无动态代码、权限最小化（9.5/9.6） |
-| R8 | 桌面端 schema 演进导致两端漂移 | 中 | 共享 winssh-db crate 并锁版本；CI 加「桌面备份 → App 导入」互操作夹具；未知列原样保留策略兜底 |
+| R8 | 桌面端 schema 演进导致两端漂移 | 中 | DDL 镜像锁版本同步（与 R3 同源）；CI 互操作夹具；未知列原样保留策略兜底 |
 | R9 | Flutter 控件/SplitView 两端观感行为分叉，违背一致性硬规则 | 低 | Impeller 自绘同源；7.0 清单内控件一律 ui 自绘；M0 验证导航/双栏双端行为；双端截图走查兜底 |
 | R10 | 内嵌字体体积（Inter + Noto Sans SC + JetBrains Mono） | 低 | 子集化（常用汉字集）+ 按需加载；M0 测量包体增量 |
-| R11 | russh `rsa` 特性钉版（0.65 系锁 rsa rc 版） | 低 | 用 **ring** crypto 后端（避开 aws-lc-rs 依赖图冲突，Voltius 先例 ring+rsa 可用）；钉 russh =0.65.4；跟进上游适配 rsa 稳定版。详见 tech-selection §2 |
+| R11 | sqlite3 3.x 原生资产双端打包成熟度 | 中（M0 验证） | sqlite3_flutter_libs 已 EOL，3.x 经 Dart 原生资产打包（新路径）；M0 双端打包验证；受阻退 sqflite（平台通道，成熟） |
 | R12 | xterm.dart 上游停滞（4.0.0 / 2024-02，repo 2025-06 停更），需自维护 fork | 中 | 采用 ServerBox 式 vendored fork（lollipopkit/xterm.dart 活跃先例）；M0 验证 fork 中文 IME/触摸；锁定 fork 版本并跟进上游 |
 
 ---
@@ -1175,7 +1188,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 - 终端：配色主题、自定义字体、平板分屏与多会话 Tabs
 - 安全：生物识别应用锁、证书认证、硬件密钥（iOS NFC/USB）
 - 协同：增量同步与多设备合并（格式已统一，见 6.5）、与 WinSSH Pro 桌面版接力
-- 分发：签名包 OTA（企业/侧载渠道）；协议引擎 crate 化复用给其他产品
+- 分发：签名包 OTA（企业/侧载渠道）
 
 ---
 
@@ -1195,8 +1208,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 ## 附录 B · 参考
 
 - 选型依据：[tech-selection-v1.md](tech-selection-v1.md)（Flutter 推荐与核实来源）
-- Flutter（docs.flutter.dev）、flutter_rust_bridge（cjycode.com/flutter_rust_bridge）、xterm.dart fork（ServerBox 先例）
-- russh / russh-sftp / russh-keys（crates.io，版本随 M0 验证锁定；russh-keys 停滞可评估 ssh-key）
+- Flutter（docs.flutter.dev）、dartssh2 / sqlite3 / pointycastle（pub.dev，版本随 M0 验证锁定）、xterm.dart fork（ServerBox 先例）
 - 品牌资产（事实来源）：`../winssh-pro/assets/`（logo.svg / logo-slim.svg / app-icon / icons/）；
   桌面端设计稿 `../winssh-pro/design/sketches/`
 - 项目规范：[CLAUDE.md](../CLAUDE.md)（跨平台一致性硬规则、品牌共用、数据格式一致）

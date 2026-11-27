@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_files_memory.dart';
-import 'package:winssh/native/mock/mock_native.dart';
-import 'package:winssh/native/mock/mock_session.dart';
-import 'package:winssh/native/mock/mock_sftp.dart';
-import 'package:winssh/native/mock/mock_store.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_files_memory.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
+import 'package:winssh/engine/mock/mock_session.dart';
+import 'package:winssh/engine/mock/mock_sftp.dart';
+import 'package:winssh/engine/mock/mock_store.dart';
 
 /// mock 引擎边界行为（§3.5 契约）：状态机 / TOFU / 认证 / 回声 shell /
 /// SFTP 错误码 / 传输并发与节流 / KV 无秘密（DoD）。
@@ -28,7 +28,7 @@ void main() {
   group('SSH session state machine', () {
     test('unknown host → trust → auth fail → auth ok → shell → exit',
         () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'demo.example.com',
         port: 22,
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('rejecting host key fails the session', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'new.example.com',
         port: 22,
@@ -126,7 +126,7 @@ void main() {
     });
 
     test('key auth: wrong passphrase fails, valid key passes', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'key.example.com',
         port: 22,
@@ -151,7 +151,7 @@ void main() {
     });
 
     test('reconnect keeps backlog (§5.4)', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'demo.example.com',
         port: 22,
@@ -188,7 +188,7 @@ void main() {
 
   group('SFTP mock filesystem', () {
     test('list / stat / mkdir / rename / remove and error codes', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'demo.example.com',
         port: 22,
@@ -241,7 +241,7 @@ void main() {
   group('transfers mock engine', () {
     test('max 2 parallel per session, queue promotes on cancel (§5.6)',
         () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       final s = await api.ssh.connect(const ConnectOptions(
         host: 'demo.example.com',
         port: 22,
@@ -296,7 +296,7 @@ void main() {
   group('KV hygiene (DoD: no secrets outside SQLite)', () {
     test('only allowlisted non-secret settings persist', () async {
       SharedPreferences.setMockInitialValues({});
-      final api = await MockNativeApi.create(fileStore: MemoryFileStore());
+      final api = await MockEngineApi.create(fileStore: MemoryFileStore());
       await api.settings.set('ui.theme', 'dark');
       await api.settings.set('app.prompt_hosts', '["h1"]');
       await api.hosts.create(const HostRow(
@@ -325,18 +325,18 @@ void main() {
 
   group('backup integrity (§6.5: never fabricate .wspbak)', () {
     test('mock backup explicitly unavailable', () async {
-      final api = MockNativeApi(fileStore: MemoryFileStore());
+      final api = MockEngineApi(fileStore: MemoryFileStore());
       expect(
         api.backup.export,
-        throwsA(isA<NativeUnavailableException>()),
+        throwsA(isA<EngineUnavailableException>()),
       );
       expect(
         () => api.backup.inspect('/tmp/x.wspbak'),
-        throwsA(isA<NativeUnavailableException>()),
+        throwsA(isA<EngineUnavailableException>()),
       );
       expect(
         () => api.backup.restore('/tmp/x.wspbak'),
-        throwsA(isA<NativeUnavailableException>()),
+        throwsA(isA<EngineUnavailableException>()),
       );
     });
   });

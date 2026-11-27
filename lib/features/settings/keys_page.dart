@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
+import '../../engine/api.dart';
 import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icon.dart';
@@ -28,7 +28,7 @@ class _KeysPageState extends State<KeysPage> {
   List<CredentialEntry> _entries = [];
   bool _loading = true;
 
-  CredentialsApi get _api => Native.instance.credentials;
+  CredentialsApi get _api => Engine.instance.credentials;
 
   @override
   void initState() {

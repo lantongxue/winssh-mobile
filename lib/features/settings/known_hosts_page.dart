@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
+import '../../engine/api.dart';
 import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icon_button.dart';
@@ -30,7 +30,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
   }
 
   Future<void> _load() async {
-    final list = await Native.instance.trustedHosts.list();
+    final list = await Engine.instance.trustedHosts.list();
     if (!mounted) return;
     setState(() {
       _entries = list;
@@ -49,7 +49,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
       destructive: true,
     );
     if (!ok) return;
-    await Native.instance.trustedHosts.remove(e.hostname, e.port);
+    await Engine.instance.trustedHosts.remove(e.hostname, e.port);
     AppToast.success('knownHosts.deleted'.tr);
     await _load();
   }

@@ -8,11 +8,13 @@
 - 品牌视觉基因（来自 logo）：深空海军蓝底（#030712 / #07132B / #0E2856）、
   电光青→蓝→紫霓虹渐变（#38BDF8 → #3B82F6 → #8B5CF6）、陶瓷白（#F1F5F9 / #E2E8F0）。
   渐变只用于品牌标识与克制的品牌时刻，日常控件用实色 token。
-- **数据格式必须与桌面端完全一致**：同一 SQLite schema（复用 `winssh-db` crate）、
-  同一 `.wspbak` 备份容器（与桌面 `winssh-backup` 同格式，复用预案见 design §6.5）。不另造存储格式；
-  未知表/列/设置键原样保留。详见 docs/design-v1.md 第 6 章。
-- **技术栈（2026-11-27 定案）**：Flutter（Dart UI + Impeller 自绘）+ Rust 协议引擎（russh，经
-  flutter_rust_bridge 桥接）；终端用 xterm.dart 自维护 fork。选型依据 docs/tech-selection-v1.md。
+- **数据格式必须与桌面端完全一致**：同一 SQLite schema（Dart 侧 sqlite3 镜像 `winssh-db` 的 DDL）、
+  同一 `.wspbak` 备份容器（pointycastle 重实现，与桌面 `winssh-backup` 同字节，见 design §6.5）。
+  兼容靠格式契约，不复用桌面 Rust 代码；不另造存储格式；未知表/列/设置键原样保留。详见 docs/design-v1.md 第 6 章。
+- **技术栈（2026-11-27 定案，Dart 优先）**：纯 Flutter/Dart——Dart UI + Impeller 自绘，
+  协议引擎 dartssh2、数据 sqlite3、备份加密 pointycastle、WebDAV/S3 用 http 自实现；
+  终端用 xterm.dart 自维护 fork。**能用 Dart 实现的绝不用 Rust**，构建只需 Flutter SDK；
+  Rust 仅在真有需要时再单独评审。选型依据 docs/tech-selection-v1.md。
 
 ## 跨平台一致性（硬规则，不可违背）
 

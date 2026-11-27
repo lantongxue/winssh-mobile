@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:xterm/xterm.dart';
 
-import '../../native/api.dart';
+import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';

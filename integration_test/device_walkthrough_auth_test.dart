@@ -4,9 +4,8 @@
 /// keyboard-interactive 已按 design §5.3 收敛决策移出 V1（与桌面端对齐，
 /// 仅密码/私钥），本走查不再覆盖 k-i。
 ///
-/// 夹具（走查前启动，复用引擎测试服务器）：
-///   cd rust && cargo run --example m0_sshd
-///   （127.0.0.1:2223 仅 password=secret）
+/// 夹具（走查前启动）：本机 OpenSSH 127.0.0.1:2223 仅 password=secret。
+/// 待 Dart 引擎（dartssh2）接入后复跑——当前内存占位引擎无法跑真实协议分支。
 ///
 /// 运行（仓库根目录，模拟器已 boot）：
 ///   flutter drive --driver=test_driver/integration_test.dart
@@ -22,8 +21,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:winssh/app.dart';
 import 'package:winssh/features/hosts/hosts_page.dart';
 import 'package:winssh/features/terminal/terminal_controller.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/registry.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/registry.dart';
 import 'package:winssh/routes.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/sessions_controller.dart';
@@ -74,7 +73,7 @@ void main() {
   testWidgets(
     'M0 auth: password failure feedback and retry',
     (tester) async {
-      Native.register(await createNativeApi());
+      Engine.register(await createEngineApi());
       await tester.pumpWidget(const WinSshApp());
       await _waitFor(
         tester,
@@ -95,7 +94,7 @@ void main() {
           .toList()) {
         await hosts.remove(h.id);
       }
-      await Native.instance.trustedHosts.remove(_host, 2223);
+      await Engine.instance.trustedHosts.remove(_host, 2223);
       await _pump(tester);
       _step('cleaned');
 

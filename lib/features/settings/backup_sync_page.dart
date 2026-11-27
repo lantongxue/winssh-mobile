@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
-import '../../native/mock/mock_native.dart';
+import '../../engine/api.dart';
+import '../../engine/mock/mock_native.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/button.dart';
@@ -59,7 +59,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
   Timer? _saveDebounce;
   bool _dirty = false;
 
-  bool get _enginePending => Native.instance is MockNativeApi;
+  bool get _enginePending => Engine.instance is MockEngineApi;
 
   @override
   void initState() {
@@ -86,7 +86,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
 
   Future<void> _load() async {
     try {
-      final api = Native.instance.backupSync;
+      final api = Engine.instance.backupSync;
       final config = await api.configGet();
       final presets = await api.s3Presets();
       if (!mounted) return;
@@ -96,9 +96,9 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
         _fillControllers(config);
         _loading = false;
       });
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       if (mounted) setState(() => _loading = false);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
       if (mounted) setState(() => _loading = false);
     } catch (_) {
@@ -150,10 +150,10 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     _saveDebounce?.cancel();
     _dirty = false;
     try {
-      await Native.instance.backupSync.configSet(_formConfig());
-    } on NativeUnavailableException {
+      await Engine.instance.backupSync.configSet(_formConfig());
+    } on EngineUnavailableException {
       // mock 阶段不落库，也不打扰。
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backupSync.failed'.tr);
@@ -165,12 +165,12 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
   Future<void> _test() async {
     setState(() => _busy = true);
     try {
-      await Native.instance.backupSync.test(_formConfig());
+      await Engine.instance.backupSync.test(_formConfig());
       AppToast.success('backupSync.testOk'.tr);
       await _loadFiles();
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backupSync.failed'.tr);
@@ -194,16 +194,16 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     }
     setState(() => _busy = true);
     try {
-      final api = Native.instance.backupSync;
+      final api = Engine.instance.backupSync;
       final name = await api.backupNow(config);
       AppToast.success('backupSync.uploaded'.trParams({'name': name}));
       // 引擎已更新上次备份时间与状态，读回展示。
       final updated = await api.configGet();
       if (mounted) setState(() => _config = updated);
       await _loadFiles();
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backupSync.failed'.tr);
@@ -216,11 +216,11 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     if (_listing) return;
     setState(() => _listing = true);
     try {
-      final files = await Native.instance.backupSync.list(_formConfig());
+      final files = await Engine.instance.backupSync.list(_formConfig());
       if (mounted) setState(() => _files = files);
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backupSync.failed'.tr);
@@ -242,7 +242,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
       if (password == null || !mounted) return;
       setState(() => _busy = true);
       try {
-        await Native.instance.backupSync.restore(
+        await Engine.instance.backupSync.restore(
           _formConfig(),
           file.name,
           password: password.isEmpty ? null : password,
@@ -250,7 +250,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
         AppToast.success('backupSync.restored'.tr);
         await _reloadAfterRestore();
         return;
-      } on NativeException catch (e) {
+      } on EngineException catch (e) {
         // 解密类错误带回密码输入框重试（引擎文案与桌面端同口径）；
         // 其余（网络/校验）直接 toast。
         if (e.message.contains('解密密码') || e.message.contains('解密失败')) {
@@ -259,7 +259,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
         }
         AppToast.error(e.message);
         return;
-      } on NativeUnavailableException {
+      } on EngineUnavailableException {
         AppToast.error('backup.engineRequired'.tr);
         return;
       } catch (_) {
@@ -282,12 +282,12 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     if (!ok || !mounted) return;
     setState(() => _busy = true);
     try {
-      await Native.instance.backupSync.delete(_formConfig(), file.name);
+      await Engine.instance.backupSync.delete(_formConfig(), file.name);
       AppToast.success('backupSync.deleted'.tr);
       await _loadFiles();
-    } on NativeUnavailableException {
+    } on EngineUnavailableException {
       AppToast.error('backup.engineRequired'.tr);
-    } on NativeException catch (e) {
+    } on EngineException catch (e) {
       AppToast.error(e.message);
     } catch (_) {
       AppToast.error('backupSync.failed'.tr);

@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../native/api.dart';
+import '../../engine/api.dart';
 import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
@@ -38,7 +38,7 @@ class HostEditController extends GetxController {
 
   HostRow? original;
 
-  CredentialsApi get _credsApi => Native.instance.credentials;
+  CredentialsApi get _credsApi => Engine.instance.credentials;
 
   @override
   void onInit() {

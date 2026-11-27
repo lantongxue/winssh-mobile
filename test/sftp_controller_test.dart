@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:winssh/features/sftp/sftp_controller.dart';
-import 'package:winssh/native/api.dart';
+import 'package:winssh/engine/api.dart';
 
 /// SFTP 视图选项（§5.5 P1）：隐藏文件过滤 + 排序（目录恒在前，同键名称兜底）。
 /// 纯逻辑测试：直接构造控制器并注入 entries，不触发 onInit/网络。

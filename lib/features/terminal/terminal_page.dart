@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:xterm/xterm.dart' hide TerminalController;
 
-import '../../native/api.dart';
+import '../../engine/api.dart';
 import '../../ui/button.dart';
 import '../../ui/feedback.dart';
 import '../../ui/field.dart';

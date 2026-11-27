@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
-import '../native/api.dart';
+import '../engine/api.dart';
 import 'sessions_controller.dart';
 
 /// 全局传输表（§5.6）：进度事件 ≤4/s/任务，角标 = 进行中数量。
@@ -10,7 +10,7 @@ class TransfersController extends GetxController {
   final tasks = <TransferProgress>[].obs;
   StreamSubscription<TransferProgress>? _sub;
 
-  TransfersApi get _api => Native.instance.transfers;
+  TransfersApi get _api => Engine.instance.transfers;
 
   @override
   void onInit() {

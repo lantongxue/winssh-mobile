@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../native/api.dart';
+import '../engine/api.dart';
 import 'settings_controller.dart';
 import 'transfers_controller.dart';
 
@@ -18,7 +18,7 @@ class HostsController extends GetxController {
   final Map<String, int> _lastConnected = {};
   SharedPreferences? _prefs;
 
-  HostsApi get _api => Native.instance.hosts;
+  HostsApi get _api => Engine.instance.hosts;
 
   @override
   void onInit() {
@@ -43,7 +43,7 @@ class HostsController extends GetxController {
   }
 
   Future<Set<String>> _promptHostIds() async {
-    final raw = await Native.instance.settings.get(
+    final raw = await Engine.instance.settings.get(
       SettingsController.kPromptHosts,
     );
     if (raw == null || raw.isEmpty) return {};
@@ -61,7 +61,7 @@ class HostsController extends GetxController {
     } else {
       ids.remove(row.id);
     }
-    await Native.instance.settings.set(
+    await Engine.instance.settings.set(
       SettingsController.kPromptHosts,
       jsonEncode(ids.toList()),
     );
@@ -106,7 +106,7 @@ class HostsController extends GetxController {
   Future<void> toggleStar(String id) async {
     final ids = await _starredHostIds();
     if (!ids.remove(id)) ids.add(id);
-    await Native.instance.settings.set(
+    await Engine.instance.settings.set(
       SettingsController.kStarredHosts,
       jsonEncode(ids.toList()),
     );
@@ -114,7 +114,7 @@ class HostsController extends GetxController {
   }
 
   Future<Set<String>> _starredHostIds() async {
-    final raw = await Native.instance.settings.get(
+    final raw = await Engine.instance.settings.get(
       SettingsController.kStarredHosts,
     );
     if (raw == null || raw.isEmpty) return {};
@@ -152,13 +152,13 @@ class HostsController extends GetxController {
     await _api.remove(id);
     final ids = await _promptHostIds();
     ids.remove(id);
-    await Native.instance.settings.set(
+    await Engine.instance.settings.set(
       SettingsController.kPromptHosts,
       jsonEncode(ids.toList()),
     );
     final starredIds = await _starredHostIds();
     if (starredIds.remove(id)) {
-      await Native.instance.settings.set(
+      await Engine.instance.settings.set(
         SettingsController.kStarredHosts,
         jsonEncode(starredIds.toList()),
       );

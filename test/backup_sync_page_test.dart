@@ -4,27 +4,27 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/features/settings/backup_sync_page.dart';
 import 'package:winssh/l10n/translations.dart';
-import 'package:winssh/native/api.dart';
-import 'package:winssh/native/mock/mock_native.dart';
+import 'package:winssh/engine/api.dart';
+import 'package:winssh/engine/mock/mock_native.dart';
 import 'package:winssh/ui/theme.dart';
 import 'package:winssh/ui/toggle.dart';
 
 /// 备份同步页流程（§6.5 P1）：配置读写、明文上传引导、云端清单、
-/// 错口令内联重试恢复、删除副本、S3 预设预填。远端 wire 语义在 Rust 侧
-/// （tests/remote_backup.rs 对回环假 WebDAV），这里用假 BackupSyncApi 走 UI 契约。
+/// 错口令内联重试恢复、删除副本、S3 预设预填。远端 wire 语义在 Dart 引擎侧
+/// （M1/P1 落地，对回环假 WebDAV），这里用假 BackupSyncApi 走 UI 契约。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const fileName = 'winssh_backup_20261127_120000.wspbak';
 
-  late MockNativeApi native;
+  late MockEngineApi native;
   late _FakeBackupSyncApi sync;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = await MockNativeApi.create();
+    native = await MockEngineApi.create();
     sync = _FakeBackupSyncApi();
-    Native.register(_FakeNative(native, sync));
+    Engine.register(_FakeNative(native, sync));
     Get.testMode = true;
   });
 
@@ -234,10 +234,10 @@ void main() {
 }
 
 /// 只替换 backupSync 面，其余委托 mock。
-class _FakeNative implements NativeApi {
+class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backupSync);
 
-  final MockNativeApi _inner;
+  final MockEngineApi _inner;
 
   @override
   final BackupSyncApi backupSync;
@@ -350,7 +350,7 @@ class _FakeBackupSyncApi implements BackupSyncApi {
   Future<void> restore(BackupConfig c, String name, {String? password}) async {
     restored.add((name, password));
     if (correctPassword != null && password != correctPassword) {
-      throw const NativeException('解密失败：密码错误或备份文件已损坏');
+      throw const EngineException('解密失败：密码错误或备份文件已损坏');
     }
   }
 

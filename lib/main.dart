@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
-import 'native/api.dart';
-import 'native/registry.dart';
+import 'engine/api.dart';
+import 'engine/registry.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // M0：io → 真实 Rust 引擎；web 预览 → mock（条件注册，§11.1）。
-  Native.register(await createNativeApi());
+  // 当前返回内存占位引擎；Dart 引擎落地后同接口替换（§3.5）。
+  Engine.register(await createEngineApi());
   _registerAssetLicenses();
   runApp(const WinSshApp());
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../native/api.dart';
+import '../engine/api.dart';
 
 /// 全局设置（§5.8）。键名沿用桌面端 + app.* 前缀（§6.2）。
 class SettingsController extends GetxController {
@@ -20,7 +20,7 @@ class SettingsController extends GetxController {
   final keepaliveSecs = 30.obs;
   final loaded = false.obs;
 
-  SettingsApi get _api => Native.instance.settings;
+  SettingsApi get _api => Engine.instance.settings;
 
   @override
   void onInit() {
