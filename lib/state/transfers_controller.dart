@@ -35,8 +35,10 @@ class TransfersController extends GetxController {
   }
 
   int get activeCount => tasks
-      .where((t) =>
-          t.state == TransferState.queued || t.state == TransferState.running)
+      .where(
+        (t) =>
+            t.state == TransferState.queued || t.state == TransferState.running,
+      )
       .length;
 
   String? sessionHostId(String sessionId) =>
@@ -46,12 +48,12 @@ class TransfersController extends GetxController {
   List<TransferProgress> get sorted {
     final list = tasks.toList();
     int rank(TransferState s) => switch (s) {
-          TransferState.running => 0,
-          TransferState.queued => 1,
-          TransferState.failed => 2,
-          TransferState.done => 3,
-          TransferState.cancelled => 4,
-        };
+      TransferState.running => 0,
+      TransferState.queued => 1,
+      TransferState.failed => 2,
+      TransferState.done => 3,
+      TransferState.cancelled => 4,
+    };
     list.sort((a, b) {
       final r = rank(a.state).compareTo(rank(b.state));
       if (r != 0) return r;
@@ -66,9 +68,11 @@ class TransfersController extends GetxController {
 
   void clearFinished() {
     _api.clearFinished();
-    tasks.removeWhere((t) =>
-        t.state == TransferState.done ||
-        t.state == TransferState.failed ||
-        t.state == TransferState.cancelled);
+    tasks.removeWhere(
+      (t) =>
+          t.state == TransferState.done ||
+          t.state == TransferState.failed ||
+          t.state == TransferState.cancelled,
+    );
   }
 }

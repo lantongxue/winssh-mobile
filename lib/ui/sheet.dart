@@ -18,7 +18,6 @@ Future<T?> showAppSheet<T>(
     detents: const {GlassSheetDetent.fitted},
     surfaceStyle: GlassSurfaceStyle.solid,
     builder: (sheetContext) {
-      final t = sheetContext.tokens;
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -42,7 +41,6 @@ Future<T?> showAppSheet<T>(
                     icon: AppIcons.x,
                     size: 36,
                     iconSize: AppIconSize.sm,
-                    color: t.mutedForeground,
                     onPressed: () => Navigator.of(sheetContext).pop(),
                   ),
                 ],

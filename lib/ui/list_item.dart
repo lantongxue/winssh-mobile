@@ -35,24 +35,13 @@ class AppListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     return GlassListTile(
       leading: leading,
-      title:
-          titleWidget ??
-          Text(
-            title,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-          ),
+      title: titleWidget ?? Text(title, overflow: TextOverflow.ellipsis),
       subtitle:
           subtitleWidget ??
           (subtitle != null
-              ? Text(
-                  subtitle!,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall,
-                )
+              ? Text(subtitle!, overflow: TextOverflow.ellipsis)
               : null),
       trailing: trailing,
       onTap: onTap,

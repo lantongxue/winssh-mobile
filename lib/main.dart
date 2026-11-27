@@ -18,17 +18,13 @@ Future<void> main() async {
   runApp(const WinSshApp());
 }
 
-/// 内嵌字体（OFL）与 Lucide 图标（ISC）许可登记，关于页可查。
+/// 内嵌终端字体 JetBrains Mono（OFL）许可登记，关于页可查。
+/// UI 图标为 Cupertino（随 Flutter SDK），UI 字体为系统字体，无额外资产许可。
 void _registerAssetLicenses() {
   LicenseRegistry.addLicense(() async* {
-    for (final family in ['inter', 'noto-sans-sc', 'jetbrains-mono']) {
-      final text = await rootBundle.loadString(
-        'assets/fonts/licenses/OFL-$family.txt',
-      );
-      yield LicenseEntryWithLineBreaks(['fonts/$family'], text);
-    }
-    yield const LicenseEntryWithLineBreaks([
-      'lucide-icons',
-    ], 'Lucide icons — ISC License. https://lucide.dev/license');
+    final text = await rootBundle.loadString(
+      'assets/fonts/licenses/OFL-jetbrains-mono.txt',
+    );
+    yield LicenseEntryWithLineBreaks(['fonts/jetbrains-mono'], text);
   });
 }

@@ -16,7 +16,6 @@ import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/icon.dart';
 import 'package:winssh/ui/icons.dart';
-import 'package:winssh/ui/tokens.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:xterm/xterm.dart' hide TerminalController;
 
@@ -145,14 +144,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
 
-      // 配置契约（§7.5）：GlassTabBar.bottom + primary 实色胶囊指示器。
+      // 配置契约（§7.5）：GlassTabBar.bottom，指示器色交库默认
+      // （未注入 → null，库内解析为 CupertinoTheme.primaryColor 系统蓝）。
       final bar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
       expect(bar.tabs, hasLength(3));
       expect(bar.selectedIndex, 0);
-      expect(
-        bar.indicatorColor,
-        tester.element(find.byType(GlassTabBar)).tokens.primary,
-      );
+      expect(bar.indicatorColor, isNull);
       expect(dockLabel('Settings'), findsOneWidget);
 
       // 点按「设置」→ 动画中途：内容半透明（方向性淡入）。

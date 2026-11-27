@@ -146,35 +146,38 @@ class _Sidebar extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.sm),
             child: Column(
               children: [
-                Obx(() => SidebarItem(
-                      icon: AppIcons.terminal,
-                      label: 'dock.sessions'.tr,
-                      badge: sessions.activeCount > 0
-                          ? AppBadge(
-                              label: '${sessions.activeCount}',
-                              tone: AppBadgeTone.success,
-                            )
-                          : null,
-                      onTap: () =>
-                          Get.toNamed(Routes.sessions, id: NavIds.content),
-                    )),
-                Obx(() => SidebarItem(
-                      icon: AppIcons.arrowUpDown,
-                      label: 'transfers.title'.tr,
-                      badge: transfers.activeCount > 0
-                          ? AppBadge(
-                              label: '${transfers.activeCount}',
-                              tone: AppBadgeTone.warning,
-                            )
-                          : null,
-                      onTap: () =>
-                          Get.toNamed(Routes.transfers, id: NavIds.content),
-                    )),
+                Obx(
+                  () => SidebarItem(
+                    icon: AppIcons.terminal,
+                    label: 'dock.sessions'.tr,
+                    badge: sessions.activeCount > 0
+                        ? AppBadge(
+                            label: '${sessions.activeCount}',
+                            tone: AppBadgeTone.success,
+                          )
+                        : null,
+                    onTap: () =>
+                        Get.toNamed(Routes.sessions, id: NavIds.content),
+                  ),
+                ),
+                Obx(
+                  () => SidebarItem(
+                    icon: AppIcons.arrowUpDown,
+                    label: 'transfers.title'.tr,
+                    badge: transfers.activeCount > 0
+                        ? AppBadge(
+                            label: '${transfers.activeCount}',
+                            tone: AppBadgeTone.warning,
+                          )
+                        : null,
+                    onTap: () =>
+                        Get.toNamed(Routes.transfers, id: NavIds.content),
+                  ),
+                ),
                 SidebarItem(
                   icon: AppIcons.settings,
                   label: 'dock.settings'.tr,
-                  onTap: () =>
-                      Get.toNamed(Routes.settings, id: NavIds.content),
+                  onTap: () => Get.toNamed(Routes.settings, id: NavIds.content),
                 ),
               ],
             ),

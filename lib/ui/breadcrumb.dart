@@ -6,11 +6,7 @@ import 'tokens.dart';
 
 /// ui/Breadcrumb：横向滚动路径段（§5.5）。
 class AppBreadcrumb extends StatelessWidget {
-  const AppBreadcrumb({
-    super.key,
-    required this.segments,
-    required this.onTap,
-  });
+  const AppBreadcrumb({super.key, required this.segments, required this.onTap});
 
   /// 路径段（不含根斜杠）；空 = 根目录。
   final List<String> segments;
@@ -25,17 +21,9 @@ class AppBreadcrumb extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         children: [
-          _Crumb(
-            label: '/',
-            active: segments.isEmpty,
-            onTap: () => onTap(-1),
-          ),
+          _Crumb(label: '/', active: segments.isEmpty, onTap: () => onTap(-1)),
           for (var i = 0; i < segments.length; i++) ...[
-            AppIcon(
-              AppIcons.chevronRight,
-              size: 14,
-              color: t.mutedForeground,
-            ),
+            AppIcon(AppIcons.chevronRight, size: 14, color: t.mutedForeground),
             _Crumb(
               label: segments[i],
               active: i == segments.length - 1,

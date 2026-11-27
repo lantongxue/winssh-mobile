@@ -1,5 +1,6 @@
-/// Lucide 图标名单源（assets/icons/，与桌面端同源；缺项已从 lucide-static 补齐）。
-/// 页面只允许经 [AppIcons] 引用图标名，禁止字符/emoji 当图标（CLAUDE.md）。
+/// 图标名稳定键单源：页面/封装只经 [AppIcons] 引用名字，由 ui/icon.dart
+/// 单点映射到 Cupertino 图标字体（liquid glass 原生默认，双端同源）。
+/// 禁止字符/emoji 当图标。
 abstract final class AppIcons {
   // 导航 / dock
   static const String server = 'server';

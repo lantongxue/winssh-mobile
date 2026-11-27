@@ -105,7 +105,6 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final secure = widget.secure && _obscured;
     return AppField(
       label: widget.label,
@@ -123,13 +122,11 @@ class _AppTextFieldState extends State<AppTextField> {
         onChanged: widget.onChanged,
         onSubmitted: widget.onSubmitted,
         surfaceStyle: GlassSurfaceStyle.solid,
-        textStyle: Theme.of(context).textTheme.bodyMedium,
         suffixIcon: widget.secure
             ? AppIconButton(
                 icon: secure ? AppIcons.eye : AppIcons.eyeOff,
                 size: 40,
                 iconSize: AppIconSize.sm,
-                color: t.mutedForeground,
                 onPressed: () => setState(() => _obscured = !_obscured),
               )
             : widget.suffix,

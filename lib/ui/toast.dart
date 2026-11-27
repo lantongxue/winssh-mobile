@@ -9,7 +9,7 @@ import 'tokens.dart';
 enum AppToastType { success, error, info }
 
 /// ui/Toast：liquid glass 短反馈不打断（§5.9，GlassToast 瞬态玻璃浮层）。
-/// 图标一律 Lucide SVG（token 着色），语义色随类型；双端同一形态。
+/// 图标用 Cupertino 字形，语义色由 GlassToastType 原生驱动；双端同一形态。
 abstract final class AppToast {
   static void success(String message) => _show(message, AppToastType.success);
   static void error(String message) => _show(message, AppToastType.error);
@@ -18,25 +18,16 @@ abstract final class AppToast {
   static void _show(String message, AppToastType type) {
     final context = _toastContext();
     if (context == null) return;
-    final t = context.tokens;
-    final (icon, color, glassType) = switch (type) {
-      AppToastType.success => (
-        AppIcons.circleCheck,
-        t.success,
-        GlassToastType.success,
-      ),
-      AppToastType.error => (
-        AppIcons.circleAlert,
-        t.destructive,
-        GlassToastType.error,
-      ),
-      AppToastType.info => (AppIcons.info, t.primary, GlassToastType.info),
+    final (icon, glassType) = switch (type) {
+      AppToastType.success => (AppIcons.circleCheck, GlassToastType.success),
+      AppToastType.error => (AppIcons.circleAlert, GlassToastType.error),
+      AppToastType.info => (AppIcons.info, GlassToastType.info),
     };
     GlassToast.show(
       context,
       message: message,
       type: glassType,
-      icon: AppIcon(icon, size: AppIconSize.sm, color: color),
+      icon: AppIcon(icon, size: AppIconSize.sm),
       position: GlassToastPosition.bottom,
       duration: const Duration(milliseconds: 2200),
     );

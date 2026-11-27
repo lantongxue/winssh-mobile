@@ -3,7 +3,6 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
-import 'tokens.dart';
 
 class AppMenuEntry {
   const AppMenuEntry({
@@ -31,7 +30,6 @@ Future<void> showAppMenu(
   List<AppMenuEntry> entries,
 ) async {
   if (entries.isEmpty) return;
-  final t = context.tokens;
   final box = context.findRenderObject() as RenderBox?;
   if (box == null || !box.hasSize) return;
   final targetRect = box.localToGlobal(Offset.zero) & box.size;
@@ -42,26 +40,12 @@ Future<void> showAppMenu(
     actions: [
       for (final e in entries)
         GlassContextMenuAction(
-          icon: e.icon == null
-              ? null
-              : AppIcon(
-                  e.icon!,
-                  size: 18,
-                  color: e.danger ? t.destructive : t.mutedForeground,
-                ),
+          icon: e.icon == null ? null : AppIcon(e.icon!, size: 18),
           isDestructive: e.danger,
           isSelected: e.checked,
-          trailing: e.checked
-              ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-              : null,
+          trailing: e.checked ? AppIcon(AppIcons.check, size: 16) : null,
           onPressed: e.onTap,
-          child: Text(
-            e.label,
-            style: TextStyle(
-              fontSize: AppFontSize.body,
-              color: e.danger ? t.destructive : t.foreground,
-            ),
-          ),
+          child: Text(e.label),
         ),
     ],
   );

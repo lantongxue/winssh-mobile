@@ -9,9 +9,10 @@ enum AppButtonVariant { primary, secondary, ghost, outline, danger }
 
 enum AppButtonSize { sm, md }
 
-/// ui/Button（§7.5）：primary / secondary / ghost / outline / danger，
-/// sm / md，loading / disabled。liquid glass 设计语言：实色按钮井
-/// （GlassContainer.card + solid），双端同一观感，token 驱动配色。
+/// ui/Button：liquid glass 原生按钮（GlassButton.custom）。variant→库 style：
+/// primary/danger=prominent、secondary=filled、ghost/outline=transparent；
+/// danger 以 tintColor 着系统红。配色/字体/形状交库默认，surfaceStyle 随祖先
+/// （实色卡/分组/弹层内自动 solid，页面上为原生玻璃），双端同一观感。
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -37,73 +38,49 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final (bg, fg, border) = switch (variant) {
-      AppButtonVariant.primary => (t.primary, t.primaryForeground, null),
-      AppButtonVariant.secondary => (t.secondary, t.foreground, null),
-      AppButtonVariant.ghost => (Colors.transparent, t.foreground, null),
-      AppButtonVariant.outline => (Colors.transparent, t.foreground, t.input),
-      AppButtonVariant.danger => (t.destructive, t.destructiveForeground, null),
+    final style = switch (variant) {
+      AppButtonVariant.primary => GlassButtonStyle.prominent,
+      AppButtonVariant.secondary => GlassButtonStyle.filled,
+      AppButtonVariant.ghost => GlassButtonStyle.transparent,
+      AppButtonVariant.outline => GlassButtonStyle.transparent,
+      AppButtonVariant.danger => GlassButtonStyle.prominent,
     };
+    // prominent（primary/danger）前景由库自动对比为白；spinner 不随 IconTheme，
+    // 故强调态显式给白，其余交环境默认。
+    final onAccent =
+        variant == AppButtonVariant.primary ||
+        variant == AppButtonVariant.danger;
+    final contentFg = onAccent ? Colors.white : null;
     final enabled = !disabled && !loading && onPressed != null;
     final height = size == AppButtonSize.md ? 44.0 : 36.0;
-    final fontSize = size == AppButtonSize.md
-        ? AppFontSize.body
-        : AppFontSize.secondary;
+    final labelWidget = Text(label, overflow: TextOverflow.ellipsis);
 
-    final child = Row(
-      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (loading)
-          AppSpinner(size: 16, color: fg)
-        else if (icon != null)
-          AppIcon(icon!, size: AppIconSize.sm, color: fg),
-        if (loading || icon != null) const SizedBox(width: AppSpacing.sm),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w600,
-              color: fg,
-            ),
-          ),
-        ),
-      ],
-    );
-
-    Widget surface = GlassContainer.card(
-      surfaceStyle: GlassSurfaceStyle.solid,
-      color: bg,
-      height: height,
-      width: expanded ? double.infinity : null,
+    final child = Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-    if (border != null) {
-      surface = Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: border),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: surface,
-      );
-    }
-
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: enabled ? onPressed : null,
-          child: surface,
-        ),
+      child: Row(
+        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (loading)
+            AppSpinner(size: 16, color: contentFg)
+          else if (icon != null)
+            AppIcon(icon!, size: AppIconSize.sm, color: contentFg),
+          if (loading || icon != null) const SizedBox(width: AppSpacing.sm),
+          // 仅在 expanded（宽度有界）时用 Flexible，避免无界 Row 的非零 flex 断言。
+          if (expanded) Flexible(child: labelWidget) else labelWidget,
+        ],
       ),
+    );
+
+    return GlassButton.custom(
+      onTap: onPressed ?? () {},
+      enabled: enabled,
+      label: label,
+      style: style,
+      tintColor: variant == AppButtonVariant.danger ? t.destructive : null,
+      width: expanded ? double.infinity : null,
+      height: height,
+      child: child,
     );
   }
 }

@@ -55,8 +55,9 @@ class HostEditController extends GetxController {
       userCtrl.text = o.user;
       passwordCtrl.text = o.password;
       passphraseCtrl.text = o.keyPassphrase;
-      authMethod.value =
-          o.promptEveryTime ? 'prompt' : (o.authMethod == 'key' ? 'key' : 'password');
+      authMethod.value = o.promptEveryTime
+          ? 'prompt'
+          : (o.authMethod == 'key' ? 'key' : 'password');
       savePassword.value = o.password.isNotEmpty;
       rememberPassphrase.value = o.keyPassphrase.isNotEmpty;
     }
@@ -208,12 +209,14 @@ class HostEditPage extends StatelessWidget {
       title: c.original != null ? 'edit.titleEdit'.tr : 'edit.titleNew'.tr,
       showBack: true,
       actions: [
-        Obx(() => AppButton(
-              label: 'edit.save'.tr,
-              size: AppButtonSize.sm,
-              loading: c.saving.value,
-              onPressed: () => c.save(context),
-            )),
+        Obx(
+          () => AppButton(
+            label: 'edit.save'.tr,
+            size: AppButtonSize.sm,
+            loading: c.saving.value,
+            onPressed: () => c.save(context),
+          ),
+        ),
         const SizedBox(width: AppSpacing.sm),
       ],
       body: ListView(
@@ -225,51 +228,59 @@ class HostEditPage extends StatelessWidget {
             hint: 'edit.nameHint'.tr,
           ),
           const SizedBox(height: AppSpacing.lg),
-          Obx(() => AppTextField(
-                controller: c.hostCtrl,
-                label: 'edit.host'.tr,
-                required: true,
-                hint: 'edit.hostHint'.tr,
-                error: c.errors['host'],
-                keyboardType: TextInputType.url,
-              )),
+          Obx(
+            () => AppTextField(
+              controller: c.hostCtrl,
+              label: 'edit.host'.tr,
+              required: true,
+              hint: 'edit.hostHint'.tr,
+              error: c.errors['host'],
+              keyboardType: TextInputType.url,
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 width: 110,
-                child: Obx(() => AppTextField(
-                      controller: c.portCtrl,
-                      label: 'edit.port'.tr,
-                      error: c.errors['port'],
-                      keyboardType: TextInputType.number,
-                    )),
+                child: Obx(
+                  () => AppTextField(
+                    controller: c.portCtrl,
+                    label: 'edit.port'.tr,
+                    error: c.errors['port'],
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Obx(() => AppTextField(
-                      controller: c.userCtrl,
-                      label: 'edit.user'.tr,
-                      required: true,
-                      hint: 'edit.userHint'.tr,
-                      error: c.errors['user'],
-                    )),
+                child: Obx(
+                  () => AppTextField(
+                    controller: c.userCtrl,
+                    label: 'edit.user'.tr,
+                    required: true,
+                    hint: 'edit.userHint'.tr,
+                    error: c.errors['user'],
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
           Text('edit.auth'.tr, style: Theme.of(context).textTheme.labelMedium),
           const SizedBox(height: AppSpacing.sm),
-          Obx(() => AppSegmentedControl<String>(
-                value: c.authMethod.value,
-                segments: [
-                  AppSegment(value: 'password', label: 'edit.authPassword'.tr),
-                  AppSegment(value: 'key', label: 'edit.authKey'.tr),
-                  AppSegment(value: 'prompt', label: 'edit.authPrompt'.tr),
-                ],
-                onChanged: (v) => c.authMethod.value = v,
-              )),
+          Obx(
+            () => AppSegmentedControl<String>(
+              value: c.authMethod.value,
+              segments: [
+                AppSegment(value: 'password', label: 'edit.authPassword'.tr),
+                AppSegment(value: 'key', label: 'edit.authKey'.tr),
+                AppSegment(value: 'prompt', label: 'edit.authPrompt'.tr),
+              ],
+              onChanged: (v) => c.authMethod.value = v,
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           Obx(() {
             switch (c.authMethod.value) {
@@ -295,14 +306,16 @@ class HostEditPage extends StatelessWidget {
                       onChanged: (v) => c.selectedKeyId.value = v,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Obx(() => AppButton(
-                          label: 'edit.importKey'.tr,
-                          icon: AppIcons.upload,
-                          variant: AppButtonVariant.outline,
-                          size: AppButtonSize.sm,
-                          loading: c.importing.value,
-                          onPressed: c.importKey,
-                        )),
+                    Obx(
+                      () => AppButton(
+                        label: 'edit.importKey'.tr,
+                        icon: AppIcons.upload,
+                        variant: AppButtonVariant.outline,
+                        size: AppButtonSize.sm,
+                        loading: c.importing.value,
+                        onPressed: c.importKey,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     AppTextField(
                       controller: c.passphraseCtrl,
@@ -310,11 +323,13 @@ class HostEditPage extends StatelessWidget {
                       hint: 'edit.passphraseHint'.tr,
                       secure: true,
                     ),
-                    Obx(() => AppCheckboxLabel(
-                          value: c.rememberPassphrase.value,
-                          label: 'edit.rememberPassphrase'.tr,
-                          onChanged: (v) => c.rememberPassphrase.value = v,
-                        )),
+                    Obx(
+                      () => AppCheckboxLabel(
+                        value: c.rememberPassphrase.value,
+                        label: 'edit.rememberPassphrase'.tr,
+                        onChanged: (v) => c.rememberPassphrase.value = v,
+                      ),
+                    ),
                   ],
                 );
               case 'prompt':
@@ -335,11 +350,13 @@ class HostEditPage extends StatelessWidget {
                       label: 'edit.password'.tr,
                       secure: true,
                     ),
-                    Obx(() => AppCheckboxLabel(
-                          value: c.savePassword.value,
-                          label: 'edit.savePassword'.tr,
-                          onChanged: (v) => c.savePassword.value = v,
-                        )),
+                    Obx(
+                      () => AppCheckboxLabel(
+                        value: c.savePassword.value,
+                        label: 'edit.savePassword'.tr,
+                        onChanged: (v) => c.savePassword.value = v,
+                      ),
+                    ),
                   ],
                 );
             }

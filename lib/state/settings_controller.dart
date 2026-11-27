@@ -36,10 +36,11 @@ class SettingsController extends GetxController {
       _ => ThemeMode.system,
     };
     terminalFontSize.value =
-        (double.tryParse(await _api.get(kTerminalFontSize) ?? '') ?? 13)
-            .clamp(10, 20);
-    scrollback.value =
-        int.tryParse(await _api.get(kScrollback) ?? '') ?? 1000;
+        (double.tryParse(await _api.get(kTerminalFontSize) ?? '') ?? 13).clamp(
+          10,
+          20,
+        );
+    scrollback.value = int.tryParse(await _api.get(kScrollback) ?? '') ?? 1000;
     bellHaptics.value = (await _api.get(kBellHaptics)) != '0';
     keepaliveSecs.value =
         int.tryParse(await _api.get(kKeepaliveSecs) ?? '') ?? 30;

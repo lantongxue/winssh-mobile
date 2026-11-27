@@ -63,55 +63,47 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
       body: _loading
           ? const Center(child: AppSpinner())
           : _entries.isEmpty
-              ? AppEmpty(
-                  icon: AppIcons.shieldCheck,
-                  title: 'knownHosts.empty'.tr,
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  itemCount: _entries.length,
-                  separatorBuilder: (_, _) => const Padding(
-                    padding: EdgeInsets.only(left: AppSpacing.lg),
-                    child: Divider(height: 1),
+          ? AppEmpty(icon: AppIcons.shieldCheck, title: 'knownHosts.empty'.tr)
+          : ListView.separated(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              itemCount: _entries.length,
+              separatorBuilder: (_, _) => const Padding(
+                padding: EdgeInsets.only(left: AppSpacing.lg),
+                child: Divider(height: 1),
+              ),
+              itemBuilder: (context, i) {
+                final e = _entries[i];
+                return AppListItem(
+                  height: 64,
+                  title: '${e.hostname}:${e.port}',
+                  subtitleWidget: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${e.keyType} · ${e.fingerprint}',
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontFamily: 'JetBrains Mono',
+                          fontSize: AppFontSize.caption,
+                        ),
+                      ),
+                      Text(
+                        '${'knownHosts.trustedAt'.tr} ${e.createdAt}',
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: t.mutedForeground),
+                      ),
+                    ],
                   ),
-                  itemBuilder: (context, i) {
-                    final e = _entries[i];
-                    return AppListItem(
-                      height: 64,
-                      title: '${e.hostname}:${e.port}',
-                      subtitleWidget: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${e.keyType} · ${e.fingerprint}',
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  fontFamily: 'JetBrains Mono',
-                                  fontSize: AppFontSize.caption,
-                                ),
-                          ),
-                          Text(
-                            '${'knownHosts.trustedAt'.tr} ${e.createdAt}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(color: t.mutedForeground),
-                          ),
-                        ],
-                      ),
-                      trailing: AppIconButton(
-                        icon: AppIcons.trash,
-                        size: 36,
-                        iconSize: AppIconSize.sm,
-                        color: t.destructive,
-                        onPressed: () => _delete(e),
-                      ),
-                    );
-                  },
-                ),
+                  trailing: AppIconButton(
+                    icon: AppIcons.trash,
+                    size: 36,
+                    iconSize: AppIconSize.sm,
+                    color: t.destructive,
+                    onPressed: () => _delete(e),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

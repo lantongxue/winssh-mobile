@@ -194,7 +194,6 @@ class TerminalPage extends StatelessWidget {
                           fontSize: c.settings.terminalFontSize.value,
                           height: 18 / 13, // 行高 18pt @ 13pt（§7.3）
                           fontFamily: 'JetBrains Mono',
-                          fontFamilyFallback: const ['Noto Sans SC'],
                         ),
                         focusNode: c.focusNode,
                         padding: const EdgeInsets.all(AppSpacing.sm),

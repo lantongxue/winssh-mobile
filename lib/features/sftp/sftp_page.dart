@@ -145,9 +145,7 @@ class SftpPage extends StatelessWidget {
           _DetailRow(label: 'sftp.owner'.tr, value: '${e.uid} / ${e.gid}'),
           _DetailRow(
             label: 'sftp.modified'.tr,
-            value: Fmt.dateTime(
-              DateTime.fromMillisecondsSinceEpoch(e.mtimeMs),
-            ),
+            value: Fmt.dateTime(DateTime.fromMillisecondsSinceEpoch(e.mtimeMs)),
           ),
           if (e.linkTarget != null)
             _DetailRow(label: 'sftp.linkTarget'.tr, value: e.linkTarget!),
@@ -308,10 +306,7 @@ class SftpPage extends StatelessWidget {
           body: Column(
             children: [
               if (!selecting)
-                AppBreadcrumb(
-                  segments: c.segments,
-                  onTap: c.jumpTo,
-                ),
+                AppBreadcrumb(segments: c.segments, onTap: c.jumpTo),
               Divider(height: 1, color: t.border),
               Expanded(
                 child: Obx(() {
@@ -420,8 +415,8 @@ class _EntryRow extends StatelessWidget {
     };
     final subtitle = switch (e.kind) {
       RemoteEntryKind.dir => Fmt.relativeTime(
-          DateTime.fromMillisecondsSinceEpoch(e.mtimeMs),
-        ),
+        DateTime.fromMillisecondsSinceEpoch(e.mtimeMs),
+      ),
       RemoteEntryKind.link => e.linkTarget != null ? '→ ${e.linkTarget}' : '',
       _ =>
         '${Fmt.bytes(e.size)} · ${Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(e.mtimeMs))}',

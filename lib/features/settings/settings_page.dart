@@ -24,30 +24,31 @@ class SettingsPage extends StatelessWidget {
     showAppSheet(
       context,
       title: 'settings.fontSize'.tr,
-      child: Obx(() => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'root@prod-web-01:~# 中文样例 sample',
-                style: TextStyle(
-                  fontFamily: 'JetBrains Mono',
-                  fontFamilyFallback: const ['Noto Sans SC'],
-                  fontSize: s.terminalFontSize.value,
-                  color: context.tokens.foreground,
-                ),
+      child: Obx(
+        () => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'root@prod-web-01:~# 中文样例 sample',
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontSize: s.terminalFontSize.value,
+                color: context.tokens.foreground,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Slider(
-                value: s.terminalFontSize.value,
-                min: 10,
-                max: 20,
-                divisions: 10,
-                label: '${s.terminalFontSize.value.round()}pt',
-                onChanged: s.setTerminalFontSize,
-              ),
-            ],
-          )),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Slider(
+              value: s.terminalFontSize.value,
+              min: 10,
+              max: 20,
+              divisions: 10,
+              label: '${s.terminalFontSize.value.round()}pt',
+              onChanged: s.setTerminalFontSize,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -72,62 +73,70 @@ class SettingsPage extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(() => AppSegmentedControl<ThemeMode>(
-                      value: s.themeMode.value,
-                      segments: [
-                        AppSegment(
-                          value: ThemeMode.system,
-                          label: 'settings.followSystem'.tr,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.light,
-                          label: 'settings.light'.tr,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.dark,
-                          label: 'settings.dark'.tr,
-                        ),
-                      ],
-                      onChanged: s.setThemeMode,
-                    )),
+                child: Obx(
+                  () => AppSegmentedControl<ThemeMode>(
+                    value: s.themeMode.value,
+                    segments: [
+                      AppSegment(
+                        value: ThemeMode.system,
+                        label: 'settings.followSystem'.tr,
+                      ),
+                      AppSegment(
+                        value: ThemeMode.light,
+                        label: 'settings.light'.tr,
+                      ),
+                      AppSegment(
+                        value: ThemeMode.dark,
+                        label: 'settings.dark'.tr,
+                      ),
+                    ],
+                    onChanged: s.setThemeMode,
+                  ),
+                ),
               ),
             ],
           ),
           AppGroup(
             title: 'settings.terminal'.tr,
             children: [
-              Obx(() => AppListItem(
-                    height: 52,
-                    leading: const AppIcon(AppIcons.type),
-                    title: 'settings.fontSize'.tr,
-                    trailing: Text(
-                      '${s.terminalFontSize.value.round()}pt',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    onTap: () => _fontSizeSheet(context, s),
-                  )),
+              Obx(
+                () => AppListItem(
+                  height: 52,
+                  leading: const AppIcon(AppIcons.type),
+                  title: 'settings.fontSize'.tr,
+                  trailing: Text(
+                    '${s.terminalFontSize.value.round()}pt',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  onTap: () => _fontSizeSheet(context, s),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(() => AppSelect<int>(
-                      label: 'settings.scrollback'.tr,
-                      value: s.scrollback.value,
-                      options: const [
-                        AppSelectOption(value: 500, label: '500'),
-                        AppSelectOption(value: 1000, label: '1000'),
-                        AppSelectOption(value: 5000, label: '5000'),
-                      ],
-                      onChanged: s.setScrollback,
-                    )),
+                child: Obx(
+                  () => AppSelect<int>(
+                    label: 'settings.scrollback'.tr,
+                    value: s.scrollback.value,
+                    options: const [
+                      AppSelectOption(value: 500, label: '500'),
+                      AppSelectOption(value: 1000, label: '1000'),
+                      AppSelectOption(value: 5000, label: '5000'),
+                    ],
+                    onChanged: s.setScrollback,
+                  ),
+                ),
               ),
-              Obx(() => AppListItem(
-                    height: 52,
-                    leading: const AppIcon(AppIcons.bell),
-                    title: 'settings.bellHaptics'.tr,
-                    trailing: AppSwitch(
-                      value: s.bellHaptics.value,
-                      onChanged: s.setBellHaptics,
-                    ),
-                  )),
+              Obx(
+                () => AppListItem(
+                  height: 52,
+                  leading: const AppIcon(AppIcons.bell),
+                  title: 'settings.bellHaptics'.tr,
+                  trailing: AppSwitch(
+                    value: s.bellHaptics.value,
+                    onChanged: s.setBellHaptics,
+                  ),
+                ),
+              ),
             ],
           ),
           AppGroup(
@@ -135,20 +144,22 @@ class SettingsPage extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(() => AppSelect<int>(
-                      label: 'settings.keepalive'.tr,
-                      value: s.keepaliveSecs.value,
-                      options: [
-                        AppSelectOption(
-                          value: 0,
-                          label: 'settings.keepaliveOff'.tr,
-                        ),
-                        const AppSelectOption(value: 15, label: '15s'),
-                        const AppSelectOption(value: 30, label: '30s'),
-                        const AppSelectOption(value: 60, label: '60s'),
-                      ],
-                      onChanged: s.setKeepaliveSecs,
-                    )),
+                child: Obx(
+                  () => AppSelect<int>(
+                    label: 'settings.keepalive'.tr,
+                    value: s.keepaliveSecs.value,
+                    options: [
+                      AppSelectOption(
+                        value: 0,
+                        label: 'settings.keepaliveOff'.tr,
+                      ),
+                      const AppSelectOption(value: 15, label: '15s'),
+                      const AppSelectOption(value: 30, label: '30s'),
+                      const AppSelectOption(value: 60, label: '60s'),
+                    ],
+                    onChanged: s.setKeepaliveSecs,
+                  ),
+                ),
               ),
             ],
           ),

@@ -24,10 +24,8 @@ class ShellController extends GetxController {
   // 观察者必须跨 rebuild 稳定：Navigator.didUpdateWidget 会整体替换
   // observers 列表，新建实例会丢失已计深度。
   final Map<int, ShellNavigatorObserver> _observers = {};
-  ShellNavigatorObserver observerFor(int navId) => _observers.putIfAbsent(
-        navId,
-        () => ShellNavigatorObserver(navId, this),
-      );
+  ShellNavigatorObserver observerFor(int navId) =>
+      _observers.putIfAbsent(navId, () => ShellNavigatorObserver(navId, this));
 
   bool get dockVisible => (depths[tab.value + 1] ?? 1) <= 1;
 
@@ -52,11 +50,7 @@ class ShellController extends GetxController {
   }
 
   void openSession(String sessionId) {
-    Get.toNamed(
-      Routes.session,
-      id: _currentNavId,
-      arguments: sessionId,
-    );
+    Get.toNamed(Routes.session, id: _currentNavId, arguments: sessionId);
   }
 
   void openSftp(String sessionId, {String? path}) {

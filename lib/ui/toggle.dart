@@ -6,7 +6,7 @@ import 'icon.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/Switch：liquid glass 开关（GlassSwitch），ON = primary，双端同一观感。
+/// ui/Switch：liquid glass 开关（GlassSwitch），ON = 系统绿（库默认），双端同一观感。
 /// 弹簧跳转动效；玻璃瞬态（仅拨动时），可安全置于实色分组行内。
 class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, this.onChanged});
@@ -16,12 +16,7 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    return GlassSwitch(
-      value: value,
-      onChanged: onChanged,
-      activeColor: t.primary,
-    );
+    return GlassSwitch(value: value, onChanged: onChanged);
   }
 }
 

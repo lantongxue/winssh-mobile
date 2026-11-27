@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// 设计 token 单源（design-v1.md §7.2）。
+/// 设计 token 单源：iOS 系统默认色（liquid glass 原生观感）。
 ///
-/// 硬规则：全部颜色/圆角/间距只允许出现在本文件与 [AppSpacing]/[AppRadius]，
-/// 页面一律引用 token，不写字面值。深浅两套完整定义，默认跟随系统。
+/// 颜色集中在本文件与 [AppSpacing]/[AppRadius]，页面一律引用 token，不写字面值。
+/// 深浅两套完整定义，默认跟随系统；终端面恒深（§7.4）。
 class AppTokens extends ThemeExtension<AppTokens> {
   const AppTokens({
     required this.background,
@@ -49,55 +49,50 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color terminalBg;
   final Color terminalFg;
 
-  /// 品牌签名渐变（仅 logo / 品牌时刻，日常控件一律实色）。
-  static const List<Color> brandGradient = [
-    Color(0xFF2DBFA6),
-    Color(0xFF26A69A),
-    Color(0xFF7C6FCF),
-  ];
-
+  // iOS 系统默认色（liquid glass 原生观感）：systemBlue / systemGroupedBackground /
+  // label / separator / systemRed·Green·Orange。字段名不变，页面经 token 自动继承。
   static const AppTokens light = AppTokens(
-    background: Color(0xFFF7F8F6), // 微暖灰白，不冷
-    foreground: Color(0xFF1C1E1A), // 暖近黑
-    card: Color(0xFFFFFFFF),
+    background: Color(0xFFF2F2F7), // systemGroupedBackground
+    foreground: Color(0xFF000000), // label
+    card: Color(0xFFFFFFFF), // secondarySystemGroupedBackground
     popover: Color(0xFFFFFFFF),
-    primary: Color(0xFF1A8A78), // 深青绿：护眼、低饱和、高可读
+    primary: Color(0xFF007AFF), // systemBlue
     primaryForeground: Color(0xFFFFFFFF),
-    secondary: Color(0xFFF0F2EE), // 暖浅灰
-    muted: Color(0xFFF0F2EE),
-    mutedForeground: Color(0xFF6B7066), // 暖中灰
-    accent: Color(0xFFE8F5F1), // 青绿微染
-    destructive: Color(0xFFC84B4B), // 降饱和红
+    secondary: Color(0xFFE5E5EA), // systemGray5
+    muted: Color(0xFFF2F2F7), // systemGray6
+    mutedForeground: Color(0x993C3C43), // secondaryLabel
+    accent: Color(0x1A007AFF), // systemBlue 10%
+    destructive: Color(0xFFFF3B30), // systemRed
     destructiveForeground: Color(0xFFFFFFFF),
-    border: Color(0xFFE0E2DC),
-    input: Color(0xFFE0E2DC),
-    ring: Color(0xFF1A8A78),
-    success: Color(0xFF2E8B57),
-    warning: Color(0xFFCC8822),
-    terminalBg: Color(0xFF1A1B18), // 暖深灰（与 UI 同色系）
-    terminalFg: Color(0xFFD4D6CE),
+    border: Color(0x493C3C43), // separator
+    input: Color(0x493C3C43),
+    ring: Color(0xFF007AFF),
+    success: Color(0xFF34C759), // systemGreen
+    warning: Color(0xFFFF9500), // systemOrange
+    terminalBg: Color(0xFF000000),
+    terminalFg: Color(0xFFE5E5E5),
   );
 
   static const AppTokens dark = AppTokens(
-    background: Color(0xFF141513), // 暖近黑（非纯黑，减眩光）
-    foreground: Color(0xFFE0E2DB), // 暖白
-    card: Color(0xFF1E201C),
-    popover: Color(0xFF282A25),
-    primary: Color(0xFF3DBFA6), // 中亮度青绿：暗色底上柔和不刺眼
-    primaryForeground: Color(0xFF0D2823),
-    secondary: Color(0xFF282A25),
-    muted: Color(0xFF282A25),
-    mutedForeground: Color(0xFF8B9088),
-    accent: Color(0xFF2A332E), // 青绿微染深色
-    destructive: Color(0xFFE06B6B),
-    destructiveForeground: Color(0xFF3A1212),
-    border: Color(0x1AFFFFFF),
-    input: Color(0x26FFFFFF),
-    ring: Color(0xFF3DBFA6),
-    success: Color(0xFF56C788),
-    warning: Color(0xFFE0A946),
-    terminalBg: Color(0xFF1A1B18),
-    terminalFg: Color(0xFFD4D6CE),
+    background: Color(0xFF000000), // systemGroupedBackground
+    foreground: Color(0xFFFFFFFF), // label
+    card: Color(0xFF1C1C1E), // secondarySystemGroupedBackground
+    popover: Color(0xFF2C2C2E),
+    primary: Color(0xFF0A84FF), // systemBlue (dark)
+    primaryForeground: Color(0xFFFFFFFF),
+    secondary: Color(0xFF2C2C2E), // systemGray5
+    muted: Color(0xFF1C1C1E), // systemGray6
+    mutedForeground: Color(0x99EBEBF5), // secondaryLabel
+    accent: Color(0x260A84FF), // systemBlue 15%
+    destructive: Color(0xFFFF453A), // systemRed (dark)
+    destructiveForeground: Color(0xFFFFFFFF),
+    border: Color(0x99545458), // separator
+    input: Color(0x99545458),
+    ring: Color(0xFF0A84FF),
+    success: Color(0xFF30D158), // systemGreen (dark)
+    warning: Color(0xFFFF9F0A), // systemOrange (dark)
+    terminalBg: Color(0xFF000000),
+    terminalFg: Color(0xFFE5E5E5),
   );
 
   static AppTokens of(BuildContext context) =>

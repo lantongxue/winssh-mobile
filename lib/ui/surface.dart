@@ -58,8 +58,9 @@ class AppGroup extends StatelessWidget {
               ),
               child: Text(
                 title!.toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: context.tokens.mutedForeground,
+                ),
               ),
             ),
       children: children,

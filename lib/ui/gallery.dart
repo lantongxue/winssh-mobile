@@ -428,22 +428,6 @@ class _GalleryPageState extends State<GalleryPage> {
               ),
             ),
           ),
-        Container(
-          width: 200,
-          height: 36,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: AppTokens.brandGradient),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          alignment: Alignment.center,
-          child: const Text(
-            'brand-gradient',
-            style: TextStyle(
-              fontSize: AppFontSize.caption,
-              color: Colors.white,
-            ),
-          ),
-        ),
       ],
     );
   }

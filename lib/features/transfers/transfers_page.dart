@@ -25,16 +25,18 @@ class TransfersPage extends StatelessWidget {
       title: 'transfers.title'.tr,
       showBack: true,
       actions: [
-        Obx(() => AppButton(
-              label: 'transfers.clear'.tr,
-              variant: AppButtonVariant.ghost,
-              size: AppButtonSize.sm,
-              disabled: c.tasks.isEmpty,
-              onPressed: () {
-                c.clearFinished();
-                AppToast.success('transfers.cleared'.tr);
-              },
-            )),
+        Obx(
+          () => AppButton(
+            label: 'transfers.clear'.tr,
+            variant: AppButtonVariant.ghost,
+            size: AppButtonSize.sm,
+            disabled: c.tasks.isEmpty,
+            onPressed: () {
+              c.clearFinished();
+              AppToast.success('transfers.cleared'.tr);
+            },
+          ),
+        ),
         const SizedBox(width: AppSpacing.sm),
       ],
       body: Obx(() {
@@ -68,8 +70,9 @@ class _TransferRow extends StatelessWidget {
     final c = Get.find<TransfersController>();
     final downloads = Get.find<DownloadsController>();
     final p = task;
-    final directionIcon =
-        p.direction == TransferDirection.down ? AppIcons.arrowDown : AppIcons.arrowUp;
+    final directionIcon = p.direction == TransferDirection.down
+        ? AppIcons.arrowDown
+        : AppIcons.arrowUp;
     final stateColor = switch (p.state) {
       TransferState.done => t.success,
       TransferState.failed => t.destructive,
@@ -96,9 +99,7 @@ class _TransferRow extends StatelessWidget {
                     Text(
                       p.fileName,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
+                      style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(fontWeight: FontWeight.w500),
                     ),
                     Text(
@@ -110,97 +111,87 @@ class _TransferRow extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               switch (p.state) {
-                TransferState.running ||
-                TransferState.queued =>
-                  AppButton(
-                    label: 'transfers.cancel'.tr,
-                    variant: AppButtonVariant.secondary,
-                    size: AppButtonSize.sm,
-                    onPressed: () => c.cancel(p.id),
-                  ),
-                TransferState.failed ||
-                TransferState.cancelled =>
-                  AppButton(
-                    label: 'transfers.retry'.tr,
-                    variant: AppButtonVariant.secondary,
-                    size: AppButtonSize.sm,
-                    onPressed: () => c.retry(p.id),
-                  ),
+                TransferState.running || TransferState.queued => AppButton(
+                  label: 'transfers.cancel'.tr,
+                  variant: AppButtonVariant.secondary,
+                  size: AppButtonSize.sm,
+                  onPressed: () => c.cancel(p.id),
+                ),
+                TransferState.failed || TransferState.cancelled => AppButton(
+                  label: 'transfers.retry'.tr,
+                  variant: AppButtonVariant.secondary,
+                  size: AppButtonSize.sm,
+                  onPressed: () => c.retry(p.id),
+                ),
                 TransferState.done => Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (p.direction == TransferDirection.down)
-                        AppIconButton(
-                          icon: AppIcons.share,
-                          size: 36,
-                          iconSize: AppIconSize.sm,
-                          tooltip: 'transfers.share'.tr,
-                          onPressed: () => downloads.share(p.localPath),
-                        ),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (p.direction == TransferDirection.down)
                       AppIconButton(
-                        icon: AppIcons.trash,
+                        icon: AppIcons.share,
                         size: 36,
                         iconSize: AppIconSize.sm,
-                        tooltip: 'transfers.delete'.tr,
-                        onPressed: () async {
-                          if (p.localPath.isNotEmpty) {
-                            await downloads.delete(p.localPath);
-                          }
-                          AppToast.success('transfers.deleted'.tr);
-                        },
+                        tooltip: 'transfers.share'.tr,
+                        onPressed: () => downloads.share(p.localPath),
                       ),
-                    ],
-                  ),
+                    AppIconButton(
+                      icon: AppIcons.trash,
+                      size: 36,
+                      iconSize: AppIconSize.sm,
+                      tooltip: 'transfers.delete'.tr,
+                      onPressed: () async {
+                        if (p.localPath.isNotEmpty) {
+                          await downloads.delete(p.localPath);
+                        }
+                        AppToast.success('transfers.deleted'.tr);
+                      },
+                    ),
+                  ],
+                ),
               },
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           switch (p.state) {
             TransferState.running => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppProgress(value: p.fraction),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      Text(
-                        '${(p.fraction * 100).round()}% · ${Fmt.bytes(p.done)}/${Fmt.bytes(p.total)}',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${Fmt.bytes(p.bytesPerSec)}/s${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppProgress(value: p.fraction),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Text(
+                      '${(p.fraction * 100).round()}% · ${Fmt.bytes(p.done)}/${Fmt.bytes(p.total)}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${Fmt.bytes(p.bytesPerSec)}/s${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
             TransferState.queued => Text(
-                'transfers.queued'.tr,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: t.warning),
-              ),
+              'transfers.queued'.tr,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: t.warning),
+            ),
             TransferState.done => Text(
-                '${'transfers.done'.tr} · ${Fmt.bytes(p.total)}',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: t.success),
-              ),
+              '${'transfers.done'.tr} · ${Fmt.bytes(p.total)}',
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: t.success),
+            ),
             TransferState.failed => Text(
-                '${'transfers.failed'.tr} · ${p.error ?? ''}',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: t.destructive),
-              ),
+              '${'transfers.failed'.tr} · ${p.error ?? ''}',
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: t.destructive),
+            ),
             TransferState.cancelled => Text(
-                'transfers.cancelled'.tr,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+              'transfers.cancelled'.tr,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
           },
         ],
       ),

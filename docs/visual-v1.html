@@ -12,7 +12,7 @@
   --board-fg: #F1F5F9;
   --board-muted: #94A3B8;
   --board-line: #FFFFFF1A;
-  --brand: #38BDF8;
+  --brand: #007AFF;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -51,7 +51,7 @@ section { margin-top: 64px; }
 figure.shot { margin: 0; }
 figcaption { display: flex; gap: 10px; margin-top: 14px; max-width: 322px; align-items: flex-start; }
 figcaption.wide { max-width: 700px; }
-.step { flex: none; width: 22px; height: 22px; border-radius: 7px; background: #38BDF81A; color: var(--brand); font: 700 12px/22px var(--mono); text-align: center; margin-top: 1px; }
+.step { flex: none; width: 22px; height: 22px; border-radius: 7px; background: #007AFF1A; color: var(--brand); font: 700 12px/22px var(--mono); text-align: center; margin-top: 1px; }
 figcaption b { font-size: 14px; font-weight: 600; display: block; }
 figcaption small { font-size: 12px; color: var(--board-muted); display: block; margin-top: 3px; line-height: 1.55; }
 
@@ -59,37 +59,37 @@ footer { max-width: 1480px; margin: 72px auto 0; padding-top: 24px; border-top: 
 
 /* ============ App 主题 token（design-v1.md §7.2） ============ */
 html[data-app="light"] .themed {
-  --bg: #F8FAFC; --fg: #0F172A; --card: #FFFFFF; --popover: #FFFFFF;
-  --primary: #3B82F6; --primary-fg: #FFFFFF;
-  --secondary: #F1F5F9; --secondary-fg: #0F172A;
-  --muted: #F1F5F9; --muted-fg: #64748B;
-  --accent: #EFF6FF; --destructive: #DC2626;
-  --border: #E2E8F0; --input: #E2E8F0; --ring: #3B82F6;
-  --success: #16A34A; --warning: #D97706;
+  --bg: #F2F2F7; --fg: #000000; --card: #FFFFFF; --popover: #FFFFFF;
+  --primary: #007AFF; --primary-fg: #FFFFFF;
+  --secondary: #E5E5EA; --secondary-fg: #000000;
+  --muted: #F2F2F7; --muted-fg: #3C3C4399;
+  --accent: #007AFF1A; --destructive: #FF3B30;
+  --border: #3C3C4349; --input: #3C3C4349; --ring: #007AFF;
+  --success: #34C759; --warning: #FF9500;
   --kb-bg: #D1D5DB; --kb-key: #FFFFFF; --kb-special: #ADB3BC; --kb-fg: #0F172A; --kb-shadow: #898A8D;
   --tabbar: rgba(255,255,255,.82);
-  --scrim: rgba(15,23,42,.32);
+  --scrim: rgba(0,0,0,.32);
   --glass: rgba(255,255,255,.72); --glass-hi: rgba(255,255,255,.85);
 }
 html[data-app="dark"] .themed {
-  --bg: #0A1122; --fg: #F1F5F9; --card: #101A30; --popover: #16223C;
-  --primary: #38BDF8; --primary-fg: #082F49;
-  --secondary: #1B2740; --secondary-fg: #F1F5F9;
-  --muted: #1B2740; --muted-fg: #94A3B8;
-  --accent: #1E2A4A; --destructive: #F87171;
-  --border: #FFFFFF1A; --input: #FFFFFF26; --ring: #38BDF8;
-  --success: #4ADE80; --warning: #FBBF24;
+  --bg: #000000; --fg: #FFFFFF; --card: #1C1C1E; --popover: #2C2C2E;
+  --primary: #0A84FF; --primary-fg: #FFFFFF;
+  --secondary: #2C2C2E; --secondary-fg: #FFFFFF;
+  --muted: #1C1C1E; --muted-fg: #EBEBF599;
+  --accent: #0A84FF26; --destructive: #FF453A;
+  --border: #54545899; --input: #54545899; --ring: #0A84FF;
+  --success: #30D158; --warning: #FF9F0A;
   --kb-bg: #1C1C1E; --kb-key: #3A3A3C; --kb-special: #2C2C2E; --kb-fg: #F1F5F9; --kb-shadow: #000000;
-  --tabbar: rgba(16,26,48,.82);
+  --tabbar: rgba(28,28,30,.82);
   --scrim: rgba(0,0,0,.5);
-  --glass: rgba(16,26,48,.72); --glass-hi: rgba(255,255,255,.10);
+  --glass: rgba(28,28,30,.72); --glass-hi: rgba(255,255,255,.10);
 }
-/* 终端面恒深色（§7.4，海军蓝近黑）；ANSI 色为组件固定 VS Code 调色板 */
+/* 终端面恒深色（§7.4，纯黑）；ANSI 色为组件固定 VS Code 调色板 */
 .themed {
-  --term-bg: #050B18; --term-fg: #D6D9E0; --term-dim: #7A8194;
+  --term-bg: #000000; --term-fg: #E5E5E5; --term-dim: #7A8194;
   --term-green: #23D18B; --term-blue: #3B8EEA; --term-cyan: #29B8DB;
   --term-yellow: #F5F543; --term-red: #F14C4C;
-  --term-chrome: #0A1322; --term-key: #1B2740; --term-keyline: #FFFFFF14;
+  --term-chrome: #1C1C1E; --term-key: #2C2C2E; --term-keyline: #FFFFFF14;
 }
 
 /* ============ 设备外壳 ============ */
@@ -184,7 +184,7 @@ html[data-app="dark"] .themed {
 
 .switch { width: 51px; height: 31px; border-radius: 16px; background: var(--muted); position: relative; flex: none; border: 0; cursor: pointer; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 14px; background: #FFF; box-shadow: 0 2px 5px rgba(0,0,0,.25); transition: left .18s; }
-.switch.on { background: var(--primary); }
+.switch.on { background: var(--success); }
 .switch.on::after { left: 22px; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; }
 
@@ -329,7 +329,7 @@ html[data-app="dark"] .themed {
 </head>
 <body>
 
-<!-- Lucide 图标 sprite -->
+<!-- 图标 sprite（示意字形；App 实际统一用 Cupertino 图标字体，见 ui/icon.dart 单点映射） -->
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -423,7 +423,7 @@ html[data-app="dark"] .themed {
 
 <!-- ============ 设计系统 ============ -->
 <section id="system">
-  <div class="sec-head"><h2>设计系统</h2><small>深空海军蓝 + 电光蓝 · Liquid Glass · token 先于字面值</small></div>
+  <div class="sec-head"><h2>设计系统</h2><small>iOS 系统色 · Liquid Glass 库默认 · token 先于字面值</small></div>
   <p class="sec-desc">全部颜色来自主题 token（shadcn cssVars 格式，深/浅两套），派生自共用品牌 logo。
   材质语言为 Liquid Glass（liquid_glass_widgets，iOS 26/27 光学）：玻璃 platter 仅用于页头 / 悬浮 dock / 确认弹层等导航与悬浮 chrome，可读内容一律实色面（solid），绝不嵌套折射玻璃。
   控件为 ui 层统一组件示意——iOS/Android 同一渲染（一致性硬规则），不做平台分叉；
@@ -435,22 +435,22 @@ html[data-app="dark"] .themed {
         <svg style="width:64px;height:64px;flex:none" aria-hidden="true"><use href="#i-logo"/></svg>
         <div style="flex:1;min-width:240px">
           <div style="height:10px;border-radius:5px;background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div>
-          <div style="font-size:12px;color:var(--muted-fg);margin-top:8px;line-height:1.6">深空海军蓝 + 电光青蓝 + 陶瓷白。渐变是品牌签名，只用于 logo 与克制的品牌时刻；日常控件一律实色 token。上游为事实来源，不得自行改绘。</div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-top:8px;line-height:1.6">深空海军蓝 + 电光青蓝 + 陶瓷白。渐变是品牌签名，只用于 logo / 启动图 / 关于页；日常 UI 完全采用 liquid glass 库默认（iOS 系统色 / Cupertino 图标 / 系统字体）。上游为事实来源，不得自行改绘。</div>
         </div>
       </div>
     </div>
     <div class="sys-block">
       <h3>颜色 token（左浅 / 右深）</h3>
       <div class="swatches">
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#F8FAFC"></div><div class="sw" style="background:#0A1122"></div></div><b>background</b><small>#F8FAFC<br>#0A1122</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#FFFFFF"></div><div class="sw" style="background:#101A30"></div></div><b>card</b><small>#FFFFFF<br>#101A30</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#3B82F6"></div><div class="sw" style="background:#38BDF8"></div></div><b>primary</b><small>#3B82F6<br>#38BDF8</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#16A34A"></div><div class="sw" style="background:#4ADE80"></div></div><b>success</b><small>#16A34A<br>#4ADE80</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#D97706"></div><div class="sw" style="background:#FBBF24"></div></div><b>warning</b><small>#D97706<br>#FBBF24</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#DC2626"></div><div class="sw" style="background:#F87171"></div></div><b>destructive</b><small>#DC2626<br>#F87171</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#E2E8F0"></div><div class="sw" style="background:#FFFFFF1A"></div></div><b>border</b><small>#E2E8F0<br>#FFFFFF1A</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#050B18"></div><div class="sw" style="background:#050B18"></div></div><b>terminal-bg</b><small>#050B18<br>恒深色</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div></div><b>brand-gradient</b><small>仅品牌时刻</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#F2F2F7"></div><div class="sw" style="background:#000000"></div></div><b>background</b><small>#F2F2F7<br>#000000</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#FFFFFF"></div><div class="sw" style="background:#1C1C1E"></div></div><b>card</b><small>#FFFFFF<br>#1C1C1E</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#007AFF"></div><div class="sw" style="background:#0A84FF"></div></div><b>primary</b><small>#007AFF<br>#0A84FF</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#34C759"></div><div class="sw" style="background:#30D158"></div></div><b>success</b><small>#34C759<br>#30D158</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#FF9500"></div><div class="sw" style="background:#FF9F0A"></div></div><b>warning</b><small>#FF9500<br>#FF9F0A</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#FF3B30"></div><div class="sw" style="background:#FF453A"></div></div><b>destructive</b><small>#FF3B30<br>#FF453A</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#3C3C4349"></div><div class="sw" style="background:#54545899"></div></div><b>border</b><small>#3C3C4349<br>#54545899</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#000000"></div><div class="sw" style="background:#000000"></div></div><b>terminal-bg</b><small>#000000<br>恒深色</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div></div><b>logo-gradient</b><small>仅品牌资产</small></div>
       </div>
     </div>
     <div class="sys-block">
@@ -1144,7 +1144,7 @@ html[data-app="dark"] .themed {
   WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v0.4 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
   与桌面端同一产品、共用品牌资产（assets/）；数据格式完全一致（同一 SQLite schema + .wspbak 备份容器）。
   iOS/Android 视觉与操作完全一致（硬规则，见 CLAUDE.md）：控件为 ui 层统一自绘组件，仅 OS 层（状态栏/系统键盘/分享面板）允许差异；
-  图标为 Lucide（与桌面端同源）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。
+  图标为 Cupertino（App 经 ui/icon.dart 单点映射）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。
 </footer>
 
 <script>

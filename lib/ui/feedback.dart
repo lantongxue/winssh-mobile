@@ -17,7 +17,7 @@ class AppSpinner extends StatelessWidget {
     return GlassProgressIndicator.circular(
       size: size,
       strokeWidth: 2,
-      color: color ?? context.tokens.primary,
+      color: color,
     );
   }
 }
@@ -141,13 +141,9 @@ class AppProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     return SizedBox(
       height: height,
-      child: GlassProgressIndicator.linear(
-        value: value,
-        color: color ?? t.primary,
-      ),
+      child: GlassProgressIndicator.linear(value: value, color: color),
     );
   }
 }

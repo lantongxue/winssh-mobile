@@ -43,7 +43,6 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       toolbarHeight: preferredSize.height,
       backgroundColor: backgroundColor ?? const Color(0x00000000),
-      surfaceStyle: GlassAppBarSurfaceStyle.fullBlur,
       backdropTint: backgroundColor,
       leading: showBack
           ? AppIconButton(

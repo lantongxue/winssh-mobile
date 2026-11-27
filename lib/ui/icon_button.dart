@@ -27,17 +27,12 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final fg = color ?? t.foreground;
     final button = GlassIconButton(
-      icon: AppIcon(icon, size: iconSize, color: fg),
+      icon: AppIcon(icon, size: iconSize),
       onPressed: onPressed,
       size: size,
       iconSize: iconSize,
-      iconColor: fg,
-      shape: GlassIconButtonShape.roundedSquare,
-      borderRadius: AppRadius.md,
-      style: GlassButtonStyle.transparent,
+      iconColor: color,
       semanticLabel: tooltip,
     );
     if (tooltip == null) return button;

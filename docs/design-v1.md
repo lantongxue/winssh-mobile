@@ -396,7 +396,7 @@ const Backup: {
 
 ```
 winssh-app/
-├── assets/                  Lucide SVG 图标、应用图标、内嵌字体（品牌单源，7.6）
+├── assets/                  品牌 logo SVG、应用图标、终端字体（品牌单源，7.6）
 ├── docs/                    design-v1.md / visual-v1.html / tech-selection-v1.md
 ├── lib/
 │   ├── ui/                  设计系统层（第 7 章组件清单，全 App 唯一控件来源）
@@ -687,7 +687,7 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 └─────────────────────────────────
 ```
 
-- 行：类型图标（Lucide：folder / file / link）+ 名称（主）+ 大小·修改时间（次）；
+- 行：类型图标（Cupertino：folder / doc / link）+ 名称（主）+ 大小·修改时间（次）；
   目录不显示大小；符号链接显示 `→ 目标`（P1）。
 - 点按目录 → **原地进入**（不 push 新页）：面包屑更新，列表替换，页内维护路径历史；
   系统返回键/手势 = 回上级目录（`NavPage.onBackPress` / BackHandler 拦截），
@@ -899,7 +899,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 ## 7. 视觉设计系统
 
 > 工程要求：**先建 ui 层再写页面**；
-> token 先于字面值；图标用 Lucide SVG（禁止字符/emoji 当图标）。
+> token 先于字面值；图标经 `AppIcons` → Cupertino 映射（禁止字符/emoji 当图标）。
 > **「平台习惯优先」的通行惯例被产品硬规则覆盖**：本产品要求双端一致（7.0），
 > 凡平台观感分叉的系统控件一律 ui 层自绘统一件。
 
@@ -913,23 +913,27 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
    - 系统控件两端不一致的（TabBar / SegmentedControl / Switch / Select 弹层 /
      分组列表 / SplitView 行为）→ 统一用 `liquid_glass_widgets` 玻璃基件（双端同源
      Impeller 渲染），ui 层包裹对齐行为/焦点/无障碍；纯内容件自绘 solid。
-   - 字体统一内嵌：UI = Inter + Noto Sans SC；终端 = JetBrains Mono（CJK 回退
-     Noto Sans SC）。均为 OFL 授权；内嵌加载，M0 验证体积与渲染。
-   - 图标统一 Lucide，与桌面端 `assets/icons` 同源（7.6）。
-4. 唯一允许的差异 = App 无法干预的 OS 层：状态栏、系统软键盘、系统分享面板、
-   权限弹窗。设计稿中此类差异注明「OS 层」。
+   - UI 字体 = 系统字体（iOS SF Pro / Android Roboto，CJK 系统回退）——唯一接受的
+     字体级平台差异（2026-11-28 定案）；终端 = 内嵌 JetBrains Mono（OFL）。
+   - 图标统一 Cupertino 图标字体（随 Flutter SDK 内嵌，双端同源渲染），
+     经 `ui/icon.dart` 单点映射。
+4. 允许的差异 = App 无法干预的 OS 层（状态栏、系统软键盘、系统分享面板、
+   权限弹窗，设计稿注明「OS 层」）+ 系统字体字形。
 5. 验收含双端对照走查（11.1）。
 
 ### 7.1 视觉语言
 
-品牌基因来自共用 logo（7.6）：**深空海军蓝 + 电光蓝 + 陶瓷白**。
-深色外观以海军蓝为底（logo 的 Deep Space Navy），主行动色用电光青蓝（logo 霓虹
-渐变的起点色），浅色外观用品牌蓝实色；青→蓝→紫渐变是品牌签名，只出现在 logo
-与克制的品牌时刻（关于页、启动图），日常控件一律实色 token。
-绿色专用于「已连接/成功」状态语义。安静、精确、密度适中——工具感，不表演。
+**日常 UI 完全采用 liquid_glass_widgets 库默认观感（2026-11-28 定案）**：
+iOS 系统色（systemBlue 主行动色 / systemGroupedBackground 底色 / label 文本 /
+separator 分隔）、Cupertino 图标、系统字体；不注入品牌色与自定义字形。
+品牌基因（深空海军蓝 + 电光青蓝紫渐变 + 陶瓷白，来自共用 logo，7.6）只出现在
+品牌资产位：logo、启动图、关于页。绿色（systemGreen）专用于「已连接/成功」状态
+语义。安静、精确、密度适中——工具感，不表演。
 
-**材质语言：Liquid Glass（`liquid_glass_widgets`，iOS 26/27 光学）。** 全 App 统一
-玻璃设计语言，遵循「玻璃是托盘，不是包装」（glass is a platter, not a wrapper）：
+**材质语言：Liquid Glass（`liquid_glass_widgets`，`const GlassThemeData()` =
+ios27 默认光学）。** 全 App 统一玻璃设计语言，Glass 组件不注入自定义
+color/shape/textStyle 覆盖（accent = Cupertino 系统蓝，开关 ON = 系统绿），
+遵循「玻璃是托盘，不是包装」（glass is a platter, not a wrapper）：
 
 - **玻璃 platter（折射玻璃）**仅用于导航与悬浮 chrome：页头 `GlassAppBar`、底部
   `GlassTabBar.bottom`、对话框 `GlassDialog`、弹层 `GlassModalSheet`、锚定菜单
@@ -953,28 +957,27 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 
 | Token | Light | Dark | 用途 |
 |---|---|---|---|
-| background | `#F8FAFC` | `#0A1122` | App 底色（深空海军蓝系） |
-| foreground | `#0F172A` | `#F1F5F9` | 主文本（陶瓷白系） |
-| card | `#FFFFFF` | `#101A30` | 卡片/分组面 |
-| popover | `#FFFFFF` | `#16223C` | 弹层/菜单 |
-| primary | `#3B82F6` | `#38BDF8` | 主按钮/选中（品牌蓝/电光青） |
-| primary-foreground | `#FFFFFF` | `#082F49` | 主按钮文本 |
-| secondary | `#F1F5F9` | `#1B2740` | 次按钮 |
-| muted | `#F1F5F9` | `#1B2740` | 弱面 |
-| muted-foreground | `#64748B` | `#94A3B8` | 次级文本（slate） |
-| accent | `#EFF6FF` | `#1E2A4A` | hover/高亮行 |
-| destructive | `#DC2626` | `#F87171` | 危险/错误 |
-| border | `#E2E8F0` | `#FFFFFF1A` | 分隔线 |
-| input | `#E2E8F0` | `#FFFFFF26` | 输入框边 |
-| ring | `#3B82F6` | `#38BDF8` | 焦点环 |
-| **success**（自定义） | `#16A34A` | `#4ADE80` | 已连接/完成 |
-| **warning**（自定义） | `#D97706` | `#FBBF24` | 连接中/排队 |
-| **terminal-bg**（自定义） | `#050B18` | `#050B18` | 终端面（恒深，海军蓝近黑，见 7.4） |
-| **terminal-fg**（自定义） | `#D6D9E0` | `#D6D9E0` | 终端默认前景 |
-| **brand-gradient**（自定义） | `#38BDF8→#3B82F6→#8B5CF6` | 同 | 品牌签名渐变（仅 logo/品牌时刻） |
+| background | `#F2F2F7` | `#000000` | App 底色（systemGroupedBackground） |
+| foreground | `#000000` | `#FFFFFF` | 主文本（label） |
+| card | `#FFFFFF` | `#1C1C1E` | 卡片/分组面（secondarySystemGroupedBackground） |
+| popover | `#FFFFFF` | `#2C2C2E` | 弹层/菜单 |
+| primary | `#007AFF` | `#0A84FF` | 主按钮/选中（systemBlue） |
+| primary-foreground | `#FFFFFF` | `#FFFFFF` | 主按钮文本 |
+| secondary | `#E5E5EA` | `#2C2C2E` | 次按钮（systemGray5） |
+| muted | `#F2F2F7` | `#1C1C1E` | 弱面（systemGray6） |
+| muted-foreground | `#3C3C4399` | `#EBEBF599` | 次级文本（secondaryLabel） |
+| accent | `#007AFF1A` | `#0A84FF26` | hover/高亮行（systemBlue 浅染） |
+| destructive | `#FF3B30` | `#FF453A` | 危险/错误（systemRed） |
+| border | `#3C3C4349` | `#54545899` | 分隔线（separator） |
+| input | `#3C3C4349` | `#54545899` | 输入框边 |
+| ring | `#007AFF` | `#0A84FF` | 焦点环 |
+| **success**（自定义） | `#34C759` | `#30D158` | 已连接/完成（systemGreen） |
+| **warning**（自定义） | `#FF9500` | `#FF9F0A` | 连接中/排队（systemOrange） |
+| **terminal-bg**（自定义） | `#000000` | `#000000` | 终端面（恒深纯黑，见 7.4） |
+| **terminal-fg**（自定义） | `#E5E5E5` | `#E5E5E5` | 终端默认前景 |
 | radius | `8px` | 同 | 圆角（桌面端 6px，移动端触控放宽一档） |
-| font-sans | Inter + Noto Sans SC（内嵌） | 同 | 双端同一字体，杜绝平台字形差异 |
-| font-mono | JetBrains Mono（内嵌，CJK 回退 Noto Sans SC） | 同 | 终端与等宽数据 |
+| font-sans | 系统字体（SF Pro / Roboto，CJK 系统回退） | 同 | UI 原生默认；唯一字体级平台差异 |
+| font-mono | JetBrains Mono（内嵌，CJK 系统回退） | 同 | 终端与等宽数据 |
 
 - 全部颜色只允许出现在 token 定义里；页面一律引用主题 token（ThemeExtension），不写字面值。
 - 深浅两套完整定义，默认跟随系统外观；设置页可强制。
@@ -987,7 +990,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 | 终端字号 | 默认 13pt，行高 18pt，设置 10–20pt |
 | 触控目标 | ≥44pt；列表行高 56–64pt（手机）/ 48–56pt（平板） |
 | 间距阶 | 4 / 8 / 12 / 16 / 24 / 32 |
-| 图标 | Lucide SVG，16 / 20 / 24 三档，`ui/Icon` 统一着色 |
+| 图标 | Cupertino 图标字体，16 / 20 / 24 三档，`ui/Icon` 单点映射统一着色 |
 | 动效 | 导航/弹层用玻璃库原生弹簧（GlassModalSheet / GlassDialog / GlassMenu morph）；列表增删 150–200ms；状态点颜色渐变 200ms；dock 胶囊为 GlassTabBar 原生 jelly 物理（行进拉伸 + 落地挤压）+ lifted lens 光学；tab 内容切换 200ms（easeOutCubic，内容随方向淡入 + 3% 宽度平移）；进度条 GlassProgressIndicator；`reduceMotion` 时全部直切 |
 
 ### 7.4 终端恒深色决策
@@ -1006,11 +1009,11 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 
 | ui 组件 | 实现来源 | 变体/状态 |
 |---|---|---|
-| Button / IconButton | GlassContainer.card(solid) / GlassIconButton | primary / secondary / ghost / outline / danger；sm / md；loading / disabled |
+| Button / IconButton | GlassButton.custom / GlassIconButton（库默认样式） | primary=prominent / secondary=filled / ghost·outline=transparent / danger=prominent+系统红 tint；sm / md；loading / disabled |
 | Input / Field | GlassTextField（solid 输入井） | label + 控件 + 说明 + error；secure（密码） |
 | Select | GlassPicker（solid）+ GlassModalSheet | 手机 sheet |
 | SegmentedControl | GlassSegmentedControl（瞬态玻璃指示器） | 胶囊分段 + 选中滑块 |
-| Switch / Checkbox | GlassSwitch；Checkbox 自绘 solid | 统一开关（ON = primary） |
+| Switch / Checkbox | GlassSwitch；Checkbox 自绘 solid | 统一开关（ON = 系统绿，库默认） |
 | Menu / ContextMenu | showGlassContextMenu（GlassContextMenuAction） | 长按 / 工具栏 ⋯ |
 | Dialog / Sheet | GlassDialog.show；自定义内容 GlassContainer.card(solid)；GlassModalSheet | alertdialog role、destructive 按钮 |
 | Toast | GlassToast | success / error / info |
@@ -1019,12 +1022,12 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 | Badge / StatusDot | 自绘 solid | success / warning / muted / destructive |
 | Empty / Skeleton / Spinner | 自绘；Spinner = GlassProgressIndicator.circular | 空态 / 加载 |
 | Progress | GlassProgressIndicator.linear | 传输条 |
-| Icon | SVG asset | Lucide 单源 |
+| Icon | Cupertino IconData | `AppIcons` 名字单点映射 |
 | KeyBar / KeyCap | 自绘（终端扩展栏专用，恒深色，行为自持） | 粘滞高亮态 |
 | Breadcrumb | 滚动容器 + Button | 路径段 |
 | SidebarItem | 自绘 solid | regular 壳侧栏 |
 | **AppPage** | GlassScaffold + GlassAppBar | 玻璃页头；z-order / 安全区 / 滚动边缘淡出 |
-| **FloatingDock** | GlassTabBar.bottom（liquid_glass_widgets，双端同源） | 悬浮 glass dock，primary 实色胶囊态 |
+| **FloatingDock** | GlassTabBar.bottom（liquid_glass_widgets，双端同源） | 悬浮 glass dock，库默认指示器（系统蓝 accent） |
 
 **FloatingDock 规格**（liquid glass 悬浮 dock，`GlassTabBar.bottom`）：
 - 实现：`liquid_glass_widgets` 的 `GlassTabBar.bottom`，ui 层 FloatingDock 统一包裹，
@@ -1035,9 +1038,9 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 - 表面：折射玻璃 platter（premium 多通着色器，web standard 回退），明暗跟随 App 主题。
   bottomBar 槽位外包透明 Material 兜底 DefaultTextStyle（Cupertino 基座无 Material
   文本样式，避免标签回退黄下划线）。
-- 三个等宽项（主机/会话/设置）：Lucide 图标 24 + 11pt 标签；未选中着 muted-foreground；
-  选中指示器为 **primary 实色胶囊**（`indicatorColor = primary`），胶囊内图标/标签着
-  primary-foreground（`selectedIconColor` / `selectedLabelColor`）；点按 Haptics.selection()。
+- 三个等宽项（主机/会话/设置）：Cupertino 图标 24 + 11pt 标签；指示器与选中/未选中
+  前景色**全部交库默认**（不传 indicatorColor / selected* / unselected*，库内解析为
+  CupertinoTheme.primaryColor 系统蓝 accent + 内容亮度自适应 label）；点按 Haptics.selection()。
 - 切换动效（双端同源）：指示器胶囊为**单一滑块**，原生 iOS 26/27 jelly 物理
   （`IndicatorJellyPhysics.native`：行进拉伸 + 落地挤压）+ lifted lens 光学
   （`IndicatorLensOptics.native`：内容折叠 + 光谱边缘，magnification 1.16）；
@@ -1054,10 +1057,10 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 |---|---|---|
 | `assets/logo.svg` / `logo-slim.svg` | 复制自 `../winssh-pro/assets/` | 关于页/启动图/空态品牌位；slim 版用于小尺寸 |
 | `assets/app-icon.png`（上游另有 .icns/.ico） | 同上 | 应用图标（iOS/Android 按平台裁切规范导出） |
-| `assets/icons/`（Lucide 派生 + logo） | 同上 | 全 App 图标单源；缺项从 Lucide 补齐，风格一致 |
+| `assets/icons/`（Lucide 派生 + logo） | 同上 | 保留作上游同步资产；App 控件图标已改 Cupertino，不再加载 |
 
 - **上游为事实来源**：品牌更新从 `../winssh-pro/assets/` 同步，不得自行改绘。
-- logo 基因：深空海军蓝底 + 青→蓝→紫霓虹渐变 + 陶瓷白（token 表已派生）。
+- logo 基因：深空海军蓝底 + 青→蓝→紫霓虹渐变 + 陶瓷白（仅品牌资产位，UI token 已改 iOS 系统色）。
 - 应用名沿用「WinSSH Pro」；App 图标与桌面端同一图形，仅按移动平台圆角/蒙版规范导出。
 
 ---
@@ -1209,7 +1212,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 | R7 | 商店审核（SSH 工具类目） | 低 | 静态 bundle、无动态代码、权限最小化（9.5/9.6） |
 | R8 | 桌面端 schema 演进导致两端漂移 | 中 | DDL 镜像锁版本同步（与 R3 同源）；CI 互操作夹具；未知列原样保留策略兜底 |
 | R9 | Flutter 控件/SplitView 两端观感行为分叉，违背一致性硬规则 | 低 | Impeller 自绘同源；7.0 清单内控件一律 ui 自绘；M0 验证导航/双栏双端行为；双端截图走查兜底 |
-| R10 | 内嵌字体体积（Inter + Noto Sans SC + JetBrains Mono） | 低 | 子集化（常用汉字集）+ 按需加载；M0 测量包体增量 |
+| R10 | 内嵌字体体积（仅 JetBrains Mono；UI 已改系统字体） | 低 | 终端字体子集化；M0 测量包体增量 |
 | R11 | sqlite3 3.x 原生资产双端打包成熟度 | 中（M0 验证） | sqlite3_flutter_libs 已 EOL，3.x 经 Dart 原生资产打包（新路径）；M0 双端打包验证；受阻退 sqflite（平台通道，成熟） |
 | R12 | xterm.dart 上游停滞（4.0.0 / 2024-02，repo 2025-06 停更），需自维护 fork | 中 | 采用 ServerBox 式 vendored fork（lollipopkit/xterm.dart 活跃先例）；M0 验证 fork 中文 IME/触摸；锁定 fork 版本并跟进上游 |
 

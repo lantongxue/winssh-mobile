@@ -92,13 +92,7 @@ class AppSelect<T> extends StatelessWidget {
       onTap: enabled ? () => _open(context) : null,
       height: 48,
       surfaceStyle: GlassSurfaceStyle.solid,
-      shape: const LiquidRoundedRectangle(borderRadius: AppRadius.md),
-      textStyle: Theme.of(context).textTheme.bodyMedium,
-      icon: AppIcon(
-        AppIcons.chevronDown,
-        size: AppIconSize.sm,
-        color: t.mutedForeground,
-      ),
+      icon: AppIcon(AppIcons.chevronDown, size: AppIconSize.sm),
     );
     if (error != null) {
       picker = Container(

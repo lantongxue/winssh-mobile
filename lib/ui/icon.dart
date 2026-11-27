@@ -1,30 +1,97 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter/cupertino.dart';
 
+import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/Icon：Lucide SVG 单源统一着色（§7.5）。
+/// ui/Icon：原生 Cupertino 图标（liquid glass 默认观感，双端同源图标字体）。
+/// 页面/封装仍经 [AppIcons] 名字引用；此处单点映射到 CupertinoIcons。
+/// 颜色默认继承环境 IconTheme（不再注入品牌色）。
 class AppIcon extends StatelessWidget {
-  const AppIcon(
-    this.name, {
-    super.key,
-    this.size = AppIconSize.md,
-    this.color,
-  });
+  const AppIcon(this.name, {super.key, this.size = AppIconSize.md, this.color});
 
   final String name;
   final double size;
   final Color? color;
 
+  static const Map<String, IconData> _cupertino = {
+    // 导航 / dock
+    AppIcons.server: CupertinoIcons.desktopcomputer,
+    AppIcons.terminal: CupertinoIcons.chevron_left_slash_chevron_right,
+    AppIcons.settings: CupertinoIcons.settings,
+    AppIcons.chevronLeft: CupertinoIcons.chevron_left,
+    AppIcons.chevronRight: CupertinoIcons.chevron_right,
+    AppIcons.chevronDown: CupertinoIcons.chevron_down,
+    AppIcons.chevronUp: CupertinoIcons.chevron_up,
+    AppIcons.ellipsisVertical: CupertinoIcons.ellipsis_vertical,
+    AppIcons.arrowUpDown: CupertinoIcons.arrow_up_arrow_down,
+    // 动作
+    AppIcons.plus: CupertinoIcons.plus,
+    AppIcons.search: CupertinoIcons.search,
+    AppIcons.x: CupertinoIcons.xmark,
+    AppIcons.check: CupertinoIcons.checkmark,
+    AppIcons.pencil: CupertinoIcons.pencil,
+    AppIcons.trash: CupertinoIcons.trash,
+    AppIcons.copy: CupertinoIcons.doc_on_doc,
+    AppIcons.share: CupertinoIcons.share,
+    AppIcons.download: CupertinoIcons.arrow_down_circle,
+    AppIcons.upload: CupertinoIcons.arrow_up_circle,
+    AppIcons.refresh: CupertinoIcons.refresh,
+    AppIcons.power: CupertinoIcons.power,
+    AppIcons.paste: CupertinoIcons.doc_on_clipboard,
+    AppIcons.externalLink: CupertinoIcons.arrow_up_right_square,
+    AppIcons.eye: CupertinoIcons.eye,
+    AppIcons.eyeOff: CupertinoIcons.eye_slash,
+    // 文件 / 传输
+    AppIcons.folder: CupertinoIcons.folder,
+    AppIcons.folderOpen: CupertinoIcons.folder_open,
+    AppIcons.folderPlus: CupertinoIcons.folder_badge_plus,
+    AppIcons.file: CupertinoIcons.doc,
+    AppIcons.fileText: CupertinoIcons.doc_text,
+    AppIcons.filePlus: CupertinoIcons.doc_fill,
+    AppIcons.link: CupertinoIcons.link,
+    AppIcons.hardDrive: CupertinoIcons.cube_box,
+    AppIcons.archive: CupertinoIcons.archivebox,
+    AppIcons.arrowUp: CupertinoIcons.arrow_up,
+    AppIcons.arrowDown: CupertinoIcons.arrow_down,
+    AppIcons.arrowLeft: CupertinoIcons.arrow_left,
+    AppIcons.arrowRight: CupertinoIcons.arrow_right,
+    AppIcons.clock: CupertinoIcons.clock,
+    // 状态 / 反馈
+    AppIcons.circleCheck: CupertinoIcons.checkmark_circle,
+    AppIcons.circleX: CupertinoIcons.xmark_circle,
+    AppIcons.circleAlert: CupertinoIcons.exclamationmark_circle,
+    AppIcons.triangleAlert: CupertinoIcons.exclamationmark_triangle,
+    AppIcons.info: CupertinoIcons.info_circle,
+    AppIcons.star: CupertinoIcons.star,
+    AppIcons.bell: CupertinoIcons.bell,
+    AppIcons.wifi: CupertinoIcons.wifi,
+    AppIcons.wifiOff: CupertinoIcons.wifi_slash,
+    AppIcons.activity: CupertinoIcons.waveform,
+    AppIcons.zap: CupertinoIcons.bolt,
+    // 安全 / 设置
+    AppIcons.shieldCheck: CupertinoIcons.checkmark_shield,
+    AppIcons.shieldAlert: CupertinoIcons.exclamationmark_shield,
+    AppIcons.key: CupertinoIcons.lock_shield,
+    AppIcons.lock: CupertinoIcons.lock,
+    AppIcons.fingerprint: CupertinoIcons.lock_circle,
+    AppIcons.sun: CupertinoIcons.sun_max,
+    AppIcons.moon: CupertinoIcons.moon,
+    AppIcons.monitor: CupertinoIcons.device_desktop,
+    AppIcons.globe: CupertinoIcons.globe,
+    AppIcons.type: CupertinoIcons.textformat,
+    AppIcons.keyboard: CupertinoIcons.keyboard,
+    AppIcons.sliders: CupertinoIcons.slider_horizontal_3,
+    AppIcons.grid: CupertinoIcons.square_grid_2x2,
+    AppIcons.laptop: CupertinoIcons.device_laptop,
+    AppIcons.history: CupertinoIcons.clock_fill,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final effective =
-        color ?? IconTheme.of(context).color ?? context.tokens.foreground;
-    return SvgPicture.asset(
-      'assets/icons/$name.svg',
-      width: size,
-      height: size,
-      colorFilter: ColorFilter.mode(effective, BlendMode.srcIn),
+    return Icon(
+      _cupertino[name] ?? CupertinoIcons.question_circle,
+      size: size,
+      color: color,
     );
   }
 }

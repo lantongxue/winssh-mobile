@@ -42,9 +42,9 @@ class RootShell extends StatelessWidget {
 
 /// 路由装配：根壳 + 各 tab 页表（GetPage 配置跨壳复用）。
 List<GetPage> rootPages() => [
-      GetPage(
-        name: Routes.root,
-        page: () => const RootShell(),
-        binding: RootBinding(),
-      ),
-    ];
+  GetPage(
+    name: Routes.root,
+    page: () => const RootShell(),
+    binding: RootBinding(),
+  ),
+];

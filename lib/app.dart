@@ -43,6 +43,13 @@ class WinSshApp extends StatelessWidget {
         getPages: rootPages(),
         defaultTransition: Transition.cupertino,
         popGesture: true,
+        // 系统字体兜底：GlassScaffold / 弹层为 Cupertino 基座，无 Material
+        // DefaultTextStyle；此处在 Navigator 之上提供系统正文样式，避免文本
+        // 回退调试黄下划线，且不覆盖各 Glass 组件自身的局部样式。
+        builder: (context, child) => DefaultTextStyle(
+          style: Theme.of(context).textTheme.bodyMedium!,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }

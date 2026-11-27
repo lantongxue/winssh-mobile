@@ -28,10 +28,7 @@ class DownloadsPage extends StatelessWidget {
           return const Center(child: AppSpinner());
         }
         if (c.files.isEmpty) {
-          return AppEmpty(
-            icon: AppIcons.download,
-            title: 'downloads.empty'.tr,
-          );
+          return AppEmpty(icon: AppIcons.download, title: 'downloads.empty'.tr);
         }
         return Column(
           children: [

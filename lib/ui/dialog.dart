@@ -20,7 +20,6 @@ Future<T?> showAppDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
-      final t = dialogContext.tokens;
       // Dialog 外壳透明（仅作语义/测试锚点），可见 platter 为实色玻璃卡片。
       return Dialog(
         backgroundColor: Colors.transparent,
@@ -41,8 +40,7 @@ Future<T?> showAppDialog<T>(
                 ),
                 const SizedBox(height: AppSpacing.md),
                 DefaultTextStyle(
-                  style: Theme.of(dialogContext).textTheme.bodySmall!
-                      .copyWith(color: t.foreground),
+                  style: Theme.of(dialogContext).textTheme.bodySmall!,
                   child: content,
                 ),
                 if (actions.isNotEmpty) ...[

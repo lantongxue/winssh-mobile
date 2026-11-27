@@ -23,21 +23,20 @@ class SessionsPage extends StatelessWidget {
       SessionState.ready => t.success,
       SessionState.connecting ||
       SessionState.hostkey ||
-      SessionState.auth =>
-        t.warning,
+      SessionState.auth => t.warning,
       SessionState.disconnected => t.mutedForeground,
       SessionState.failed => t.destructive,
     };
   }
 
   static String stateLabel(SessionState state) => switch (state) {
-        SessionState.ready => 'session.stateReady'.tr,
-        SessionState.connecting => 'session.stateConnecting'.tr,
-        SessionState.hostkey => 'session.stateHostkey'.tr,
-        SessionState.auth => 'session.stateAuth'.tr,
-        SessionState.disconnected => 'session.stateDisconnected'.tr,
-        SessionState.failed => 'session.stateFailed'.tr,
-      };
+    SessionState.ready => 'session.stateReady'.tr,
+    SessionState.connecting => 'session.stateConnecting'.tr,
+    SessionState.hostkey => 'session.stateHostkey'.tr,
+    SessionState.auth => 'session.stateAuth'.tr,
+    SessionState.disconnected => 'session.stateDisconnected'.tr,
+    SessionState.failed => 'session.stateFailed'.tr,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +61,10 @@ class SessionsPage extends StatelessWidget {
             return b.createdAt.compareTo(a.createdAt);
           });
         return ListView.separated(
-          padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.lg),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.sm,
+            bottom: AppSpacing.lg,
+          ),
           itemCount: list.length,
           separatorBuilder: (_, _) => const Padding(
             padding: EdgeInsets.only(left: AppSpacing.lg),
@@ -70,45 +72,46 @@ class SessionsPage extends StatelessWidget {
           ),
           itemBuilder: (context, i) {
             final e = list[i];
-            final minutes =
-                DateTime.now().difference(e.createdAt).inMinutes;
-            return Obx(() => AppListItem(
-                  height: 64,
-                  leading: AppStatusDot(
-                    color: stateColor(context, e.state.value),
-                    size: 10,
-                  ),
-                  title: e.host.displayName,
-                  subtitle:
-                      '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${stateLabel(e.state.value)}',
-                  onTap: () => shell.openSession(e.id),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (e.state.value == SessionState.ready)
-                        AppButton(
-                          label: 'sessions.disconnect'.tr,
-                          variant: AppButtonVariant.secondary,
-                          size: AppButtonSize.sm,
-                          onPressed: () => sessions.disconnect(e),
-                        )
-                      else
-                        AppButton(
-                          label: 'sessions.reconnect'.tr,
-                          variant: AppButtonVariant.secondary,
-                          size: AppButtonSize.sm,
-                          onPressed: () => sessions.reconnect(e),
-                        ),
-                      AppIconButton(
-                        icon: AppIcons.x,
-                        size: 36,
-                        iconSize: AppIconSize.sm,
-                        tooltip: 'sessions.close'.tr,
-                        onPressed: () => sessions.close(e),
+            final minutes = DateTime.now().difference(e.createdAt).inMinutes;
+            return Obx(
+              () => AppListItem(
+                height: 64,
+                leading: AppStatusDot(
+                  color: stateColor(context, e.state.value),
+                  size: 10,
+                ),
+                title: e.host.displayName,
+                subtitle:
+                    '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${stateLabel(e.state.value)}',
+                onTap: () => shell.openSession(e.id),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (e.state.value == SessionState.ready)
+                      AppButton(
+                        label: 'sessions.disconnect'.tr,
+                        variant: AppButtonVariant.secondary,
+                        size: AppButtonSize.sm,
+                        onPressed: () => sessions.disconnect(e),
+                      )
+                    else
+                      AppButton(
+                        label: 'sessions.reconnect'.tr,
+                        variant: AppButtonVariant.secondary,
+                        size: AppButtonSize.sm,
+                        onPressed: () => sessions.reconnect(e),
                       ),
-                    ],
-                  ),
-                ));
+                    AppIconButton(
+                      icon: AppIcons.x,
+                      size: 36,
+                      iconSize: AppIconSize.sm,
+                      tooltip: 'sessions.close'.tr,
+                      onPressed: () => sessions.close(e),
+                    ),
+                  ],
+                ),
+              ),
+            );
           },
         );
       }),

@@ -60,8 +60,8 @@ abstract final class Fmt {
     final type = isLink
         ? 'l'
         : isDir
-            ? 'd'
-            : '-';
+        ? 'd'
+        : '-';
     String triplet(int shift) {
       final v = (mode >> shift) & 7;
       return '${v & 4 != 0 ? 'r' : '-'}${v & 2 != 0 ? 'w' : '-'}${v & 1 != 0 ? 'x' : '-'}';

@@ -3,55 +3,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:winssh/ui/theme.dart';
 import 'package:winssh/ui/tokens.dart';
 
-/// 设计 token 精确值回归（design-v1.md §7.2 / §7.4）：
-/// 颜色只允许出现在 token，此处钉死 hex，防止实现漂移。
+/// 设计 token 精确值回归：颜色只允许出现在 token，此处钉死 hex，防止实现漂移。
+/// 全 App 采用 liquid glass 原生默认 → token 为 iOS 系统默认色（systemBlue /
+/// systemGroupedBackground / label / separator / systemRed·Green·Orange）。
 void main() {
-  test('light tokens match design §7.2', () {
+  test('light tokens are the iOS system palette', () {
     const t = AppTokens.light;
-    expect(t.background, const Color(0xFFF8FAFC));
-    expect(t.foreground, const Color(0xFF0F172A));
-    expect(t.card, const Color(0xFFFFFFFF));
+    expect(t.background, const Color(0xFFF2F2F7)); // systemGroupedBackground
+    expect(t.foreground, const Color(0xFF000000)); // label
+    expect(t.card, const Color(0xFFFFFFFF)); // secondarySystemGroupedBackground
     expect(t.popover, const Color(0xFFFFFFFF));
-    expect(t.primary, const Color(0xFF3B82F6));
+    expect(t.primary, const Color(0xFF007AFF)); // systemBlue
     expect(t.primaryForeground, const Color(0xFFFFFFFF));
-    expect(t.secondary, const Color(0xFFF1F5F9));
-    expect(t.muted, const Color(0xFFF1F5F9));
-    expect(t.mutedForeground, const Color(0xFF64748B));
-    expect(t.accent, const Color(0xFFEFF6FF));
-    expect(t.destructive, const Color(0xFFDC2626));
-    expect(t.border, const Color(0xFFE2E8F0));
-    expect(t.input, const Color(0xFFE2E8F0));
-    expect(t.ring, const Color(0xFF3B82F6));
-    expect(t.success, const Color(0xFF16A34A));
-    expect(t.warning, const Color(0xFFD97706));
+    expect(t.secondary, const Color(0xFFE5E5EA)); // systemGray5
+    expect(t.muted, const Color(0xFFF2F2F7)); // systemGray6
+    expect(t.mutedForeground, const Color(0x993C3C43)); // secondaryLabel
+    expect(t.accent, const Color(0x1A007AFF)); // systemBlue 10%
+    expect(t.destructive, const Color(0xFFFF3B30)); // systemRed
+    expect(t.border, const Color(0x493C3C43)); // separator
+    expect(t.input, const Color(0x493C3C43));
+    expect(t.ring, const Color(0xFF007AFF));
+    expect(t.success, const Color(0xFF34C759)); // systemGreen
+    expect(t.warning, const Color(0xFFFF9500)); // systemOrange
   });
 
-  test('dark tokens match design §7.2', () {
+  test('dark tokens are the iOS system palette', () {
     const t = AppTokens.dark;
-    expect(t.background, const Color(0xFF0A1122));
-    expect(t.foreground, const Color(0xFFF1F5F9));
-    expect(t.card, const Color(0xFF101A30));
-    expect(t.popover, const Color(0xFF16223C));
-    expect(t.primary, const Color(0xFF38BDF8));
-    expect(t.primaryForeground, const Color(0xFF082F49));
-    expect(t.secondary, const Color(0xFF1B2740));
-    expect(t.muted, const Color(0xFF1B2740));
-    expect(t.mutedForeground, const Color(0xFF94A3B8));
-    expect(t.accent, const Color(0xFF1E2A4A));
-    expect(t.destructive, const Color(0xFFF87171));
-    expect(t.destructiveForeground, const Color(0xFF450A0A));
-    expect(t.border, const Color(0x1AFFFFFF));
-    expect(t.input, const Color(0x26FFFFFF));
-    expect(t.ring, const Color(0xFF38BDF8));
-    expect(t.success, const Color(0xFF4ADE80));
-    expect(t.warning, const Color(0xFFFBBF24));
+    expect(t.background, const Color(0xFF000000)); // systemGroupedBackground
+    expect(t.foreground, const Color(0xFFFFFFFF)); // label
+    expect(t.card, const Color(0xFF1C1C1E)); // secondarySystemGroupedBackground
+    expect(t.popover, const Color(0xFF2C2C2E));
+    expect(t.primary, const Color(0xFF0A84FF)); // systemBlue (dark)
+    expect(t.primaryForeground, const Color(0xFFFFFFFF));
+    expect(t.secondary, const Color(0xFF2C2C2E)); // systemGray5
+    expect(t.muted, const Color(0xFF1C1C1E)); // systemGray6
+    expect(t.mutedForeground, const Color(0x99EBEBF5)); // secondaryLabel
+    expect(t.accent, const Color(0x260A84FF)); // systemBlue 15%
+    expect(t.destructive, const Color(0xFFFF453A)); // systemRed (dark)
+    expect(t.destructiveForeground, const Color(0xFFFFFFFF));
+    expect(t.border, const Color(0x99545458)); // separator
+    expect(t.input, const Color(0x99545458));
+    expect(t.ring, const Color(0xFF0A84FF));
+    expect(t.success, const Color(0xFF30D158)); // systemGreen (dark)
+    expect(t.warning, const Color(0xFFFF9F0A)); // systemOrange (dark)
   });
 
   test('terminal surface is always dark in both appearances (§7.4)', () {
     expect(AppTokens.light.terminalBg, AppTokens.dark.terminalBg);
     expect(AppTokens.light.terminalFg, AppTokens.dark.terminalFg);
-    expect(AppTokens.light.terminalBg, const Color(0xFF050B18));
-    expect(AppTokens.light.terminalFg, const Color(0xFFD6D9E0));
+    expect(AppTokens.light.terminalBg, const Color(0xFF000000));
+    expect(AppTokens.light.terminalFg, const Color(0xFFE5E5E5));
   });
 
   test('ANSI 16 colors are the VS Code palette (CLAUDE.md hard rule)', () {
@@ -71,14 +72,6 @@ void main() {
     expect(TerminalPalette.brightMagenta, const Color(0xFFD670D6));
     expect(TerminalPalette.brightCyan, const Color(0xFF29B8DB));
     expect(TerminalPalette.brightWhite, const Color(0xFFFFFFFF));
-  });
-
-  test('brand gradient is the logo neon sweep', () {
-    expect(AppTokens.brandGradient, const [
-      Color(0xFF38BDF8),
-      Color(0xFF3B82F6),
-      Color(0xFF8B5CF6),
-    ]);
   });
 
   test('scale tokens: spacing / radius / font size / breakpoint', () {
@@ -107,14 +100,17 @@ void main() {
     expect(AppBreakpoints.regular, 600);
   });
 
-  test('both themes embed Inter with Noto Sans SC fallback (§7.0)', () {
+  test('both themes inherit the platform system font (no embedded Inter/Noto)', () {
     for (final b in Brightness.values) {
       final theme = buildAppTheme(b);
-      expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
+      final platformDefault = ThemeData(brightness: b, useMaterial3: true);
+      // 不注入内嵌品牌字体：正文 fontFamily 与平台默认一致
+      // （iOS/macOS = SF Pro，Android = Roboto，即系统字体；用户已接受平台回退）。
       expect(
-        theme.textTheme.bodyMedium?.fontFamilyFallback,
-        contains('Noto Sans SC'),
+        theme.textTheme.bodyMedium?.fontFamily,
+        platformDefault.textTheme.bodyMedium?.fontFamily,
       );
+      expect(theme.textTheme.bodyMedium?.fontFamily, isNot('Inter'));
       expect(theme.extension<AppTokens>(), isNotNull);
     }
   });

@@ -103,10 +103,26 @@ class KeyBar extends StatelessWidget {
               onTap: controller.toggleAlt,
             ),
             const _Gap(),
-            _RepeatKeyCap(icon: AppIcons.arrowLeft, data: '\x1b[D', onSend: onSend),
-            _RepeatKeyCap(icon: AppIcons.arrowDown, data: '\x1b[B', onSend: onSend),
-            _RepeatKeyCap(icon: AppIcons.arrowUp, data: '\x1b[A', onSend: onSend),
-            _RepeatKeyCap(icon: AppIcons.arrowRight, data: '\x1b[C', onSend: onSend),
+            _RepeatKeyCap(
+              icon: AppIcons.arrowLeft,
+              data: '\x1b[D',
+              onSend: onSend,
+            ),
+            _RepeatKeyCap(
+              icon: AppIcons.arrowDown,
+              data: '\x1b[B',
+              onSend: onSend,
+            ),
+            _RepeatKeyCap(
+              icon: AppIcons.arrowUp,
+              data: '\x1b[A',
+              onSend: onSend,
+            ),
+            _RepeatKeyCap(
+              icon: AppIcons.arrowRight,
+              data: '\x1b[C',
+              onSend: onSend,
+            ),
             const _Gap(),
             _KeyCap(label: '|', onTap: () => onSend('|')),
             _KeyCap(label: '~', onTap: () => onSend('~')),
@@ -265,7 +281,9 @@ class _RepeatKeyCapState extends State<_RepeatKeyCap> {
           borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: t.border),
         ),
-        child: Center(child: AppIcon(widget.icon, size: 16, color: t.foreground)),
+        child: Center(
+          child: AppIcon(widget.icon, size: 16, color: t.foreground),
+        ),
       ),
     );
   }

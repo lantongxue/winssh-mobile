@@ -19,74 +19,74 @@ import 'welcome_page.dart';
 
 /// 主机 tab 栈：hosts → host-edit / session → sftp → transfers。
 List<GetPage> hostTabPages() => [
-      GetPage(name: Routes.hosts, page: () => const HostsPage()),
-      _hostEditPage(),
-      _sessionPage(),
-      _sftpPage(),
-      _transfersPage(),
-    ];
+  GetPage(name: Routes.hosts, page: () => const HostsPage()),
+  _hostEditPage(),
+  _sessionPage(),
+  _sftpPage(),
+  _transfersPage(),
+];
 
 /// 会话 tab 栈：sessions → session → sftp → transfers。
 List<GetPage> sessionTabPages() => [
-      GetPage(name: Routes.sessions, page: () => const SessionsPage()),
-      _sessionPage(),
-      _sftpPage(),
-      _transfersPage(),
-    ];
+  GetPage(name: Routes.sessions, page: () => const SessionsPage()),
+  _sessionPage(),
+  _sftpPage(),
+  _transfersPage(),
+];
 
 /// 设置 tab 栈：settings → 各子页。
 List<GetPage> settingsTabPages() => [
-      GetPage(name: Routes.settings, page: () => const SettingsPage()),
-      GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
-      GetPage(name: Routes.keys, page: () => const KeysPage()),
-      GetPage(name: Routes.backup, page: () => const BackupPage()),
-      GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
-      GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
-      GetPage(name: Routes.about, page: () => const AboutPage()),
-      GetPage(name: Routes.gallery, page: () => const GalleryPage()),
-    ];
+  GetPage(name: Routes.settings, page: () => const SettingsPage()),
+  GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
+  GetPage(name: Routes.keys, page: () => const KeysPage()),
+  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
+  GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
+  GetPage(name: Routes.about, page: () => const AboutPage()),
+  GetPage(name: Routes.gallery, page: () => const GalleryPage()),
+];
 
 /// 常规壳内容栏栈（§4.1）。
 List<GetPage> contentPages() => [
-      GetPage(name: Routes.welcome, page: () => const WelcomePage()),
-      _sessionPage(),
-      _sftpPage(),
-      _hostEditPage(),
-      _transfersPage(),
-      GetPage(name: Routes.sessions, page: () => const SessionsPage()),
-      GetPage(name: Routes.settings, page: () => const SettingsPage()),
-      GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
-      GetPage(name: Routes.keys, page: () => const KeysPage()),
-      GetPage(name: Routes.backup, page: () => const BackupPage()),
-      GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
-      GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
-      GetPage(name: Routes.about, page: () => const AboutPage()),
-      GetPage(name: Routes.gallery, page: () => const GalleryPage()),
-    ];
+  GetPage(name: Routes.welcome, page: () => const WelcomePage()),
+  _sessionPage(),
+  _sftpPage(),
+  _hostEditPage(),
+  _transfersPage(),
+  GetPage(name: Routes.sessions, page: () => const SessionsPage()),
+  GetPage(name: Routes.settings, page: () => const SettingsPage()),
+  GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
+  GetPage(name: Routes.keys, page: () => const KeysPage()),
+  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
+  GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
+  GetPage(name: Routes.about, page: () => const AboutPage()),
+  GetPage(name: Routes.gallery, page: () => const GalleryPage()),
+];
 
 GetPage _hostEditPage() => GetPage(
-      name: Routes.hostEdit,
-      page: () => const HostEditPage(),
-      binding: BindingsBuilder(() {
-        Get.lazyPut(() => HostEditController());
-      }),
-    );
+  name: Routes.hostEdit,
+  page: () => const HostEditPage(),
+  binding: BindingsBuilder(() {
+    Get.lazyPut(() => HostEditController());
+  }),
+);
 
 GetPage _sessionPage() => GetPage(
-      name: Routes.session,
-      page: () => const TerminalPage(),
-      binding: BindingsBuilder(() {
-        Get.lazyPut(() => TerminalController());
-      }),
-    );
+  name: Routes.session,
+  page: () => const TerminalPage(),
+  binding: BindingsBuilder(() {
+    Get.lazyPut(() => TerminalController());
+  }),
+);
 
 GetPage _sftpPage() => GetPage(
-      name: Routes.sftp,
-      page: () => const SftpPage(),
-      binding: BindingsBuilder(() {
-        Get.lazyPut(() => SftpController());
-      }),
-    );
+  name: Routes.sftp,
+  page: () => const SftpPage(),
+  binding: BindingsBuilder(() {
+    Get.lazyPut(() => SftpController());
+  }),
+);
 
 GetPage _transfersPage() =>
     GetPage(name: Routes.transfers, page: () => const TransfersPage());

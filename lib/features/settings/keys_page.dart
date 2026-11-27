@@ -50,10 +50,7 @@ class _KeysPageState extends State<KeysPage> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     try {
-      await _api.importKey(
-        file.name,
-        utf8.decode(bytes, allowMalformed: true),
-      );
+      await _api.importKey(file.name, utf8.decode(bytes, allowMalformed: true));
       AppToast.success('keys.imported'.tr);
       await _load();
     } catch (_) {
@@ -123,56 +120,51 @@ class _KeysPageState extends State<KeysPage> {
       body: _loading
           ? const Center(child: AppSpinner())
           : _entries.isEmpty
-              ? AppEmpty(
-                  icon: AppIcons.key,
-                  title: 'keys.empty'.tr,
-                  message: 'keys.emptyMessage'.tr,
-                  actionLabel: 'keys.import'.tr,
-                  onAction: _import,
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  itemCount: _entries.length,
-                  separatorBuilder: (_, _) => const Padding(
-                    padding: EdgeInsets.only(left: AppSpacing.lg),
-                    child: Divider(height: 1),
+          ? AppEmpty(
+              icon: AppIcons.key,
+              title: 'keys.empty'.tr,
+              message: 'keys.emptyMessage'.tr,
+              actionLabel: 'keys.import'.tr,
+              onAction: _import,
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+              itemCount: _entries.length,
+              separatorBuilder: (_, _) => const Padding(
+                padding: EdgeInsets.only(left: AppSpacing.lg),
+                child: Divider(height: 1),
+              ),
+              itemBuilder: (context, i) {
+                final e = _entries[i];
+                return Builder(
+                  builder: (itemContext) => AppListItem(
+                    height: 64,
+                    leading: AppIcon(AppIcons.key, color: t.mutedForeground),
+                    title: e.name,
+                    subtitleWidget: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.algorithm,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                          e.fingerprint,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: AppFontSize.caption,
+                              ),
+                        ),
+                      ],
+                    ),
+                    onTap: () => _menu(itemContext, e),
+                    onLongPress: () => _menu(itemContext, e),
                   ),
-                  itemBuilder: (context, i) {
-                    final e = _entries[i];
-                    return Builder(
-                      builder: (itemContext) => AppListItem(
-                        height: 64,
-                        leading: AppIcon(
-                          AppIcons.key,
-                          color: t.mutedForeground,
-                        ),
-                        title: e.name,
-                        subtitleWidget: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              e.algorithm,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            Text(
-                              e.fingerprint,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(
-                                    fontFamily: 'JetBrains Mono',
-                                    fontSize: AppFontSize.caption,
-                                  ),
-                            ),
-                          ],
-                        ),
-                        onTap: () => _menu(itemContext, e),
-                        onLongPress: () => _menu(itemContext, e),
-                      ),
-                    );
-                  },
-                ),
+                );
+              },
+            ),
     );
   }
 }

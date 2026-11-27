@@ -283,7 +283,6 @@ class TerminalController extends GetxController {
               'root@prod-web-01:~# systemctl status nginx',
               style: TextStyle(
                 fontFamily: 'JetBrains Mono',
-                fontFamilyFallback: const ['Noto Sans SC'],
                 fontSize: settings.terminalFontSize.value,
                 color: context.tokens.foreground,
               ),
