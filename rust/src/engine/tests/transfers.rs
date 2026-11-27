@@ -103,13 +103,15 @@ async fn two_parallel_gate_and_cancel_promotes_queued() {
     init_engine(dir.path()).await;
     let root = dir.path().join("root");
     std::fs::create_dir_all(&root).unwrap();
+    // 传输窗口必须远大于观测间隔：1MB × 150ms/read（即便客户端单次大读
+    // 也至少 150ms），避免「等到 b Running 时 a 已 Done 释放槽位」的时序前提。
     for name in ["a.bin", "b.bin", "c.bin"] {
-        std::fs::write(root.join(name), vec![7u8; 256 * 1024]).unwrap();
+        std::fs::write(root.join(name), vec![7u8; 1024 * 1024]).unwrap();
     }
 
     let server = TestServer::start(ServerOpts {
         sftp_root: Some(root.clone()),
-        read_delay: Some(Duration::from_millis(40)),
+        read_delay: Some(Duration::from_millis(150)),
         ..Default::default()
     })
     .await;
@@ -129,18 +131,47 @@ async fn two_parallel_gate_and_cancel_promotes_queued() {
     }
 
     // 前两个 Running，第三个必须仍在排队（§5.6 同连接 2 并行）。
+    // 三态取自同一份快照：断言的是「a、b 同时在跑的瞬间 c 在排队」，
+    // 而非依赖两次 wait_state 之间的外部时序。
     wait_state(&mut progress, &ids[0], TransferState::Running, 10000).await;
     wait_state(&mut progress, &ids[1], TransferState::Running, 10000).await;
     let snapshot = engine().transfers.list();
+    let first = snapshot.iter().find(|t| t.id == ids[0]).unwrap();
+    let second = snapshot.iter().find(|t| t.id == ids[1]).unwrap();
     let third = snapshot.iter().find(|t| t.id == ids[2]).unwrap();
+    assert_eq!(first.state, TransferState::Running, "观测窗口内 a 必须仍在跑");
+    assert_eq!(second.state, TransferState::Running, "观测窗口内 b 必须仍在跑");
     assert_eq!(third.state, TransferState::Queued, "第三个任务必须排队");
 
     // 取消第一个 → 第三个顶上。
     engine().transfers.cancel(&ids[0]);
     wait_state(&mut progress, &ids[0], TransferState::Cancelled, 10000).await;
     wait_state(&mut progress, &ids[2], TransferState::Running, 10000).await;
-    wait_state(&mut progress, &ids[1], TransferState::Done, 20000).await;
-    wait_state(&mut progress, &ids[2], TransferState::Done, 20000).await;
+    // b、c 几乎同时开跑（取消发生得很早），完成顺序不定；wait_state 会丢弃
+    // 其他 id 的事件，先后死等两个 Done 会把先到的那个丢掉。先从快照取
+    // 已 Done 的（覆盖事件已被前面 wait_state 消费的情形），再单循环收齐其余。
+    let tail = engine().transfers.list();
+    let mut b_done = tail
+        .iter()
+        .any(|t| t.id == ids[1] && t.state == TransferState::Done);
+    let mut c_done = tail
+        .iter()
+        .any(|t| t.id == ids[2] && t.state == TransferState::Done);
+    let deadline = Instant::now() + Duration::from_millis(30000);
+    while !(b_done && c_done) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let event = tokio::time::timeout(remaining, progress.recv())
+            .await
+            .expect("等待 b/c Done 超时")
+            .expect("进度流关闭");
+        if event.state == TransferState::Done {
+            if event.id == ids[1] {
+                b_done = true;
+            } else if event.id == ids[2] {
+                c_done = true;
+            }
+        }
+    }
     session.dispose();
 }
 
