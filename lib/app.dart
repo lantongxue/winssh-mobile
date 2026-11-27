@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 
 import 'l10n/translations.dart';
@@ -10,32 +11,39 @@ import 'ui/theme.dart';
 
 /// GetMaterialApp：GetX 承担路由 / DI / 状态 / i18n。
 /// 主题双端同源（§7.0）；外观默认跟随系统，设置页可强制。
+/// LiquidGlassWidgets.wrap 在此提供玻璃主题（GlassTheme）与明暗桥接，
+/// 使所有页面 / 测试入口共享同一 liquid glass 设计语言。
 class WinSshApp extends StatelessWidget {
   const WinSshApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: 'WinSSH Pro',
-      debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(Brightness.light),
-      darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      translations: AppTranslations(),
-      locale: Get.deviceLocale,
-      fallbackLocale: const Locale('en'),
-      supportedLocales: const [Locale('zh'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        // xterm fork 的选择工具条走 material_ui 本地化（与 SDK 版并存）。
-        mui.GlobalMaterialLocalizations.delegate,
-      ],
-      initialRoute: Routes.root,
-      getPages: rootPages(),
-      defaultTransition: Transition.cupertino,
-      popGesture: true,
+    return LiquidGlassWidgets.wrap(
+      theme: buildGlassTheme(),
+      // 玻璃明暗跟随 App 主题（GetMaterialApp themeMode），而非仅 OS。
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: GetMaterialApp(
+        title: 'WinSSH Pro',
+        debugShowCheckedModeBanner: false,
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
+        translations: AppTranslations(),
+        locale: Get.deviceLocale,
+        fallbackLocale: const Locale('en'),
+        supportedLocales: const [Locale('zh'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          // xterm fork 的选择工具条走 material_ui 本地化（与 SDK 版并存）。
+          mui.GlobalMaterialLocalizations.delegate,
+        ],
+        initialRoute: Routes.root,
+        getPages: rootPages(),
+        defaultTransition: Transition.cupertino,
+        popGesture: true,
+      ),
     );
   }
 }

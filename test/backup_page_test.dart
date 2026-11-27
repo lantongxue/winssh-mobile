@@ -4,12 +4,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
 import 'package:winssh/features/settings/backup_page.dart';
 import 'package:winssh/l10n/translations.dart';
 import 'package:winssh/engine/api.dart';
-import 'package:winssh/engine/mock/mock_native.dart';
+import 'package:winssh/engine/stub_engine.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/settings_controller.dart';
 import 'package:winssh/ui/theme.dart';
@@ -20,12 +21,12 @@ import 'package:winssh/ui/theme.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockEngineApi native;
+  late StubEngine native;
   late _FakeBackupApi backup;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    native = await MockEngineApi.create();
+    native = StubEngine();
     backup = _FakeBackupApi();
     Engine.register(_FakeNative(native, backup));
     Get.testMode = true;
@@ -37,13 +38,17 @@ void main() {
   // pumpAndSettle 不会收敛）。
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslations(),
-        locale: const Locale('zh'),
-        fallbackLocale: const Locale('en'),
-        theme: buildAppTheme(Brightness.light),
-        home: BackupPage(
-          pickFile: () async => _TestFile('/tmp/backup.wspbak'),
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh'),
+          fallbackLocale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
+          home: BackupPage(
+            pickFile: () async => _TestFile('/tmp/backup.wspbak'),
+          ),
         ),
       ),
     );
@@ -66,8 +71,8 @@ void main() {
 
   // 页面导出区还有一个密码框：只取对话框里的那个。
   final dialogField = find.descendant(
-    of: find.byType(AlertDialog),
-    matching: find.byType(TextField),
+    of: find.byType(Dialog),
+    matching: find.byType(EditableText),
   );
 
   testWidgets('加密导入：错口令内联重试，确认后带密码恢复并刷新主机列表', (tester) async {
@@ -153,7 +158,7 @@ void main() {
   testWidgets('带密码导出：跳过明文引导', (tester) async {
     await pumpPage(tester);
 
-    await tester.enterText(find.byType(TextField), 'pw');
+    await tester.enterText(find.byType(EditableText), 'pw');
     await tapAndSettle(tester, '导出并分享');
 
     expect(find.text('明文导出？'), findsNothing);
@@ -161,11 +166,11 @@ void main() {
   });
 }
 
-/// 只替换 backup 面，其余委托 mock（hosts/settings 供恢复后刷新走真契约）。
+/// 只替换 backup 面，其余委托占位引擎（hosts/settings 供恢复后刷新走真契约）。
 class _FakeNative implements EngineApi {
   _FakeNative(this._inner, this.backup);
 
-  final MockEngineApi _inner;
+  final StubEngine _inner;
 
   @override
   final BackupApi backup;

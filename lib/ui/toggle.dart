@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/Switch：自绘统一开关（§7.0），ON = primary，双端同一观感。
+/// ui/Switch：liquid glass 开关（GlassSwitch），ON = primary，双端同一观感。
+/// 弹簧跳转动效；玻璃瞬态（仅拨动时），可安全置于实色分组行内。
 class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, this.onChanged});
 
@@ -15,54 +17,15 @@ class AppSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final duration = AppMotion.of(context, AppMotion.fast);
-    return Semantics(
-      toggled: value,
-      enabled: onChanged != null,
-      child: GestureDetector(
-        onTap: onChanged == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick();
-                onChanged!(!value);
-              },
-        child: AnimatedContainer(
-          duration: duration,
-          curve: Curves.easeOutCubic,
-          width: 51,
-          height: 31,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: value ? t.primary : t.input,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-          ),
-          child: AnimatedAlign(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: 27,
-              height: 27,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.15),
-                    blurRadius: 3,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return GlassSwitch(
+      value: value,
+      onChanged: onChanged,
+      activeColor: t.primary,
     );
   }
 }
 
-/// ui/Checkbox：自绘统一勾选框。
+/// ui/Checkbox：自绘统一勾选框（token 驱动，实色内容控件）。
 class AppCheckbox extends StatelessWidget {
   const AppCheckbox({super.key, required this.value, this.onChanged});
 
@@ -90,17 +53,10 @@ class AppCheckbox extends StatelessWidget {
           decoration: BoxDecoration(
             color: value ? t.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(
-              color: value ? t.primary : t.input,
-              width: 1.5,
-            ),
+            border: Border.all(color: value ? t.primary : t.input, width: 1.5),
           ),
           child: value
-              ? AppIcon(
-                  AppIcons.check,
-                  size: 14,
-                  color: t.primaryForeground,
-                )
+              ? AppIcon(AppIcons.check, size: 14, color: t.primaryForeground)
               : null,
         ),
       ),
@@ -123,9 +79,9 @@ class AppCheckboxLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Row(
@@ -135,9 +91,8 @@ class AppCheckboxLabel extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: context.tokens.foreground,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: context.tokens.foreground),
               ),
             ),
           ],

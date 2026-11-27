@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'tokens.dart';
 
-/// ui/ListItem：主文本 + 次文本 + 尾随件，selected / 触摸态（§7.5）。
-/// 行高手机 56–64 / 平板 48–56（§7.3），由调用方按形态传 [height]。
+/// ui/ListItem：liquid glass 分组行（GlassListTile），主文本 + 次文本 + 尾随件，
+/// selected / 触摸态（§7.5）。在实色分组面内共享父层，零额外着色器开销。
 class AppListItem extends StatelessWidget {
   const AppListItem({
     super.key,
@@ -34,61 +35,30 @@ class AppListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      button: onTap != null,
-      selected: selected,
-      label: title,
-      child: Material(
-        color: selected ? t.accent : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          splashColor: t.accent,
-          highlightColor: t.accent,
-          child: Container(
-            constraints: BoxConstraints(minHeight: height),
-            padding: padding,
-            child: Row(
-              children: [
-                if (leading != null) ...[
-                  leading!,
-                  const SizedBox(width: AppSpacing.md),
-                ],
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      titleWidget ??
-                          Text(
-                            title,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                      if (subtitleWidget != null)
-                        subtitleWidget!
-                      else if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-                if (trailing != null) ...[
-                  const SizedBox(width: AppSpacing.md),
-                  trailing!,
-                ],
-              ],
-            ),
+    return GlassListTile(
+      leading: leading,
+      title:
+          titleWidget ??
+          Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
           ),
-        ),
-      ),
+      subtitle:
+          subtitleWidget ??
+          (subtitle != null
+              ? Text(
+                  subtitle!,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall,
+                )
+              : null),
+      trailing: trailing,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      contentPadding: padding,
+      isSelected: selected,
     );
   }
 }

@@ -55,12 +55,12 @@ dependencies:
   # WebDAV 远程备份（design §6.5：webdav_client_plus 替代手写协议）
   webdav_client_plus: ^3.0.0
 
-  # 悬浮底部导航栏（Glass surface 样式）
-  flutter_floating_bottom_bar: ^3.2.0
-
   # 终端 VT 组件：自维护 vendored fork（design R12，ServerBox 式）
   xterm:
     path: third_party/xterm
+
+  # Liquid Glass 设计语言（design §7.0）：iOS 26/27 玻璃组件，双端同源渲染
+  liquid_glass_widgets: ^1.22.0
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'feedback.dart';
 import 'icon.dart';
@@ -9,7 +10,8 @@ enum AppButtonVariant { primary, secondary, ghost, outline, danger }
 enum AppButtonSize { sm, md }
 
 /// ui/Button（§7.5）：primary / secondary / ghost / outline / danger，
-/// sm / md，loading / disabled。双端同一自绘包壳。
+/// sm / md，loading / disabled。liquid glass 设计语言：实色按钮井
+/// （GlassContainer.card + solid），双端同一观感，token 驱动配色。
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -39,16 +41,8 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.primary => (t.primary, t.primaryForeground, null),
       AppButtonVariant.secondary => (t.secondary, t.foreground, null),
       AppButtonVariant.ghost => (Colors.transparent, t.foreground, null),
-      AppButtonVariant.outline => (
-          Colors.transparent,
-          t.foreground,
-          t.input
-        ),
-      AppButtonVariant.danger => (
-          t.destructive,
-          t.destructiveForeground,
-          null
-        ),
+      AppButtonVariant.outline => (Colors.transparent, t.foreground, t.input),
+      AppButtonVariant.danger => (t.destructive, t.destructiveForeground, null),
     };
     final enabled = !disabled && !loading && onPressed != null;
     final height = size == AppButtonSize.md ? 44.0 : 36.0;
@@ -79,30 +73,35 @@ class AppButton extends StatelessWidget {
       ],
     );
 
+    Widget surface = GlassContainer.card(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      color: bg,
+      height: height,
+      width: expanded ? double.infinity : null,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    if (border != null) {
+      surface = Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: surface,
+      );
+    }
+
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: Semantics(
         button: true,
         enabled: enabled,
         label: label,
-        child: Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: InkWell(
-            onTap: enabled ? onPressed : null,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            splashColor: fg.withValues(alpha: 0.08),
-            highlightColor: fg.withValues(alpha: 0.05),
-            child: Container(
-              height: height,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: border == null ? null : Border.all(color: border),
-              ),
-              child: child,
-            ),
-          ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled ? onPressed : null,
+          child: surface,
         ),
       ),
     );

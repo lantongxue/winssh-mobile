@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/features/settings/backup_sync_page.dart';
 import 'package:winssh/l10n/translations.dart';
@@ -34,12 +35,16 @@ void main() {
   // pumpAndSettle 不会收敛）。
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      GetMaterialApp(
-        translations: AppTranslations(),
-        locale: const Locale('zh'),
-        fallbackLocale: const Locale('en'),
-        theme: buildAppTheme(Brightness.light),
-        home: const BackupSyncPage(),
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh'),
+          fallbackLocale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light),
+          home: const BackupSyncPage(),
+        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));
@@ -74,8 +79,8 @@ void main() {
 
   // 页面表单有多个输入框：只取对话框里的那个。
   final dialogField = find.descendant(
-    of: find.byType(AlertDialog),
-    matching: find.byType(TextField),
+    of: find.byType(Dialog),
+    matching: find.byType(EditableText),
   );
 
   testWidgets('载入配置：WebDAV 字段与上次备份状态展示', (tester) async {
@@ -226,10 +231,7 @@ void main() {
     expect(sync.saved.last.s3.preset, 'aliyun');
     expect(sync.saved.last.s3.endpoint, 'https://oss-cn-hangzhou.aliyuncs.com');
     expect(sync.saved.last.s3.pathStyle, isFalse);
-    expect(
-      find.text('https://oss-cn-hangzhou.aliyuncs.com'),
-      findsOneWidget,
-    );
+    expect(find.text('https://oss-cn-hangzhou.aliyuncs.com'), findsOneWidget);
   });
 }
 

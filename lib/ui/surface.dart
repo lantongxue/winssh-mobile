@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'tokens.dart';
 
-/// ui/Surface / Card：card token 面（§7.5）。
+/// ui/Surface / Card：liquid glass 设计语言下的内容卡（§7.5）。
+/// 内容卡用实色面（GlassContainer.card + solid）保证可读性——玻璃归导航/浮层，
+/// 密集内容保实色（库设计指引 / iOS 26 inset-grouped）。[color] 非空时作 tint。
 class AppSurface extends StatelessWidget {
   const AppSurface({
     super.key,
@@ -23,21 +26,17 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Container(
+    return GlassContainer.card(
+      surfaceStyle: GlassSurfaceStyle.solid,
       padding: padding,
+      color: color,
       clipBehavior: clip ? Clip.antiAlias : Clip.none,
-      decoration: BoxDecoration(
-        color: color ?? t.card,
-        borderRadius: BorderRadius.circular(radius),
-        border: bordered ? Border.all(color: t.border) : null,
-      ),
       child: child,
     );
   }
 }
 
-/// 设置页分组面：统一分组样式（§5.8，非平台原生分组控件），行间内缩分隔线。
+/// 设置页分组面：liquid glass 分组（§5.8），实色面 + 自动内缩分隔线。
 class AppGroup extends StatelessWidget {
   const AppGroup({super.key, required this.children, this.title});
 
@@ -46,43 +45,24 @@ class AppGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Text(
-              title!.toUpperCase(),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
+    return GlassGroupedSection(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      dividerIndent: AppSpacing.lg,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      header: title == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.xs,
+                bottom: AppSpacing.sm,
+              ),
+              child: Text(
+                title!.toUpperCase(),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6),
               ),
             ),
-          ),
-        AppSurface(
-          padding: EdgeInsets.zero,
-          clip: true,
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppSpacing.lg),
-                    child: Divider(height: 1, color: t.border),
-                  ),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      ],
+      children: children,
     );
   }
 }

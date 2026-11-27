@@ -83,15 +83,25 @@ void main() {
 
   test('scale tokens: spacing / radius / font size / breakpoint', () {
     expect(
-      [AppSpacing.xs, AppSpacing.sm, AppSpacing.md,
-       AppSpacing.lg, AppSpacing.xl, AppSpacing.xxl],
+      [
+        AppSpacing.xs,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xl,
+        AppSpacing.xxl,
+      ],
       [4, 8, 12, 16, 24, 32],
     );
     expect(AppRadius.md, 8);
-    expect(AppRadius.dock, 32); // §7.5 悬浮 dock 胶囊规格
     expect(
-      [AppFontSize.caption, AppFontSize.secondary, AppFontSize.body,
-       AppFontSize.title, AppFontSize.largeTitle],
+      [
+        AppFontSize.caption,
+        AppFontSize.secondary,
+        AppFontSize.body,
+        AppFontSize.title,
+        AppFontSize.largeTitle,
+      ],
       [11, 13, 15, 17, 22],
     );
     expect(AppBreakpoints.regular, 600);
@@ -110,9 +120,13 @@ void main() {
   });
 
   test('AppTokens lerp endpoints are identity', () {
-    expect(AppTokens.light.lerp(AppTokens.dark, 0).background,
-        AppTokens.light.background);
-    expect(AppTokens.light.lerp(AppTokens.dark, 1).background,
-        AppTokens.dark.background);
+    expect(
+      AppTokens.light.lerp(AppTokens.dark, 0).background,
+      AppTokens.light.background,
+    );
+    expect(
+      AppTokens.light.lerp(AppTokens.dark, 1).background,
+      AppTokens.dark.background,
+    );
   });
 }

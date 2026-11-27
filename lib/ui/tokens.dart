@@ -51,53 +51,53 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// 品牌签名渐变（仅 logo / 品牌时刻，日常控件一律实色）。
   static const List<Color> brandGradient = [
-    Color(0xFF38BDF8),
-    Color(0xFF3B82F6),
-    Color(0xFF8B5CF6),
+    Color(0xFF2DBFA6),
+    Color(0xFF26A69A),
+    Color(0xFF7C6FCF),
   ];
 
   static const AppTokens light = AppTokens(
-    background: Color(0xFFF8FAFC),
-    foreground: Color(0xFF0F172A),
+    background: Color(0xFFF7F8F6), // 微暖灰白，不冷
+    foreground: Color(0xFF1C1E1A), // 暖近黑
     card: Color(0xFFFFFFFF),
     popover: Color(0xFFFFFFFF),
-    primary: Color(0xFF3B82F6),
+    primary: Color(0xFF1A8A78), // 深青绿：护眼、低饱和、高可读
     primaryForeground: Color(0xFFFFFFFF),
-    secondary: Color(0xFFF1F5F9),
-    muted: Color(0xFFF1F5F9),
-    mutedForeground: Color(0xFF64748B),
-    accent: Color(0xFFEFF6FF),
-    destructive: Color(0xFFDC2626),
+    secondary: Color(0xFFF0F2EE), // 暖浅灰
+    muted: Color(0xFFF0F2EE),
+    mutedForeground: Color(0xFF6B7066), // 暖中灰
+    accent: Color(0xFFE8F5F1), // 青绿微染
+    destructive: Color(0xFFC84B4B), // 降饱和红
     destructiveForeground: Color(0xFFFFFFFF),
-    border: Color(0xFFE2E8F0),
-    input: Color(0xFFE2E8F0),
-    ring: Color(0xFF3B82F6),
-    success: Color(0xFF16A34A),
-    warning: Color(0xFFD97706),
-    terminalBg: Color(0xFF050B18),
-    terminalFg: Color(0xFFD6D9E0),
+    border: Color(0xFFE0E2DC),
+    input: Color(0xFFE0E2DC),
+    ring: Color(0xFF1A8A78),
+    success: Color(0xFF2E8B57),
+    warning: Color(0xFFCC8822),
+    terminalBg: Color(0xFF1A1B18), // 暖深灰（与 UI 同色系）
+    terminalFg: Color(0xFFD4D6CE),
   );
 
   static const AppTokens dark = AppTokens(
-    background: Color(0xFF0A1122),
-    foreground: Color(0xFFF1F5F9),
-    card: Color(0xFF101A30),
-    popover: Color(0xFF16223C),
-    primary: Color(0xFF38BDF8),
-    primaryForeground: Color(0xFF082F49),
-    secondary: Color(0xFF1B2740),
-    muted: Color(0xFF1B2740),
-    mutedForeground: Color(0xFF94A3B8),
-    accent: Color(0xFF1E2A4A),
-    destructive: Color(0xFFF87171),
-    destructiveForeground: Color(0xFF450A0A),
+    background: Color(0xFF141513), // 暖近黑（非纯黑，减眩光）
+    foreground: Color(0xFFE0E2DB), // 暖白
+    card: Color(0xFF1E201C),
+    popover: Color(0xFF282A25),
+    primary: Color(0xFF3DBFA6), // 中亮度青绿：暗色底上柔和不刺眼
+    primaryForeground: Color(0xFF0D2823),
+    secondary: Color(0xFF282A25),
+    muted: Color(0xFF282A25),
+    mutedForeground: Color(0xFF8B9088),
+    accent: Color(0xFF2A332E), // 青绿微染深色
+    destructive: Color(0xFFE06B6B),
+    destructiveForeground: Color(0xFF3A1212),
     border: Color(0x1AFFFFFF),
     input: Color(0x26FFFFFF),
-    ring: Color(0xFF38BDF8),
-    success: Color(0xFF4ADE80),
-    warning: Color(0xFFFBBF24),
-    terminalBg: Color(0xFF050B18),
-    terminalFg: Color(0xFFD6D9E0),
+    ring: Color(0xFF3DBFA6),
+    success: Color(0xFF56C788),
+    warning: Color(0xFFE0A946),
+    terminalBg: Color(0xFF1A1B18),
+    terminalFg: Color(0xFFD4D6CE),
   );
 
   static AppTokens of(BuildContext context) =>
@@ -158,16 +158,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
       card: Color.lerp(card, other.card, t)!,
       popover: Color.lerp(popover, other.popover, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
-      primaryForeground:
-          Color.lerp(primaryForeground, other.primaryForeground, t)!,
+      primaryForeground: Color.lerp(
+        primaryForeground,
+        other.primaryForeground,
+        t,
+      )!,
       secondary: Color.lerp(secondary, other.secondary, t)!,
       muted: Color.lerp(muted, other.muted, t)!,
-      mutedForeground:
-          Color.lerp(mutedForeground, other.mutedForeground, t)!,
+      mutedForeground: Color.lerp(mutedForeground, other.mutedForeground, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       destructive: Color.lerp(destructive, other.destructive, t)!,
-      destructiveForeground:
-          Color.lerp(destructiveForeground, other.destructiveForeground, t)!,
+      destructiveForeground: Color.lerp(
+        destructiveForeground,
+        other.destructiveForeground,
+        t,
+      )!,
       border: Color.lerp(border, other.border, t)!,
       input: Color.lerp(input, other.input, t)!,
       ring: Color.lerp(ring, other.ring, t)!,
@@ -190,13 +195,12 @@ abstract final class AppSpacing {
 }
 
 /// 圆角 token：基准 8（§7.2，移动端触控较桌面 6 放宽一档）；
-/// dock 胶囊 32 为 §7.5 明确规格；其余为组件派生档。
+/// 其余为组件派生档。dock 胶囊圆角由 GlassTabBar.bottom 玻璃 platter 自持。
 abstract final class AppRadius {
   static const double xs = 4;
   static const double sm = 6;
   static const double md = 8;
   static const double lg = 16;
-  static const double dock = 32;
   static const double full = 999;
 }
 

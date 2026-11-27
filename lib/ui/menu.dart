@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
@@ -22,63 +23,46 @@ class AppMenuEntry {
   final VoidCallback? onTap;
 }
 
-/// ui/Menu：统一锚定弹层菜单（长按 / 工具栏 [⋯]）。
-/// [context] 取触发控件自身（Builder 包裹），菜单锚定其左下。
+/// ui/Menu：liquid glass 锚定弹层菜单（showGlassContextMenu，瞬态玻璃 platter）。
+/// [context] 取触发控件自身（Builder 包裹），菜单锚定其全局矩形；
+/// 点选自动收起并触发 onTap，双端同一形态（长按 / 工具栏 [⋯]）。
 Future<void> showAppMenu(
   BuildContext context,
   List<AppMenuEntry> entries,
 ) async {
+  if (entries.isEmpty) return;
   final t = context.tokens;
   final box = context.findRenderObject() as RenderBox?;
-  final overlay =
-      Overlay.of(context).context.findRenderObject() as RenderBox?;
-  if (box == null || overlay == null) return;
-  final origin = box.localToGlobal(Offset(0, box.size.height), ancestor: overlay);
-  final id = await showMenu<String>(
+  if (box == null || !box.hasSize) return;
+  final targetRect = box.localToGlobal(Offset.zero) & box.size;
+  await showGlassContextMenu<void>(
     context: context,
-    position: RelativeRect.fromLTRB(
-      origin.dx,
-      origin.dy + 4,
-      overlay.size.width - origin.dx - box.size.width,
-      overlay.size.height - origin.dy,
-    ),
-    items: [
+    targetRect: targetRect,
+    menuWidth: 220,
+    actions: [
       for (final e in entries)
-        PopupMenuItem<String>(
-          value: e.id,
-          height: 44,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (e.icon != null) ...[
-                AppIcon(
+        GlassContextMenuAction(
+          icon: e.icon == null
+              ? null
+              : AppIcon(
                   e.icon!,
-                  size: 16,
+                  size: 18,
                   color: e.danger ? t.destructive : t.mutedForeground,
                 ),
-                const SizedBox(width: AppSpacing.md),
-              ],
-              Text(
-                e.label,
-                style: TextStyle(
-                  fontSize: AppFontSize.body,
-                  color: e.danger ? t.destructive : t.foreground,
-                ),
-              ),
-              if (e.checked) ...[
-                const SizedBox(width: AppSpacing.md),
-                AppIcon(AppIcons.check, size: 16, color: t.primary),
-              ],
-            ],
+          isDestructive: e.danger,
+          isSelected: e.checked,
+          trailing: e.checked
+              ? AppIcon(AppIcons.check, size: 16, color: t.primary)
+              : null,
+          onPressed: e.onTap,
+          child: Text(
+            e.label,
+            style: TextStyle(
+              fontSize: AppFontSize.body,
+              color: e.danger ? t.destructive : t.foreground,
+            ),
           ),
         ),
     ],
   );
-  if (id == null) return;
-  for (final e in entries) {
-    if (e.id == id) {
-      e.onTap?.call();
-      return;
-    }
-  }
 }

@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import 'tokens.dart';
+
+/// Liquid Glass 全局主题（§7.0 设计语言统一为 liquid glass）。
+///
+/// 采用 iOS 26 校准光学（GlassThemeData.ios26）作为玻璃基调；明暗两套由
+/// wrap 的 brightnessResolver 跟随 App 主题切换。玻璃面本身用库的中性
+/// 明暗 tint（非页面字面值），品牌色仍由 token 驱动实色控件与指示器。
+GlassThemeData buildGlassTheme() => const GlassThemeData.ios26();
 
 /// 双端同一 ThemeData（§7.0：不做 Material 3 / iOS 双轨）。
 /// Material 基件在此统一压平观感，分叉控件由 ui 层自绘。
@@ -105,9 +114,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: t.popover,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.lg),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       showDragHandle: false,
     ),
@@ -173,13 +180,44 @@ ThemeData buildAppTheme(Brightness brightness) {
   );
 }
 
+/// SDK token → material_ui Theme 桥接（Flutter 3.50 双 Material 并存）。
+///
+/// xterm fork（终端渲染 / 选择工具条）构建于 material_ui，读的是
+/// material_ui 的 Theme；本工程主体在 SDK material（GetX 路由 / 主题）。
+/// 凡包裹此类控件处，用本函数供一套同 token 的 material_ui Theme，
+/// 避免其颜色 / 字体回退 material_ui 默认观感（§7.0 双端同源、token 单源）。
+mui.ThemeData buildMuiTheme(Brightness brightness) {
+  final t = brightness == Brightness.light ? AppTokens.light : AppTokens.dark;
+  final base = brightness == Brightness.light
+      ? mui.ColorScheme.light()
+      : mui.ColorScheme.dark();
+  return mui.ThemeData(
+    brightness: brightness,
+    fontFamily: 'Inter',
+    fontFamilyFallback: const ['Noto Sans SC'],
+    colorScheme: base.copyWith(
+      primary: t.primary,
+      onPrimary: t.primaryForeground,
+      secondary: t.secondary,
+      onSecondary: t.foreground,
+      error: t.destructive,
+      onError: t.destructiveForeground,
+      surface: t.card,
+      onSurface: t.foreground,
+      onSurfaceVariant: t.mutedForeground,
+      surfaceContainer: t.card,
+      outline: t.border,
+    ),
+  );
+}
+
 /// 终端 ANSI 16 色固定 VS Code 调色板（§7.4 / CLAUDE.md），深底设计、恒深。
 /// 供 xterm TerminalTheme 使用（27 色，含搜索高亮派生）。
 abstract final class TerminalPalette {
-  static const Color background = Color(0xFF050B18); // terminal-bg token
-  static const Color foreground = Color(0xFFD6D9E0); // terminal-fg token
-  static const Color cursor = Color(0xFF38BDF8);
-  static const Color selection = Color(0x4038BDF8);
+  static const Color background = Color(0xFF1A1B18); // terminal-bg token
+  static const Color foreground = Color(0xFFD4D6CE); // terminal-fg token
+  static const Color cursor = Color(0xFF3DBFA6);
+  static const Color selection = Color(0x403DBFA6);
 
   static const Color black = Color(0xFF000000);
   static const Color red = Color(0xFFCD3131);

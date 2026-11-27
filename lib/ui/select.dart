@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'field.dart';
 import 'icon.dart';
@@ -21,7 +22,8 @@ class AppSelectOption<T> {
   final String? icon;
 }
 
-/// ui/Select：手机统一 sheet 选择（§7.0：不用平台原生 Select 弹层）。
+/// ui/Select：liquid glass 选择井（GlassPicker + solid）+ 统一 sheet 选择
+///（§7.0：不用平台原生 Select 弹层，双端同一 sheet 形态）。
 class AppSelect<T> extends StatelessWidget {
   const AppSelect({
     super.key,
@@ -84,51 +86,29 @@ class AppSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final selected = _selected;
-    return AppField(
-      label: label,
-      error: error,
-      child: Material(
-        color: t.card,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          onTap: enabled ? () => _open(context) : null,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: error != null ? t.destructive : t.input),
-            ),
-            child: Row(
-              children: [
-                if (selected?.icon != null) ...[
-                  AppIcon(
-                    selected!.icon!,
-                    size: AppIconSize.sm,
-                    color: t.mutedForeground,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                Expanded(
-                  child: Text(
-                    selected?.label ?? hint ?? '',
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: selected == null ? t.mutedForeground : t.foreground,
-                    ),
-                  ),
-                ),
-                AppIcon(
-                  AppIcons.chevronDown,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
-              ],
-            ),
-          ),
-        ),
+    Widget picker = GlassPicker(
+      value: selected?.label,
+      placeholder: hint ?? 'Select',
+      onTap: enabled ? () => _open(context) : null,
+      height: 48,
+      surfaceStyle: GlassSurfaceStyle.solid,
+      shape: const LiquidRoundedRectangle(borderRadius: AppRadius.md),
+      textStyle: Theme.of(context).textTheme.bodyMedium,
+      icon: AppIcon(
+        AppIcons.chevronDown,
+        size: AppIconSize.sm,
+        color: t.mutedForeground,
       ),
     );
+    if (error != null) {
+      picker = Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: t.destructive),
+        ),
+        child: picker,
+      );
+    }
+    return AppField(label: label, error: error, child: picker);
   }
 }

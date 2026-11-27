@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
@@ -60,7 +61,7 @@ class AppField extends StatelessWidget {
   }
 }
 
-/// ui/Input：统一输入框，secure 变体带显示/隐藏切换。
+/// ui/Input：liquid glass 输入井（GlassTextField + solid），secure 变体带显示/隐藏。
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -111,8 +112,9 @@ class _AppTextFieldState extends State<AppTextField> {
       required: widget.required,
       error: widget.error,
       helper: widget.helper,
-      child: TextField(
+      child: GlassTextField(
         controller: widget.controller,
+        placeholder: widget.hint,
         obscureText: secure,
         keyboardType: widget.keyboardType,
         autofocus: widget.autofocus,
@@ -120,25 +122,17 @@ class _AppTextFieldState extends State<AppTextField> {
         maxLines: widget.secure ? 1 : widget.maxLines,
         onChanged: widget.onChanged,
         onSubmitted: widget.onSubmitted,
-        style: Theme.of(context).textTheme.bodyMedium,
-        cursorColor: t.primary,
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          errorText: null, // 错误由 AppField 内联呈现，避免双份
-          suffixIcon: widget.secure
-              ? AppIconButton(
-                  icon: secure ? AppIcons.eye : AppIcons.eyeOff,
-                  size: 40,
-                  iconSize: AppIconSize.sm,
-                  color: t.mutedForeground,
-                  onPressed: () => setState(() => _obscured = !_obscured),
-                )
-              : widget.suffix,
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 40,
-            minHeight: 40,
-          ),
-        ),
+        surfaceStyle: GlassSurfaceStyle.solid,
+        textStyle: Theme.of(context).textTheme.bodyMedium,
+        suffixIcon: widget.secure
+            ? AppIconButton(
+                icon: secure ? AppIcons.eye : AppIcons.eyeOff,
+                size: 40,
+                iconSize: AppIconSize.sm,
+                color: t.mutedForeground,
+                onPressed: () => setState(() => _obscured = !_obscured),
+              )
+            : widget.suffix,
       ),
     );
   }

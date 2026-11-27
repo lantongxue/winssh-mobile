@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/AppHeader：统一页头（返回 + 标题/副标题 + 动作），双端同一形态。
+/// ui/AppHeader：liquid glass 页头（GlassAppBar），返回 + 标题/副标题 + 动作，
+/// 双端同一形态。玻璃归导航层（§7.0）；终端页可传深色 background。
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({
     super.key,
@@ -37,63 +39,44 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final t = context.tokens;
     final fg = foregroundColor ?? t.foreground;
     final textTheme = Theme.of(context).textTheme;
-    return Material(
-      color: backgroundColor ?? t.background,
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: preferredSize.height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: Row(
-              children: [
-                if (showBack)
-                  AppIconButton(
-                    icon: AppIcons.chevronLeft,
-                    color: fg,
-                    tooltip: 'common.back'.tr,
-                    // 页面都在嵌套导航栈内（各 tab / 内容栏）；Get.back()
-                    // 默认作用于根栈会落空，必须 pop 页面所在的最近 Navigator。
-                    onPressed: onBack ??
-                        () => Navigator.maybeOf(context)?.maybePop(),
-                  ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: showBack ? AppSpacing.xs : AppSpacing.sm,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          overflow: TextOverflow.ellipsis,
-                          style: (large
-                                  ? textTheme.titleLarge
-                                  : textTheme.titleMedium)
-                              ?.copyWith(color: fg),
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: foregroundColor != null
-                                  ? fg.withValues(alpha: 0.7)
-                                  : t.mutedForeground,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                ...actions,
-              ],
-            ),
+    return GlassAppBar(
+      centerTitle: false,
+      toolbarHeight: preferredSize.height,
+      backgroundColor: backgroundColor ?? const Color(0x00000000),
+      surfaceStyle: GlassAppBarSurfaceStyle.fullBlur,
+      backdropTint: backgroundColor,
+      leading: showBack
+          ? AppIconButton(
+              icon: AppIcons.chevronLeft,
+              color: fg,
+              tooltip: 'common.back'.tr,
+              // 页面都在嵌套导航栈内；pop 页面所在的最近 Navigator。
+              onPressed: onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
+            )
+          : null,
+      title: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: (large ? textTheme.titleLarge : textTheme.titleMedium)
+                ?.copyWith(color: fg),
           ),
-        ),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.bodySmall?.copyWith(
+                color: foregroundColor != null
+                    ? fg.withValues(alpha: 0.7)
+                    : t.mutedForeground,
+              ),
+            ),
+        ],
       ),
+      actions: actions,
     );
   }
 }

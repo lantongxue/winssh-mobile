@@ -8,85 +8,51 @@ import '../ui/tokens.dart';
 import 'page_tables.dart';
 import 'shell_controller.dart';
 
-/// 紧凑壳（手机 / 平板窄分屏）：三 tab 各持导航栈 + 悬浮圆角 dock。
+/// 紧凑壳（手机 / 平板窄分屏）：三 tab 各持导航栈 + 悬浮 Glass dock。
 /// dock 仅根页显示、push 二级页隐藏、键盘弹起隐藏（§7.5）；
-/// 内容底部留白经 MediaQuery.padding 注入，SafeArea 自动消费。
+/// BottomBar 自身管理 body 底部留白与安全区。
 class CompactShell extends StatelessWidget {
   const CompactShell({super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = Get.find<ShellController>();
-    final mq = MediaQuery.of(context);
     return Obx(() {
       final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
       final showDock = c.dockVisible && !keyboardUp;
-      final clearance = showDock ? 64.0 + 10.0 : 0.0;
-      return Scaffold(
-        backgroundColor: context.tokens.background,
-        body: Stack(
-          children: [
-            MediaQuery(
-              data: mq.copyWith(
-                padding: mq.padding.copyWith(
-                  bottom: mq.padding.bottom + clearance,
-                ),
+      // FloatingDock 自身即 GlassScaffold（bottomBar 槽位渲染玻璃 dock，
+      // 自动预留底部留白与安全区），不再外包 SDK Scaffold。
+      return FloatingDock(
+        visible: showDock,
+        items: [
+          FloatingDockItem(icon: AppIcons.server, label: 'dock.hosts'.tr),
+          FloatingDockItem(icon: AppIcons.terminal, label: 'dock.sessions'.tr),
+          FloatingDockItem(icon: AppIcons.settings, label: 'dock.settings'.tr),
+        ],
+        index: c.tab.value,
+        onTap: c.switchTab,
+        body: _TabBody(
+          index: c.tab.value,
+          child: IndexedStack(
+            index: c.tab.value,
+            children: [
+              _TabNavigator(
+                navId: NavIds.hosts,
+                initialRoute: Routes.hosts,
+                pages: hostTabPages(),
               ),
-              child: _TabBody(
-                index: c.tab.value,
-                child: IndexedStack(
-                  index: c.tab.value,
-                  children: [
-                    _TabNavigator(
-                      navId: NavIds.hosts,
-                      initialRoute: Routes.hosts,
-                      pages: hostTabPages(),
-                    ),
-                    _TabNavigator(
-                      navId: NavIds.sessions,
-                      initialRoute: Routes.sessions,
-                      pages: sessionTabPages(),
-                    ),
-                    _TabNavigator(
-                      navId: NavIds.settings,
-                      initialRoute: Routes.settings,
-                      pages: settingsTabPages(),
-                    ),
-                  ],
-                ),
+              _TabNavigator(
+                navId: NavIds.sessions,
+                initialRoute: Routes.sessions,
+                pages: sessionTabPages(),
               ),
-            ),
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: mq.padding.bottom + 10,
-              child: AnimatedOpacity(
-                opacity: showDock ? 1 : 0,
-                duration: AppMotion.of(context, AppMotion.fast),
-                child: IgnorePointer(
-                  ignoring: !showDock,
-                  child: FloatingDock(
-                    items: [
-                      FloatingDockItem(
-                        icon: AppIcons.server,
-                        label: 'dock.hosts'.tr,
-                      ),
-                      FloatingDockItem(
-                        icon: AppIcons.terminal,
-                        label: 'dock.sessions'.tr,
-                      ),
-                      FloatingDockItem(
-                        icon: AppIcons.settings,
-                        label: 'dock.settings'.tr,
-                      ),
-                    ],
-                    index: c.tab.value,
-                    onTap: c.switchTab,
-                  ),
-                ),
+              _TabNavigator(
+                navId: NavIds.settings,
+                initialRoute: Routes.settings,
+                pages: settingsTabPages(),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     });
@@ -108,10 +74,14 @@ class _TabBody extends StatefulWidget {
 
 class _TabBodyState extends State<_TabBody>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this, value: 1);
-  late final CurvedAnimation _curve =
-      CurvedAnimation(parent: _controller, curve: AppMotion.curve);
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppMotion.curve,
+  );
   double _direction = 1;
 
   @override

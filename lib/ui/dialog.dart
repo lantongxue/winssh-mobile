@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'field.dart';
 import 'tokens.dart';
 
-/// ui/Dialog：统一对话框（alertdialog 语义，destructive 明确）。
+/// ui/Dialog：liquid glass 对话框（§5.9）。
+/// 自定义内容用实色玻璃 platter（GlassContainer.card + solid）居中呈现；
+/// 标准确认用 GlassDialog.show（原生 iOS 26/27 alert）。
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
@@ -16,21 +19,54 @@ Future<T?> showAppDialog<T>(
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: content,
-      actionsPadding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
-      actions: actions,
-    ),
+    builder: (dialogContext) {
+      final t = dialogContext.tokens;
+      // Dialog 外壳透明（仅作语义/测试锚点），可见 platter 为实色玻璃卡片。
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(AppSpacing.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: GlassContainer.card(
+            surfaceStyle: GlassSurfaceStyle.solid,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(dialogContext).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                DefaultTextStyle(
+                  style: Theme.of(dialogContext).textTheme.bodySmall!
+                      .copyWith(color: t.foreground),
+                  child: content,
+                ),
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  // Wrap 而非 Row：长按钮（如 Trust & continue）超宽时换行，
+                  // 不溢出 320pt platter。
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: actions,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
 /// 确认对话框：删除 / 密钥变更 / 断开传输等（§5.9）。返回是否确认。
+/// 原生 GlassDialog：primary 胶囊自动桥接 colorScheme.primary（token）。
 Future<bool> showAppConfirm(
   BuildContext context, {
   required String title,
@@ -39,29 +75,20 @@ Future<bool> showAppConfirm(
   String? cancelLabel,
   bool destructive = false,
 }) async {
-  final result = await showAppDialog<bool>(
-    context,
+  final result = await GlassDialog.show<bool>(
+    context: context,
     title: title,
+    message: message,
     barrierDismissible: !destructive,
-    content: Text(
-      message,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: context.tokens.foreground,
-      ),
-    ),
     actions: [
-      AppButton(
+      GlassDialogAction(
         label: cancelLabel ?? 'common.cancel'.tr,
-        variant: AppButtonVariant.ghost,
-        size: AppButtonSize.sm,
         onPressed: () => Navigator.of(context).pop(false),
       ),
-      AppButton(
+      GlassDialogAction(
         label: confirmLabel,
-        variant: destructive
-            ? AppButtonVariant.danger
-            : AppButtonVariant.primary,
-        size: AppButtonSize.sm,
+        isPrimary: !destructive,
+        isDestructive: destructive,
         onPressed: () => Navigator.of(context).pop(true),
       ),
     ],
@@ -161,8 +188,10 @@ class _TextDialogContentState extends State<_TextDialogContent> {
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             AppButton(
               label: 'common.cancel'.tr,
@@ -170,7 +199,6 @@ class _TextDialogContentState extends State<_TextDialogContent> {
               size: AppButtonSize.sm,
               onPressed: () => Navigator.of(context).pop(),
             ),
-            const SizedBox(width: AppSpacing.sm),
             AppButton(
               label: widget.confirmLabel,
               size: AppButtonSize.sm,

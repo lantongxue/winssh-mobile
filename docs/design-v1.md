@@ -434,7 +434,7 @@ winssh-app/
 **紧凑壳（手机、平板窄分屏）** —— 宽度断点判定 compact（MediaQuery）：
 
 ```
-FloatingDock（ui 层自绘：悬浮圆角 dock，见 7.5）
+FloatingDock（GlassTabBar.bottom 玻璃悬浮 dock，见 7.5）
 ├─ 主机   导航栈: hosts → host-edit / session → sftp → transfers
 ├─ 会话   导航栈: sessions → session → sftp → transfers
 └─ 设置   导航栈: settings → known-hosts / keys / backup / downloads / about
@@ -911,7 +911,8 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
    组件与 token 完全同源。
 3. 落地手段：
    - 系统控件两端不一致的（TabBar / SegmentedControl / Switch / Select 弹层 /
-     分组列表 / SplitView 行为）→ ui 层自绘或行为对齐，行为/焦点/无障碍自行保证。
+     分组列表 / SplitView 行为）→ 统一用 `liquid_glass_widgets` 玻璃基件（双端同源
+     Impeller 渲染），ui 层包裹对齐行为/焦点/无障碍；纯内容件自绘 solid。
    - 字体统一内嵌：UI = Inter + Noto Sans SC；终端 = JetBrains Mono（CJK 回退
      Noto Sans SC）。均为 OFL 授权；内嵌加载，M0 验证体积与渲染。
    - 图标统一 Lucide，与桌面端 `assets/icons` 同源（7.6）。
@@ -927,6 +928,27 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 与克制的品牌时刻（关于页、启动图），日常控件一律实色 token。
 绿色专用于「已连接/成功」状态语义。安静、精确、密度适中——工具感，不表演。
 
+**材质语言：Liquid Glass（`liquid_glass_widgets`，iOS 26/27 光学）。** 全 App 统一
+玻璃设计语言，遵循「玻璃是托盘，不是包装」（glass is a platter, not a wrapper）：
+
+- **玻璃 platter（折射玻璃）**仅用于导航与悬浮 chrome：页头 `GlassAppBar`、底部
+  `GlassTabBar.bottom`、对话框 `GlassDialog`、弹层 `GlassModalSheet`、锚定菜单
+  `showGlassContextMenu`、短反馈 `GlassToast`、悬浮 `GlassIconButton`。Impeller
+  多通着色器（色散 / 折射 / 高光），web 回退单通 standard 档，双端同一形态。
+- **实色内容面（`GlassSurfaceStyle.solid`）**用于一切可读内容：卡片
+  `GlassContainer.card`、分组 `GlassGroupedSection`、列表行 `GlassListTile`、输入井
+  `GlassTextField`、选择井 `GlassPicker`、按钮、徽章。实色面内的开关 / 分段 / 滑块
+  （`GlassSwitch` / `GlassSegmentedControl` / `GlassSlider`）玻璃为**瞬态**（仅拨动时），
+  符合原生 iOS Settings 形态，零常驻着色器开销。
+- **绝不**在折射玻璃内嵌套折射玻璃（双重折射失真 + GPU fill-rate 浪费）；实色面内
+  控件经 `InheritedGlassSurfaceStyle` 自动继承 solid。
+- 终端面恒深色实色（7.4），不参与玻璃材质；KeyBar 同。
+- 初始化：`LiquidGlassWidgets.initialize()` 预热着色器避免首帧白闪；
+  `LiquidGlassWidgets.wrap` 在 `WinSshApp.build` 内提供 `GlassTheme` 与明暗桥接
+  （`brightnessResolver = Theme.maybeBrightnessOf`），玻璃明暗跟随 App 主题而非仅 OS。
+- ui 层各包裹件（`AppButton` / `AppTextField` / `AppPage` …）保持公有 API 不变，
+  内核换为对应 `Glass*` 基件，页面零改动即继承玻璃观感。
+
 ### 7.2 主题 token（落地为 Flutter ThemeData / ThemeExtension）
 
 | Token | Light | Dark | 用途 |
@@ -940,7 +962,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 | secondary | `#F1F5F9` | `#1B2740` | 次按钮 |
 | muted | `#F1F5F9` | `#1B2740` | 弱面 |
 | muted-foreground | `#64748B` | `#94A3B8` | 次级文本（slate） |
-| accent | `#EFF6FF` | `#1E2A4A` | hover/高亮行/dock 选中胶囊 |
+| accent | `#EFF6FF` | `#1E2A4A` | hover/高亮行 |
 | destructive | `#DC2626` | `#F87171` | 危险/错误 |
 | border | `#E2E8F0` | `#FFFFFF1A` | 分隔线 |
 | input | `#E2E8F0` | `#FFFFFF26` | 输入框边 |
@@ -966,7 +988,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 | 触控目标 | ≥44pt；列表行高 56–64pt（手机）/ 48–56pt（平板） |
 | 间距阶 | 4 / 8 / 12 / 16 / 24 / 32 |
 | 图标 | Lucide SVG，16 / 20 / 24 三档，`ui/Icon` 统一着色 |
-| 动效 | 导航/弹层用系统原生；列表增删 150–200ms；状态点颜色渐变 200ms；dock 胶囊滑动 / tab 内容切换 200ms（easeOutCubic，内容随方向淡入 + 3% 宽度平移）；进度条原生；`reduceMotion` 时全部直切 |
+| 动效 | 导航/弹层用玻璃库原生弹簧（GlassModalSheet / GlassDialog / GlassMenu morph）；列表增删 150–200ms；状态点颜色渐变 200ms；dock 胶囊为 GlassTabBar 原生 jelly 物理（行进拉伸 + 落地挤压）+ lifted lens 光学；tab 内容切换 200ms（easeOutCubic，内容随方向淡入 + 3% 宽度平移）；进度条 GlassProgressIndicator；`reduceMotion` 时全部直切 |
 
 ### 7.4 终端恒深色决策
 
@@ -977,40 +999,52 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 
 ### 7.5 ui 层组件清单（自绘 / 包 Flutter 基件）
 
-> 「Flutter 基件」指 Material/Cupertino 控件（Impeller 下双端渲染同源），ui 层包裹统一；凡两端观感/行为分叉者一律按 7.0 自绘。
+> 全 ui 层统一基于 `liquid_glass_widgets`（Impeller 下双端渲染同源）：导航/悬浮 chrome
+> 用折射玻璃 platter，可读内容用 `GlassSurfaceStyle.solid` 实色面（7.1 材质语言）。
+> ui 包裹件保持公有 API，内核换 `Glass*` 基件；少数纯内容件（Badge/StatusDot/Checkbox/
+> KeyBar/Breadcrumb/SidebarItem）自绘 solid，token 驱动。
 
 | ui 组件 | 实现来源 | 变体/状态 |
 |---|---|---|
-| Button / IconButton | Flutter 基件 | primary / secondary / ghost / outline / danger；sm / md；loading / disabled |
-| Input / Field | Flutter 基件 | label + 控件 + 说明 + error；secure（密码） |
-| Select | Flutter 基件 | 手机 sheet |
-| SegmentedControl | 自绘（两端一致，7.0） | 胶囊分段 + 选中滑块 |
-| Switch / Checkbox | 自绘开关；Flutter 基件 | 统一开关（ON = primary） |
-| Menu / ContextMenu | Flutter 基件 | 长按 |
-| Dialog / AlertDialog / Sheet | Flutter 基件 | alertdialog role、destructive 按钮 |
-| Toast | Flutter 基件 | success / error / info |
-| ListItem / Row | 自绘 + 触摸态 | 主文本 + 次文本 + 尾随件；selected / swipe |
-| Surface / Card | 自绘 | card token |
-| Badge / StatusDot | 自绘 | success / warning / muted / destructive |
-| Empty / Skeleton / Spinner | 自绘 | 空态 / 加载 |
-| Progress | Flutter 基件 | 传输条 |
+| Button / IconButton | GlassContainer.card(solid) / GlassIconButton | primary / secondary / ghost / outline / danger；sm / md；loading / disabled |
+| Input / Field | GlassTextField（solid 输入井） | label + 控件 + 说明 + error；secure（密码） |
+| Select | GlassPicker（solid）+ GlassModalSheet | 手机 sheet |
+| SegmentedControl | GlassSegmentedControl（瞬态玻璃指示器） | 胶囊分段 + 选中滑块 |
+| Switch / Checkbox | GlassSwitch；Checkbox 自绘 solid | 统一开关（ON = primary） |
+| Menu / ContextMenu | showGlassContextMenu（GlassContextMenuAction） | 长按 / 工具栏 ⋯ |
+| Dialog / Sheet | GlassDialog.show；自定义内容 GlassContainer.card(solid)；GlassModalSheet | alertdialog role、destructive 按钮 |
+| Toast | GlassToast | success / error / info |
+| ListItem / Row | GlassListTile | 主文本 + 次文本 + 尾随件；selected / swipe |
+| Surface / Card | GlassContainer.card / GlassGroupedSection（solid） | card token |
+| Badge / StatusDot | 自绘 solid | success / warning / muted / destructive |
+| Empty / Skeleton / Spinner | 自绘；Spinner = GlassProgressIndicator.circular | 空态 / 加载 |
+| Progress | GlassProgressIndicator.linear | 传输条 |
 | Icon | SVG asset | Lucide 单源 |
-| KeyBar / KeyCap | 自绘（终端扩展栏专用，行为自持） | 粘滞高亮态 |
+| KeyBar / KeyCap | 自绘（终端扩展栏专用，恒深色，行为自持） | 粘滞高亮态 |
 | Breadcrumb | 滚动容器 + Button | 路径段 |
-| SidebarItem | 自绘 | regular 壳侧栏 |
-| **FloatingDock** | 自绘（替代系统 TabBar） | 悬浮圆角 dock，active 胶囊态 |
+| SidebarItem | 自绘 solid | regular 壳侧栏 |
+| **AppPage** | GlassScaffold + GlassAppBar | 玻璃页头；z-order / 安全区 / 滚动边缘淡出 |
+| **FloatingDock** | GlassTabBar.bottom（liquid_glass_widgets，双端同源） | 悬浮 glass dock，primary 实色胶囊态 |
 
-**FloatingDock 规格**（已确认的视觉方向：悬浮圆角）：
-- 悬浮于内容之上：左右边距 20pt，底边 = 安全区 + 10pt；高 64pt；圆角 32pt（胶囊）。
-- 表面：card token + 背景模糊（毛玻璃）+ border token 描边 + 柔和投影；深浅外观各一套。
-- 三个等宽项（主机/会话/设置）：Lucide 图标 24 + 11pt 标签；active 项图标着 primary、
-  下方/背后 accent 胶囊指示；点按 Haptics.selection()。
-- 切换动效（双端同源）：accent 胶囊为**单一滑块**，在项间滑动 200ms easeOutCubic；
-  图标/标签颜色过渡 150ms，active 图标微缩放 1.05；tab 内容随目标方向淡入 + 3% 宽度
-  平移 200ms（IndexedStack 保各栈状态，终端会话不中断）；`reduceMotion` 全部直切。
-- 仅三个根页显示；push 二级页隐藏（随导航栈联动）；键盘弹起时隐藏。
-- iOS / Android 同一自绘组件（系统 TabBar 无法做悬浮形态，故 ui 层自绘；
-  行为——焦点、无障碍标签——自行保证）。
+**FloatingDock 规格**（liquid glass 悬浮 dock，`GlassTabBar.bottom`）：
+- 实现：`liquid_glass_widgets` 的 `GlassTabBar.bottom`，ui 层 FloatingDock 统一包裹，
+  经 `GlassScaffold.bottomBar` 槽位渲染；Flutter/Impeller 双端同一渲染，无平台分叉。
+- 布局：玻璃 platter 悬浮胶囊，horizontalPadding / verticalPadding 20pt 内缩、全圆角；
+  barHeight 64pt。GlassScaffold 自动预留底部留白与安全区（iOS 胶囊原生悬浮于 home
+  indicator 之上，Android 显式上推）；`extendBody: false` 使内容排在 dock 之上不遮挡。
+- 表面：折射玻璃 platter（premium 多通着色器，web standard 回退），明暗跟随 App 主题。
+  bottomBar 槽位外包透明 Material 兜底 DefaultTextStyle（Cupertino 基座无 Material
+  文本样式，避免标签回退黄下划线）。
+- 三个等宽项（主机/会话/设置）：Lucide 图标 24 + 11pt 标签；未选中着 muted-foreground；
+  选中指示器为 **primary 实色胶囊**（`indicatorColor = primary`），胶囊内图标/标签着
+  primary-foreground（`selectedIconColor` / `selectedLabelColor`）；点按 Haptics.selection()。
+- 切换动效（双端同源）：指示器胶囊为**单一滑块**，原生 iOS 26/27 jelly 物理
+  （`IndicatorJellyPhysics.native`：行进拉伸 + 落地挤压）+ lifted lens 光学
+  （`IndicatorLensOptics.native`：内容折叠 + 光谱边缘，magnification 1.16）；
+  选中态标签 blend 双挂载（unselected + selected 两层随胶囊翻转）；
+  tab 内容随目标方向淡入 + 3% 宽度平移 200ms（IndexedStack 保各栈状态，终端会话不中断）；
+  `reduceMotion` 全部直切（库内建支持）。
+- 仅三个根页显示；push 二级页隐藏（随导航栈联动）；键盘弹起时隐藏；不随滚动隐藏。
 
 另建 **ui Gallery 调试页**（开发构建入口）：全组件 × 全变体 × 深浅色，评审用。
 

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'icon.dart';
 import 'tokens.dart';
 
-/// ui/Spinner：统一 loading 指示。
+/// ui/Spinner：liquid glass loading 指示（GlassProgressIndicator.circular）。
 class AppSpinner extends StatelessWidget {
   const AppSpinner({super.key, this.size = 20, this.color});
 
@@ -13,13 +14,10 @@ class AppSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        color: color ?? context.tokens.primary,
-      ),
+    return GlassProgressIndicator.circular(
+      size: size,
+      strokeWidth: 2,
+      color: color ?? context.tokens.primary,
     );
   }
 }
@@ -55,9 +53,7 @@ class AppEmpty extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
+              style: Theme.of(context).textTheme.titleSmall
                   ?.copyWith(color: t.foreground),
             ),
             if (message != null) ...[
@@ -135,7 +131,7 @@ class _AppSkeletonState extends State<AppSkeleton>
   }
 }
 
-/// ui/Progress：传输进度条（原生基件包壳，token 着色）。
+/// ui/Progress：liquid glass 传输进度条（GlassProgressIndicator.linear）。
 class AppProgress extends StatelessWidget {
   const AppProgress({super.key, this.value, this.height = 6, this.color});
 
@@ -146,12 +142,10 @@ class AppProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.full),
-      child: LinearProgressIndicator(
+    return SizedBox(
+      height: height,
+      child: GlassProgressIndicator.linear(
         value: value,
-        minHeight: height,
-        backgroundColor: t.muted,
         color: color ?? t.primary,
       ),
     );

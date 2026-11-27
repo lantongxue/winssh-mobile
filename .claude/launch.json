@@ -14,6 +14,12 @@
         "127.0.0.1"
       ],
       "port": 8765
+    },
+    {
+      "name": "visual-mockup",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8770", "--directory", "docs", "--bind", "127.0.0.1"],
+      "port": 8770
     }
   ]
 }

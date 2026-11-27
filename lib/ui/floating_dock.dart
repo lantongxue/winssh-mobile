@@ -1,7 +1,5 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'tokens.dart';
@@ -13,151 +11,63 @@ class FloatingDockItem {
   final String label;
 }
 
-/// ui/FloatingDock：悬浮圆角 dock（§7.5 已确认规格）。
-/// 左右边距 20、高 64、圆角 32；card + 毛玻璃 + border + 柔和投影；
-/// active 项 primary 图标 + accent 胶囊；点按 Haptics.selection()。
-/// 动效：accent 胶囊为单一滑块，在项间滑动（200ms easeOutCubic）；
-/// 图标/标签颜色与图标缩放 150ms 过渡；reduceMotion 直切。
-/// 位置（底边 = 安全区 + 10）与显隐由壳层控制。
+/// ui/FloatingDock：liquid glass 悬浮导航栏（GlassTabBar.bottom）。
+///
+/// §7.5 / §7.0：Flutter/Impeller 双端同一渲染，无平台分叉。
+/// - 玻璃 platter 悬浮胶囊（horizontalPadding/verticalPadding 20 内缩、全圆角），
+///   选中指示器为 primary 实色胶囊 + 原生 iOS 26/27 jelly 物理与 lifted lens 光学。
+/// - 选中内容着 primaryForeground、未选中 mutedForeground，由指示器前景驱动。
+/// - 经 GlassScaffold.bottomBar 槽位渲染：自动预留底部留白与安全区
+///   （iOS 胶囊原生悬浮于 home indicator 之上，Android 显式上推）。
+/// - dock 显隐由 [visible] 控制（false 时无 bottomBar，body 占满）。
 class FloatingDock extends StatelessWidget {
   const FloatingDock({
     super.key,
     required this.items,
     required this.index,
     required this.onTap,
+    required this.body,
+    this.visible = true,
   });
 
   final List<FloatingDockItem> items;
   final int index;
   final ValueChanged<int> onTap;
-
-  static const double _height = 64;
+  final Widget body;
+  final bool visible;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.dock),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          height: _height,
-          decoration: BoxDecoration(
-            color: t.card.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(AppRadius.dock),
-            border: Border.all(color: t.border),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = constraints.maxWidth / items.length;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  // active 胶囊：单一滑块，随 index 在项间滑动（§7.5）。
-                  AnimatedPositioned(
-                    duration: AppMotion.of(context, AppMotion.normal),
-                    curve: AppMotion.curve,
-                    left: index * itemWidth + AppSpacing.sm,
-                    top: AppSpacing.sm,
-                    width: itemWidth - AppSpacing.sm * 2,
-                    height: _height - AppSpacing.sm * 2,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: t.accent,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
+    return GlassScaffold(
+      backgroundColor: t.background,
+      extendBody: false,
+      // GlassScaffold 为 Cupertino 基座，bottomBar 槽位无 Material
+      // DefaultTextStyle；透明 Material 兜底，避免 dock 标签回退黄下划线样式。
+      bottomBar: visible
+          ? Material(
+              type: MaterialType.transparency,
+              child: GlassTabBar.bottom(
+                selectedIndex: index,
+                onTabSelected: onTap,
+                indicatorColor: t.primary,
+                selectedIconColor: t.primaryForeground,
+                unselectedIconColor: t.mutedForeground,
+                selectedLabelColor: t.primaryForeground,
+                unselectedLabelColor: t.mutedForeground,
+                iconSize: AppIconSize.lg,
+                tabs: [
+                  for (final item in items)
+                    GlassTab(
+                      icon: AppIcon(item.icon, size: AppIconSize.lg),
+                      label: item.label,
+                      semanticLabel: item.label,
                     ),
-                  ),
-                  Row(
-                    children: [
-                      for (var i = 0; i < items.length; i++)
-                        Expanded(
-                          child: _DockItem(
-                            item: items[i],
-                            active: i == index,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              onTap(i);
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
                 ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DockItem extends StatelessWidget {
-  const _DockItem({
-    required this.item,
-    required this.active,
-    required this.onTap,
-  });
-
-  final FloatingDockItem item;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final color = active ? t.primary : t.mutedForeground;
-    final duration = AppMotion.of(context, AppMotion.fast);
-    return Semantics(
-      button: true,
-      selected: active,
-      label: item.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: active ? 1.05 : 1.0,
-                duration: duration,
-                curve: AppMotion.curve,
-                child: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: color),
-                  duration: duration,
-                  curve: AppMotion.curve,
-                  builder: (context, c, _) => AppIcon(
-                    item.icon,
-                    size: AppIconSize.lg,
-                    color: c,
-                  ),
-                ),
               ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: duration,
-                curve: AppMotion.curve,
-                style: DefaultTextStyle.of(context).style.copyWith(
-                      fontSize: AppFontSize.caption,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                      color: color,
-                    ),
-                child: Text(item.label),
-              ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : null,
+      body: body,
     );
   }
 }

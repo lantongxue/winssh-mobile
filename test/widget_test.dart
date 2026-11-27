@@ -15,6 +15,8 @@ import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/icon.dart';
 import 'package:winssh/ui/icons.dart';
+import 'package:winssh/ui/tokens.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:xterm/xterm.dart' hide TerminalController;
 
 /// 壳层与核心连接流程（§4.1 / §5.3 / §7.5）：
@@ -29,12 +31,14 @@ void main() {
     native = await MockEngineApi.create(fileStore: MemoryFileStore());
     Engine.register(native);
     Get.testMode = true;
-    await native.hosts.create(const HostRow(
-      id: '',
-      name: 'Demo',
-      user: 'deploy',
-      hostname: 'demo.example.com',
-    ));
+    await native.hosts.create(
+      const HostRow(
+        id: '',
+        name: 'Demo',
+        user: 'deploy',
+        hostname: 'demo.example.com',
+      ),
+    );
   });
 
   tearDown(Get.reset);
@@ -46,8 +50,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('compact: connect flow hostkey → auth → ready, dock hides',
-      (tester) async {
+  testWidgets('compact: connect flow hostkey → auth → ready, dock hides', (
+    tester,
+  ) async {
     useCompact(tester);
     await tester.pumpWidget(const WinSshApp());
     await tester.pump(const Duration(milliseconds: 200));
@@ -78,7 +83,7 @@ void main() {
     await tester.enterText(
       find.descendant(
         of: find.byType(AppTextField),
-        matching: find.byType(TextField),
+        matching: find.byType(EditableText),
       ),
       'secret',
     );
@@ -115,54 +120,55 @@ void main() {
     expect(Get.find<ShellController>().regular, isTrue);
   });
 
-  // dock 切换动效（§7.5）：胶囊单一滑块滑动 + 内容方向性淡入。
+  // dock 切换动效（§7.5）：liquid glass 胶囊指示器弹簧滑动由 GlassTabBar 内建，
+  // 壳层负责内容方向性淡入；此处断言配置契约 + 内容淡入时序 + reduceMotion 直切。
   group('dock switch motion', () {
-    Finder capsuleFinder() => find.descendant(
-          of: find.byType(FloatingDock),
-          matching: find.descendant(
-            of: find.byType(AnimatedPositioned),
-            matching: find.byType(DecoratedBox),
-          ),
-        );
     Finder contentFadeFinder() => find.ancestor(
-          of: find.byType(IndexedStack),
-          matching: find.byType(FadeTransition),
-        );
+      of: find.byType(IndexedStack),
+      matching: find.byType(FadeTransition),
+    );
+    // dock 标签只在 GlassTabBar 内取（body 页面标题可能同名，需排除）。
+    Finder dockLabel(String text) => find.descendant(
+      of: find.byType(GlassTabBar),
+      matching: find.text(text),
+    );
 
-    testWidgets('capsule slides between items, content fades in',
-        (tester) async {
+    testWidgets('glass tab bar wired; content fades in', (tester) async {
       useCompact(tester);
       await tester.pumpWidget(const WinSshApp());
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
 
-      double capsuleDx() => tester
-          .renderObject<RenderBox>(capsuleFinder())
-          .localToGlobal(Offset.zero)
-          .dx;
-      final startDx = capsuleDx();
-      expect(find.text('Settings'), findsOneWidget); // 仅 dock 标签
+      // 配置契约（§7.5）：GlassTabBar.bottom + primary 实色胶囊指示器。
+      final bar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+      expect(bar.tabs, hasLength(3));
+      expect(bar.selectedIndex, 0);
+      expect(
+        bar.indicatorColor,
+        tester.element(find.byType(GlassTabBar)).tokens.primary,
+      );
+      expect(dockLabel('Settings'), findsOneWidget);
 
-      // 点按「设置」→ 动画中途：胶囊在起点与终点之间，内容半透明。
-      await tester.tap(find.text('Settings'));
+      // 点按「设置」→ 动画中途：内容半透明（方向性淡入）。
+      await tester.tap(dockLabel('Settings'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      final midDx = capsuleDx();
-      expect(midDx, greaterThan(startDx));
-      final midOpacity =
-          tester.widget<FadeTransition>(contentFadeFinder()).opacity.value;
+      final midOpacity = tester
+          .widget<FadeTransition>(contentFadeFinder())
+          .opacity
+          .value;
       expect(midOpacity, greaterThan(0));
       expect(midOpacity, lessThan(1));
 
-      // 收尾：胶囊到位、内容不透明、设置根页在位（标题 + dock 标签）。
+      // 收尾：内容不透明、设置根页在位（页面标题 + dock 标签）。
       await tester.pump(const Duration(milliseconds: 300));
-      expect(capsuleDx(), greaterThan(midDx));
       expect(
         tester.widget<FadeTransition>(contentFadeFinder()).opacity.value,
         1,
       );
       expect(Get.find<ShellController>().tab.value, 2);
-      expect(find.text('Settings'), findsNWidgets(2));
+      // 页面标题 ×1 + 选中 dock 标签 ×2（GlassTabBar 选中态 blend 双挂载）。
+      expect(find.text('Settings'), findsNWidgets(3));
       expect(find.text('Demo'), findsNothing); // 主机页已 offstage
     });
 
@@ -170,38 +176,37 @@ void main() {
       useCompact(tester);
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       await tester.pumpWidget(const WinSshApp());
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
 
-      double capsuleDx() => tester
-          .renderObject<RenderBox>(capsuleFinder())
-          .localToGlobal(Offset.zero)
-          .dx;
-      final startDx = capsuleDx();
-
-      await tester.tap(find.text('Settings'));
+      // 直切：一帧到位，内容无中间态。
+      await tester.tap(dockLabel('Settings'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final endDx = capsuleDx();
-
-      // 直切：一帧到位，无中间态。
-      await tester.tap(find.text('Hosts'));
-      await tester.pump();
-      expect(capsuleDx(), startDx);
       expect(
         tester.widget<FadeTransition>(contentFadeFinder()).opacity.value,
         1,
       );
-      expect(endDx, greaterThan(startDx));
+      expect(Get.find<ShellController>().tab.value, 2);
+
+      await tester.tap(dockLabel('Hosts'));
+      await tester.pump();
+      expect(
+        tester.widget<FadeTransition>(contentFadeFinder()).opacity.value,
+        1,
+      );
+      expect(Get.find<ShellController>().tab.value, 0);
     });
   });
 
   // 返回回归：页面在嵌套导航栈内，默认返回/保存后 pop 必须作用于
   // 页面所在的最近 Navigator（Get.back() 默认根栈会落空）。
-  testWidgets('compact: host edit back button pops nested stack',
-      (tester) async {
+  testWidgets('compact: host edit back button pops nested stack', (
+    tester,
+  ) async {
     useCompact(tester);
     await tester.pumpWidget(const WinSshApp());
     await tester.pump(const Duration(milliseconds: 200));
@@ -237,7 +242,7 @@ void main() {
       await tester.enterText(
         find.descendant(
           of: find.widgetWithText(AppTextField, hint),
-          matching: find.byType(TextField),
+          matching: find.byType(EditableText),
         ),
         value,
       );
@@ -262,8 +267,9 @@ void main() {
 
   // 认证失败反馈回归：失败到达时 state 不变（auth→auth），_StateOverlay
   // 须独立订阅挑战值才会重建渲染「Last failure」（M0 认证走查发现的 bug）。
-  testWidgets('compact: wrong password shows failure feedback then retries',
-      (tester) async {
+  testWidgets('compact: wrong password shows failure feedback then retries', (
+    tester,
+  ) async {
     useCompact(tester);
     await tester.pumpWidget(const WinSshApp());
     await tester.pump(const Duration(milliseconds: 200));
@@ -290,7 +296,7 @@ void main() {
     await tester.enterText(
       find.descendant(
         of: find.byType(AppTextField),
-        matching: find.byType(TextField),
+        matching: find.byType(EditableText),
       ),
       'secret',
     );
@@ -301,20 +307,23 @@ void main() {
   });
 
   // 主机收藏（§5.1）：长按菜单收藏 → 置顶 + 行内星标指示。
-  testWidgets('compact: star menu pins host to top with star indicator',
-      (tester) async {
+  testWidgets('compact: star menu pins host to top with star indicator', (
+    tester,
+  ) async {
     useCompact(tester);
     await tester.pumpWidget(const WinSshApp());
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
     final hosts = Get.find<HostsController>();
-    final alpha = await hosts.create(const HostRow(
-      id: '',
-      name: 'Alpha',
-      user: 'u',
-      hostname: 'alpha.example.com',
-    ));
+    final alpha = await hosts.create(
+      const HostRow(
+        id: '',
+        name: 'Alpha',
+        user: 'u',
+        hostname: 'alpha.example.com',
+      ),
+    );
     // 让 Alpha 最近连接 → 默认排在 Demo 之前。
     await hosts.recordConnect(alpha.id);
     await tester.pump();

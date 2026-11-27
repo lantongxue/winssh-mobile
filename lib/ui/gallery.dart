@@ -5,6 +5,7 @@ import '../state/settings_controller.dart';
 import 'badge.dart';
 import 'breadcrumb.dart';
 import 'button.dart';
+import 'dialog.dart';
 import 'feedback.dart';
 import 'field.dart';
 import 'floating_dock.dart';
@@ -12,13 +13,16 @@ import 'icon_button.dart';
 import 'icons.dart';
 import 'key_bar.dart';
 import 'list_item.dart';
+import 'menu.dart';
 import 'page.dart';
 import 'segmented.dart';
 import 'select.dart';
+import 'sheet.dart';
 import 'sidebar_item.dart';
 import 'surface.dart';
 import 'toggle.dart';
 import 'tokens.dart';
+import 'toast.dart';
 
 /// ui Gallery 调试页（§7.5）：全组件 × 全变体 × 深浅色，评审用。
 /// 仅开发构建入口（设置页 kDebugMode 分支）。
@@ -54,16 +58,18 @@ class _GalleryPageState extends State<GalleryPage> {
       title: 'ui Gallery',
       showBack: true,
       actions: [
-        Obx(() => AppIconButton(
-              icon: settings.themeMode.value == ThemeMode.dark
-                  ? AppIcons.sun
-                  : AppIcons.moon,
-              onPressed: () => settings.setThemeMode(
-                settings.themeMode.value == ThemeMode.dark
-                    ? ThemeMode.light
-                    : ThemeMode.dark,
-              ),
-            )),
+        Obx(
+          () => AppIconButton(
+            icon: settings.themeMode.value == ThemeMode.dark
+                ? AppIcons.sun
+                : AppIcons.moon,
+            onPressed: () => settings.setThemeMode(
+              settings.themeMode.value == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark,
+            ),
+          ),
+        ),
       ],
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -76,7 +82,11 @@ class _GalleryPageState extends State<GalleryPage> {
             'Field / Input',
             Column(
               children: [
-                AppTextField(controller: _textCtrl, label: '地址', hint: '10.0.0.8'),
+                AppTextField(
+                  controller: _textCtrl,
+                  label: '地址',
+                  hint: '10.0.0.8',
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 AppTextField(
                   controller: _passwordCtrl,
@@ -244,10 +254,7 @@ class _GalleryPageState extends State<GalleryPage> {
                 SidebarItem(
                   icon: AppIcons.arrowUpDown,
                   label: '传输',
-                  badge: const AppBadge(
-                    label: '2',
-                    tone: AppBadgeTone.warning,
-                  ),
+                  badge: const AppBadge(label: '2', tone: AppBadgeTone.warning),
                   onTap: () {},
                 ),
               ],
@@ -255,15 +262,111 @@ class _GalleryPageState extends State<GalleryPage> {
           ),
           _section(
             context,
-            'FloatingDock',
-            FloatingDock(
-              items: const [
-                FloatingDockItem(icon: AppIcons.server, label: '主机'),
-                FloatingDockItem(icon: AppIcons.terminal, label: '会话'),
-                FloatingDockItem(icon: AppIcons.settings, label: '设置'),
+            'Overlays · Toast / Menu / Dialog / Sheet',
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                AppButton(
+                  label: 'Toast',
+                  size: AppButtonSize.sm,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => AppToast.success('已连接到 prod-web-01'),
+                ),
+                AppButton(
+                  label: 'Toast error',
+                  size: AppButtonSize.sm,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => AppToast.error('认证失败：密码错误'),
+                ),
+                Builder(
+                  builder: (btnContext) => AppButton(
+                    label: 'Menu',
+                    size: AppButtonSize.sm,
+                    variant: AppButtonVariant.secondary,
+                    icon: AppIcons.ellipsisVertical,
+                    onPressed: () => showAppMenu(btnContext, [
+                      AppMenuEntry(
+                        id: 'edit',
+                        label: '编辑',
+                        icon: AppIcons.pencil,
+                        onTap: () => AppToast.info('编辑'),
+                      ),
+                      AppMenuEntry(
+                        id: 'dup',
+                        label: '复制',
+                        icon: AppIcons.copy,
+                        onTap: () => AppToast.info('复制'),
+                      ),
+                      AppMenuEntry(
+                        id: 'del',
+                        label: '删除',
+                        icon: AppIcons.trash,
+                        danger: true,
+                        onTap: () => AppToast.error('删除'),
+                      ),
+                    ]),
+                  ),
+                ),
+                AppButton(
+                  label: 'Dialog',
+                  size: AppButtonSize.sm,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => showAppConfirm(
+                    context,
+                    title: '删除主机？',
+                    message: 'prod-web-01 将被永久移除，此操作不可撤销。',
+                    confirmLabel: '删除',
+                    destructive: true,
+                  ),
+                ),
+                AppButton(
+                  label: 'Sheet',
+                  size: AppButtonSize.sm,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => showAppSheet<void>(
+                    context,
+                    title: '选择会话',
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppListItem(
+                          title: 'prod-web-01',
+                          subtitle: 'root@10.0.0.8:22',
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
+                        AppListItem(
+                          title: 'staging-db',
+                          subtitle: 'deploy@stg.example.com:22',
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
-              index: 0,
-              onTap: (_) {},
+            ),
+          ),
+          _section(
+            context,
+            'FloatingDock',
+            SizedBox(
+              height: 200,
+              child: FloatingDock(
+                items: const [
+                  FloatingDockItem(icon: AppIcons.server, label: '主机'),
+                  FloatingDockItem(icon: AppIcons.terminal, label: '会话'),
+                  FloatingDockItem(icon: AppIcons.settings, label: '设置'),
+                ],
+                index: 0,
+                onTap: (_) {},
+                body: Center(
+                  child: Text(
+                    'Glass surface dock preview',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
@@ -278,10 +381,7 @@ class _GalleryPageState extends State<GalleryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: AppSpacing.md),
           child,
         ],
@@ -323,8 +423,8 @@ class _GalleryPageState extends State<GalleryPage> {
               style: TextStyle(
                 fontSize: AppFontSize.caption,
                 color: color.computeLuminance() > 0.5
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF1F5F9),
+                    ? t.foreground
+                    : t.background,
               ),
             ),
           ),
@@ -394,7 +494,11 @@ class _GalleryPageState extends State<GalleryPage> {
         AppIconButton(icon: AppIcons.search, onPressed: () {}),
         AppIconButton(icon: AppIcons.ellipsisVertical, onPressed: () {}),
         AppIconButton(icon: AppIcons.keyboard, onPressed: () {}),
-        AppIconButton(icon: AppIcons.trash, color: context.tokens.destructive, onPressed: () {}),
+        AppIconButton(
+          icon: AppIcons.trash,
+          color: context.tokens.destructive,
+          onPressed: () {},
+        ),
         const AppIconButton(icon: AppIcons.power),
       ],
     );
