@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../routes.dart';
+import '../state/backup_sync_controller.dart';
 import '../state/downloads_controller.dart';
 import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
@@ -21,6 +22,7 @@ class RootBinding extends Bindings {
     Get.put(SessionsController(), permanent: true);
     Get.put(TransfersController(), permanent: true);
     Get.put(DownloadsController(), permanent: true);
+    Get.put(BackupSyncController(), permanent: true);
     Get.put(ShellController(), permanent: true);
   }
 }

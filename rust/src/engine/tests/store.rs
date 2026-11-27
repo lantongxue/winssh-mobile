@@ -250,6 +250,40 @@ async fn backup_raw_roundtrip_and_restore() {
 }
 
 #[tokio::test]
+async fn backup_probe_reads_header_only() {
+    let _lock = test_lock().lock().await;
+    let dir = tempfile::tempdir().unwrap();
+    init_engine(dir.path()).await;
+    store::hosts_create(draft("probe")).await.unwrap();
+
+    // 明文容器 / 加密容器 / 裸 SQLite 三种头的判定。
+    let raw = backup::export(None).await.unwrap();
+    assert!(!backup::probe(&raw.path).await.unwrap());
+    let enc = backup::export(Some("pw")).await.unwrap();
+    assert!(backup::probe(&enc.path).await.unwrap());
+    // 探针不解密：无口令也能判定加密位。
+    assert!(backup::inspect(&enc.path, None).await.is_err());
+
+    raw_exec("PRAGMA wal_checkpoint(TRUNCATE)").await;
+    let bare = dir.path().join("bare.db");
+    std::fs::copy(dir.path().join("winssh-pro.db"), &bare).unwrap();
+    assert!(!backup::probe(bare.to_str().unwrap()).await.unwrap());
+
+    // 坏魔数 / 短文件 / 不支持版本：与 decrypt 同口径报错。
+    let junk = dir.path().join("junk.wspbak");
+    std::fs::write(&junk, b"not a backup at all").unwrap();
+    assert!(backup::probe(junk.to_str().unwrap()).await.is_err());
+    let short = dir.path().join("short.wspbak");
+    std::fs::write(&short, b"WSP").unwrap();
+    assert!(backup::probe(short.to_str().unwrap()).await.is_err());
+    let future_ver = dir.path().join("future.wspbak");
+    let mut bytes = std::fs::read(&raw.path).unwrap();
+    bytes[6] = 99;
+    std::fs::write(&future_ver, &bytes).unwrap();
+    assert!(backup::probe(future_ver.to_str().unwrap()).await.is_err());
+}
+
+#[tokio::test]
 async fn wspbak_byte_format_cross_compat_with_upstream() {
     let _lock = test_lock().lock().await;
     let dir = tempfile::tempdir().unwrap();

@@ -3,6 +3,7 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../engine/backup_config.dart';
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -11,6 +12,10 @@ import 'types.dart';
 
 Future<BackupExport> backupExport({String? password}) =>
     RustLib.instance.api.crateApiBackupBackupExport(password: password);
+
+/// 导入预览第一步：只读容器头判断是否加密（不解密、不碰主库）。
+Future<bool> backupIsEncrypted({required String path}) =>
+    RustLib.instance.api.crateApiBackupBackupIsEncrypted(path: path);
 
 Future<BackupSummary> backupInspect({required String path, String? password}) =>
     RustLib.instance.api.crateApiBackupBackupInspect(
@@ -22,3 +27,52 @@ Future<void> backupRestore({required String path, String? password}) => RustLib
     .instance
     .api
     .crateApiBackupBackupRestore(path: path, password: password);
+
+/// 读备份同步配置（settings 键 backup.config，与桌面端同 JSON）。
+Future<BackupConfig> backupConfigGet() =>
+    RustLib.instance.api.crateApiBackupBackupConfigGet();
+
+/// 写备份同步配置。
+Future<void> backupConfigSet({required BackupConfig config}) =>
+    RustLib.instance.api.crateApiBackupBackupConfigSet(config: config);
+
+/// S3 服务商预设五档（UI 下拉）。
+Future<List<S3PresetInfo>> backupS3Presets() =>
+    RustLib.instance.api.crateApiBackupBackupS3Presets();
+
+/// 测试云端存储连通性。
+Future<void> backupRemoteTest({required BackupConfig config}) =>
+    RustLib.instance.api.crateApiBackupBackupRemoteTest(config: config);
+
+/// 立即执行一次远程备份，返回副本文件名。
+Future<String> backupRemoteNow({required BackupConfig config}) =>
+    RustLib.instance.api.crateApiBackupBackupRemoteNow(config: config);
+
+/// 远端备份清单（最新排最前）。
+Future<List<BackupRemoteFile>> backupRemoteList({
+  required BackupConfig config,
+}) => RustLib.instance.api.crateApiBackupBackupRemoteList(config: config);
+
+/// 从远端副本整库恢复（旧库保留）。
+Future<void> backupRemoteRestore({
+  required BackupConfig config,
+  required String name,
+  String? password,
+}) => RustLib.instance.api.crateApiBackupBackupRemoteRestore(
+  config: config,
+  name: name,
+  password: password,
+);
+
+/// 删除远端副本。
+Future<void> backupRemoteDelete({
+  required BackupConfig config,
+  required String name,
+}) => RustLib.instance.api.crateApiBackupBackupRemoteDelete(
+  config: config,
+  name: name,
+);
+
+/// 回前台 / 到期触发自动备份（App 不做后台常驻）。返回是否执行了备份。
+Future<bool> backupAutoCheck() =>
+    RustLib.instance.api.crateApiBackupBackupAutoCheck();

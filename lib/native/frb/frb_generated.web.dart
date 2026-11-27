@@ -17,6 +17,7 @@ import 'api/types.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'engine/backup_config.dart';
 import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
@@ -96,13 +97,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AuthMethodKind dco_decode_auth_method_kind(dynamic raw);
 
   @protected
+  BackupConfig dco_decode_backup_config(dynamic raw);
+
+  @protected
   BackupExport dco_decode_backup_export(dynamic raw);
+
+  @protected
+  BackupProtocol dco_decode_backup_protocol(dynamic raw);
+
+  @protected
+  BackupRemoteFile dco_decode_backup_remote_file(dynamic raw);
 
   @protected
   BackupSummary dco_decode_backup_summary(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  BackupConfig dco_decode_box_autoadd_backup_config(dynamic raw);
 
   @protected
   ConnectOptions dco_decode_box_autoadd_connect_options(dynamic raw);
@@ -147,6 +160,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AuthMethodKind> dco_decode_list_auth_method_kind(dynamic raw);
 
   @protected
+  List<BackupRemoteFile> dco_decode_list_backup_remote_file(dynamic raw);
+
+  @protected
   List<CredentialEntry> dco_decode_list_credential_entry(dynamic raw);
 
   @protected
@@ -163,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RemoteEntry> dco_decode_list_remote_entry(dynamic raw);
+
+  @protected
+  List<S3PresetInfo> dco_decode_list_s_3_preset_info(dynamic raw);
 
   @protected
   List<TransferProgress> dco_decode_list_transfer_progress(dynamic raw);
@@ -184,6 +203,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RemoteEntryKind dco_decode_remote_entry_kind(dynamic raw);
+
+  @protected
+  S3Config dco_decode_s_3_config(dynamic raw);
+
+  @protected
+  S3PresetInfo dco_decode_s_3_preset_info(dynamic raw);
 
   @protected
   SessionEvent dco_decode_session_event(dynamic raw);
@@ -214,6 +239,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  WebdavConfig dco_decode_webdav_config(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -276,13 +304,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AuthMethodKind sse_decode_auth_method_kind(SseDeserializer deserializer);
 
   @protected
+  BackupConfig sse_decode_backup_config(SseDeserializer deserializer);
+
+  @protected
   BackupExport sse_decode_backup_export(SseDeserializer deserializer);
+
+  @protected
+  BackupProtocol sse_decode_backup_protocol(SseDeserializer deserializer);
+
+  @protected
+  BackupRemoteFile sse_decode_backup_remote_file(SseDeserializer deserializer);
 
   @protected
   BackupSummary sse_decode_backup_summary(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  BackupConfig sse_decode_box_autoadd_backup_config(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ConnectOptions sse_decode_box_autoadd_connect_options(
@@ -333,6 +375,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BackupRemoteFile> sse_decode_list_backup_remote_file(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CredentialEntry> sse_decode_list_credential_entry(
     SseDeserializer deserializer,
   );
@@ -353,6 +400,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RemoteEntry> sse_decode_list_remote_entry(SseDeserializer deserializer);
+
+  @protected
+  List<S3PresetInfo> sse_decode_list_s_3_preset_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<TransferProgress> sse_decode_list_transfer_progress(
@@ -380,6 +432,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RemoteEntryKind sse_decode_remote_entry_kind(SseDeserializer deserializer);
+
+  @protected
+  S3Config sse_decode_s_3_config(SseDeserializer deserializer);
+
+  @protected
+  S3PresetInfo sse_decode_s_3_preset_info(SseDeserializer deserializer);
 
   @protected
   SessionEvent sse_decode_session_event(SseDeserializer deserializer);
@@ -410,6 +468,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
+  WebdavConfig sse_decode_webdav_config(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -487,13 +548,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_backup_config(BackupConfig self, SseSerializer serializer);
+
+  @protected
   void sse_encode_backup_export(BackupExport self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_backup_protocol(
+    BackupProtocol self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_backup_remote_file(
+    BackupRemoteFile self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_backup_summary(BackupSummary self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_backup_config(
+    BackupConfig self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_connect_options(
@@ -553,6 +635,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_backup_remote_file(
+    List<BackupRemoteFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_credential_entry(
     List<CredentialEntry> self,
     SseSerializer serializer,
@@ -582,6 +670,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_remote_entry(
     List<RemoteEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_s_3_preset_info(
+    List<S3PresetInfo> self,
     SseSerializer serializer,
   );
 
@@ -617,6 +711,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     RemoteEntryKind self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_s_3_config(S3Config self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_s_3_preset_info(S3PresetInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_session_event(SessionEvent self, SseSerializer serializer);
@@ -659,6 +759,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_webdav_config(WebdavConfig self, SseSerializer serializer);
 }
 
 // Section: wire_class

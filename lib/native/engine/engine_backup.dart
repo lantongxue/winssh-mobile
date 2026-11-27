@@ -13,6 +13,10 @@ class EngineBackupApi implements BackupApi {
   );
 
   @override
+  Future<bool> isEncrypted(String path) =>
+      guard(() => frb_backup.backupIsEncrypted(path: path));
+
+  @override
   Future<BackupSummary> inspect(String path, {String? password}) => guard(
     () async => backupSummaryFromFrb(
       await frb_backup.backupInspect(path: path, password: password),

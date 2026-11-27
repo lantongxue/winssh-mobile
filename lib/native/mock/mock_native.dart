@@ -31,6 +31,7 @@ class MockNativeApi implements NativeApi {
       (id) => _opts[id]?.host ?? '',
     );
     backup = const _UnavailableBackupApi();
+    backupSync = const _UnavailableBackupSyncApi();
   }
 
   static Future<MockNativeApi> create({MockFileStore? fileStore}) async {
@@ -61,6 +62,8 @@ class MockNativeApi implements NativeApi {
   late final TransfersApi transfers;
   @override
   late final BackupApi backup;
+  @override
+  late final BackupSyncApi backupSync;
 
   MockFs? fsFor(String sessionId) => _fs[sessionId];
 
@@ -266,10 +269,55 @@ class _UnavailableBackupApi implements BackupApi {
       throw const NativeUnavailableException('backup');
 
   @override
+  Future<bool> isEncrypted(String path) async =>
+      throw const NativeUnavailableException('backup');
+
+  @override
   Future<BackupSummary> inspect(String path, {String? password}) async =>
       throw const NativeUnavailableException('backup');
 
   @override
   Future<void> restore(String path, {String? password}) async =>
       throw const NativeUnavailableException('backup');
+}
+
+/// 远程备份同步在 mock 阶段同样明确不可用（不伪造远端行为，§6.5）。
+class _UnavailableBackupSyncApi implements BackupSyncApi {
+  const _UnavailableBackupSyncApi();
+
+  @override
+  Future<BackupConfig> configGet() async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<void> configSet(BackupConfig config) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<List<S3PresetInfo>> s3Presets() async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<void> test(BackupConfig config) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<String> backupNow(BackupConfig config) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<List<BackupRemoteFile>> list(BackupConfig config) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<void> restore(BackupConfig config, String name, {String? password}) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<void> delete(BackupConfig config, String name) async =>
+      throw const NativeUnavailableException('backup_sync');
+
+  @override
+  Future<bool> autoCheck() async =>
+      throw const NativeUnavailableException('backup_sync');
 }

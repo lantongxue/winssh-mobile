@@ -8,6 +8,7 @@ import '../api.dart';
 import '../frb/api/init.dart' as frb_init;
 import '../frb/frb_generated.dart';
 import 'engine_backup.dart';
+import 'engine_backup_sync.dart';
 import 'engine_sftp.dart';
 import 'engine_ssh.dart';
 import 'engine_store.dart';
@@ -34,6 +35,7 @@ class EngineNativeApi implements NativeApi {
   final _sftp = EngineSftpApi();
   final _transfers = EngineTransfersApi();
   final _backup = EngineBackupApi();
+  final _backupSync = EngineBackupSyncApi();
 
   @override
   HostsApi get hosts => _hosts;
@@ -51,6 +53,8 @@ class EngineNativeApi implements NativeApi {
   TransfersApi get transfers => _transfers;
   @override
   BackupApi get backup => _backup;
+  @override
+  BackupSyncApi get backupSync => _backupSync;
 
   /// 测试收尾：注销传输进度流（会话由各自 dispose 负责）。
   void dispose() => _transfers.dispose();

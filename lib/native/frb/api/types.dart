@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'types.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 // These functions have error during generation (see debug logs or enable `stop_on_error: true` for more details): `msg`
 
 enum AuthMethodKind { password, publickey }
@@ -30,6 +30,31 @@ class BackupExport {
           runtimeType == other.runtimeType &&
           path == other.path &&
           size == other.size;
+}
+
+/// 远端备份副本元数据（桌面端 BackupRemoteFile 同口径；size 按 App 惯例 i64）。
+class BackupRemoteFile {
+  final String name;
+  final PlatformInt64 size;
+  final String? updatedAt;
+
+  const BackupRemoteFile({
+    required this.name,
+    required this.size,
+    this.updatedAt,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ size.hashCode ^ updatedAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BackupRemoteFile &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          size == other.size &&
+          updatedAt == other.updatedAt;
 }
 
 class BackupSummary {
@@ -341,6 +366,42 @@ class RemoteEntry {
 }
 
 enum RemoteEntryKind { file, dir, link, other }
+
+/// S3 服务商预设（UI 下拉用；事实与桌面端备份页五档同源）。
+class S3PresetInfo {
+  final String id;
+  final String name;
+  final String defaultEndpoint;
+  final String defaultRegion;
+  final bool pathStyle;
+
+  const S3PresetInfo({
+    required this.id,
+    required this.name,
+    required this.defaultEndpoint,
+    required this.defaultRegion,
+    required this.pathStyle,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      defaultEndpoint.hashCode ^
+      defaultRegion.hashCode ^
+      pathStyle.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is S3PresetInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          defaultEndpoint == other.defaultEndpoint &&
+          defaultRegion == other.defaultRegion &&
+          pathStyle == other.pathStyle;
+}
 
 @freezed
 sealed class SessionEvent with _$SessionEvent {

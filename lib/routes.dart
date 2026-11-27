@@ -16,6 +16,7 @@ abstract final class Routes {
   static const String knownHosts = '/settings/known-hosts';
   static const String keys = '/settings/keys';
   static const String backup = '/settings/backup';
+  static const String backupSync = '/settings/backup/sync';
   static const String downloads = '/settings/downloads';
   static const String about = '/settings/about';
 

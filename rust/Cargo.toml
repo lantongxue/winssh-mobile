@@ -48,6 +48,22 @@ pbkdf2 = "=0.13.0"
 sha2 = "=0.11.0"
 rand = "=0.10.4"
 
+# ── 远程备份落点（§6.5 P1：WebDAV / S3，与桌面端同配置同 wire 语义）─────
+# rust-s3 与桌面 workspace 同版本同特性（with-tokio = reqwest 0.12 后端，
+# fail-on-err = 非 2xx 带正文抛错）。TLS 特性由下方 reqwest 统一点亮。
+rust-s3 = { version = "=0.38.0", default-features = false, features = ["with-tokio", "fail-on-err"] }
+# WebDAV 四动作与 rust-s3 共用这一份 reqwest 0.12。**不用 reqwest_dav**：
+# 它钉 reqwest 0.13（rustls 走 aws-lc-rs + platform-verifier，Android 上
+# 前者有卡死报告、后者要 JNI 上下文，R11）；0.12 的 rustls 默认 ring 后端，
+# webpki-roots 内置根证书双端免平台集成。WebDAV 请求按桌面端 wire 语义
+# 自绘（engine/webdav.rs，PROPFIND/GET/PUT/DELETE/MKCOL + Basic）。
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots"] }
+# PROPFIND 207 multistatus 解析（小响应 DOM 走查，纯 Rust 零传递依赖）。
+roxmltree = "0.20"
+# 路径段百分号编码 / 端点 URL 解析（与桌面 workspace 同版本线）。
+percent-encoding = "2"
+url = "2"
+
 [dev-dependencies]
 tempfile = "3"
 # 字节格式互证（§6.5）：引擎导出的 .wspbak 用上游原函数解密校验，反向亦然。

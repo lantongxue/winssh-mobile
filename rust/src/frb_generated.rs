@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 480981883;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -305167727;
 
 // Section: executor
 
@@ -1215,6 +1215,113 @@ fn wire__crate__api__sftp__SftpHandle_stat_impl(
         },
     )
 }
+fn wire__crate__api__backup__backup_auto_check_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_auto_check",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_auto_check().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_config_get_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_config_get",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_config_get().await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_config_set_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_config_set",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_config_set(api_config).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__backup__backup_export_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1289,6 +1396,236 @@ fn wire__crate__api__backup__backup_inspect_impl(
         },
     )
 }
+fn wire__crate__api__backup__backup_is_encrypted_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_is_encrypted",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_is_encrypted(api_path).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_remote_delete_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_remote_delete",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::backup::backup_remote_delete(api_config, api_name).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_remote_list_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_remote_list",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_remote_list(api_config).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_remote_now_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_remote_now",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_remote_now(api_config).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_remote_restore_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_remote_restore",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            let api_password = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_remote_restore(
+                            api_config,
+                            api_name,
+                            api_password,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_remote_test_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_remote_test",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config =
+                <crate::engine::backup_config::BackupConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::types::EngineError>(
+                    (move || async move {
+                        let output_ok = crate::api::backup::backup_remote_test(api_config).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__backup__backup_restore_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1323,6 +1660,38 @@ fn wire__crate__api__backup__backup_restore_impl(
                     })()
                     .await,
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__backup__backup_s3_presets_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "backup_s3_presets",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::backup::backup_s3_presets())?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -2424,6 +2793,35 @@ impl SseDecode for crate::api::types::AuthMethodKind {
     }
 }
 
+impl SseDecode for crate::engine::backup_config::BackupConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_enabled = <bool>::sse_decode(deserializer);
+        let mut var_protocol =
+            <crate::engine::backup_config::BackupProtocol>::sse_decode(deserializer);
+        let mut var_intervalMins = <u32>::sse_decode(deserializer);
+        let mut var_retentionCount = <u32>::sse_decode(deserializer);
+        let mut var_encrypt = <bool>::sse_decode(deserializer);
+        let mut var_password = <String>::sse_decode(deserializer);
+        let mut var_webdav = <crate::engine::backup_config::WebdavConfig>::sse_decode(deserializer);
+        let mut var_s3 = <crate::engine::backup_config::S3Config>::sse_decode(deserializer);
+        let mut var_lastBackupAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_lastBackupStatus = <Option<String>>::sse_decode(deserializer);
+        return crate::engine::backup_config::BackupConfig {
+            enabled: var_enabled,
+            protocol: var_protocol,
+            interval_mins: var_intervalMins,
+            retention_count: var_retentionCount,
+            encrypt: var_encrypt,
+            password: var_password,
+            webdav: var_webdav,
+            s3: var_s3,
+            last_backup_at: var_lastBackupAt,
+            last_backup_status: var_lastBackupStatus,
+        };
+    }
+}
+
 impl SseDecode for crate::api::types::BackupExport {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2432,6 +2830,32 @@ impl SseDecode for crate::api::types::BackupExport {
         return crate::api::types::BackupExport {
             path: var_path,
             size: var_size,
+        };
+    }
+}
+
+impl SseDecode for crate::engine::backup_config::BackupProtocol {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::engine::backup_config::BackupProtocol::Webdav,
+            1 => crate::engine::backup_config::BackupProtocol::S3,
+            _ => unreachable!("Invalid variant for BackupProtocol: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::types::BackupRemoteFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_size = <i64>::sse_decode(deserializer);
+        let mut var_updatedAt = <Option<String>>::sse_decode(deserializer);
+        return crate::api::types::BackupRemoteFile {
+            name: var_name,
+            size: var_size,
+            updated_at: var_updatedAt,
         };
     }
 }
@@ -2650,6 +3074,20 @@ impl SseDecode for Vec<crate::api::types::AuthMethodKind> {
     }
 }
 
+impl SseDecode for Vec<crate::api::types::BackupRemoteFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::types::BackupRemoteFile>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::types::CredentialEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2719,6 +3157,18 @@ impl SseDecode for Vec<crate::api::types::RemoteEntry> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::types::RemoteEntry>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::types::S3PresetInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::types::S3PresetInfo>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -2817,6 +3267,48 @@ impl SseDecode for crate::api::types::RemoteEntryKind {
             2 => crate::api::types::RemoteEntryKind::Link,
             3 => crate::api::types::RemoteEntryKind::Other,
             _ => unreachable!("Invalid variant for RemoteEntryKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::engine::backup_config::S3Config {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_preset = <String>::sse_decode(deserializer);
+        let mut var_endpoint = <String>::sse_decode(deserializer);
+        let mut var_region = <String>::sse_decode(deserializer);
+        let mut var_bucket = <String>::sse_decode(deserializer);
+        let mut var_root = <String>::sse_decode(deserializer);
+        let mut var_accessKeyId = <String>::sse_decode(deserializer);
+        let mut var_secretAccessKey = <String>::sse_decode(deserializer);
+        let mut var_pathStyle = <bool>::sse_decode(deserializer);
+        return crate::engine::backup_config::S3Config {
+            preset: var_preset,
+            endpoint: var_endpoint,
+            region: var_region,
+            bucket: var_bucket,
+            root: var_root,
+            access_key_id: var_accessKeyId,
+            secret_access_key: var_secretAccessKey,
+            path_style: var_pathStyle,
+        };
+    }
+}
+
+impl SseDecode for crate::api::types::S3PresetInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_defaultEndpoint = <String>::sse_decode(deserializer);
+        let mut var_defaultRegion = <String>::sse_decode(deserializer);
+        let mut var_pathStyle = <bool>::sse_decode(deserializer);
+        return crate::api::types::S3PresetInfo {
+            id: var_id,
+            name: var_name,
+            default_endpoint: var_defaultEndpoint,
+            default_region: var_defaultRegion,
+            path_style: var_pathStyle,
         };
     }
 }
@@ -2990,6 +3482,22 @@ impl SseDecode for usize {
     }
 }
 
+impl SseDecode for crate::engine::backup_config::WebdavConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_endpoint = <String>::sse_decode(deserializer);
+        let mut var_root = <String>::sse_decode(deserializer);
+        let mut var_username = <String>::sse_decode(deserializer);
+        let mut var_password = <String>::sse_decode(deserializer);
+        return crate::engine::backup_config::WebdavConfig {
+            endpoint: var_endpoint,
+            root: var_root,
+            username: var_username,
+            password: var_password,
+        };
+    }
+}
+
 fn pde_ffi_dispatcher_primary_impl(
     func_id: i32,
     port: flutter_rust_bridge::for_generated::MessagePort,
@@ -3027,51 +3535,65 @@ fn pde_ffi_dispatcher_primary_impl(
         19 => wire__crate__api__sftp__SftpHandle_remove_dir_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__sftp__SftpHandle_rename_impl(port, ptr, rust_vec_len, data_len),
         21 => wire__crate__api__sftp__SftpHandle_stat_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__backup__backup_export_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__backup__backup_inspect_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__backup__backup_restore_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__store__credentials_get_pem_impl(port, ptr, rust_vec_len, data_len),
-        26 => {
+        22 => wire__crate__api__backup__backup_auto_check_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__backup__backup_config_get_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__backup__backup_config_set_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__backup__backup_export_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__backup__backup_inspect_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__backup__backup_is_encrypted_impl(port, ptr, rust_vec_len, data_len),
+        28 => {
+            wire__crate__api__backup__backup_remote_delete_impl(port, ptr, rust_vec_len, data_len)
+        }
+        29 => wire__crate__api__backup__backup_remote_list_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__backup__backup_remote_now_impl(port, ptr, rust_vec_len, data_len),
+        31 => {
+            wire__crate__api__backup__backup_remote_restore_impl(port, ptr, rust_vec_len, data_len)
+        }
+        32 => wire__crate__api__backup__backup_remote_test_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__backup__backup_restore_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__backup__backup_s3_presets_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__store__credentials_get_pem_impl(port, ptr, rust_vec_len, data_len),
+        36 => {
             wire__crate__api__store__credentials_import_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        27 => wire__crate__api__store__credentials_list_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__store__credentials_remove_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__store__credentials_rename_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__store__host_groups_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__store__hosts_create_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__store__hosts_list_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__store__hosts_remove_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__store__hosts_update_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__init__init_engine_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__store__settings_get_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__store__settings_set_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
-        42 => {
+        37 => wire__crate__api__store__credentials_list_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__store__credentials_remove_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__store__credentials_rename_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__store__host_groups_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__store__hosts_create_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__store__hosts_list_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__store__hosts_remove_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__store__hosts_update_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__init__init_engine_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__store__settings_get_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__store__settings_set_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__sftp__sftp_open_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__ssh__ssh_connect_impl(port, ptr, rust_vec_len, data_len),
+        52 => {
             wire__crate__api__transfers__transfers_download_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__transfers__transfers_list_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__transfers__transfers_retry_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__transfers__transfers_upload_chunk_impl(
+        54 => wire__crate__api__transfers__transfers_list_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__transfers__transfers_retry_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__transfers__transfers_upload_chunk_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__transfers__transfers_upload_commit_impl(
+        58 => wire__crate__api__transfers__transfers_upload_commit_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__transfers__transfers_upload_stage_impl(
+        59 => wire__crate__api__transfers__transfers_upload_stage_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__store__trusted_hosts_list_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__store__trusted_hosts_remove_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__store__trusted_hosts_list_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__store__trusted_hosts_remove_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3091,12 +3613,12 @@ fn pde_ffi_dispatcher_sync_impl(
         11 => wire__crate__api__ssh__SessionHandle_resize_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__ssh__SessionHandle_write_impl(ptr, rust_vec_len, data_len),
         14 => wire__crate__api__sftp__SftpHandle_close_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__transfers__transfers_cancel_impl(ptr, rust_vec_len, data_len),
-        41 => {
+        50 => wire__crate__api__transfers__transfers_cancel_impl(ptr, rust_vec_len, data_len),
+        51 => {
             wire__crate__api__transfers__transfers_clear_finished_impl(ptr, rust_vec_len, data_len)
         }
-        43 => wire__crate__api__transfers__transfers_events_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__transfers__transfers_upload_abort_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__transfers__transfers_events_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__transfers__transfers_upload_abort_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3155,6 +3677,35 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::AuthMethodKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::engine::backup_config::BackupConfig {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.enabled.into_into_dart().into_dart(),
+            self.protocol.into_into_dart().into_dart(),
+            self.interval_mins.into_into_dart().into_dart(),
+            self.retention_count.into_into_dart().into_dart(),
+            self.encrypt.into_into_dart().into_dart(),
+            self.password.into_into_dart().into_dart(),
+            self.webdav.into_into_dart().into_dart(),
+            self.s3.into_into_dart().into_dart(),
+            self.last_backup_at.into_into_dart().into_dart(),
+            self.last_backup_status.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::engine::backup_config::BackupConfig
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::engine::backup_config::BackupConfig>
+    for crate::engine::backup_config::BackupConfig
+{
+    fn into_into_dart(self) -> crate::engine::backup_config::BackupConfig {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::types::BackupExport {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3172,6 +3723,49 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::BackupExport>
     for crate::api::types::BackupExport
 {
     fn into_into_dart(self) -> crate::api::types::BackupExport {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::engine::backup_config::BackupProtocol {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Webdav => 0.into_dart(),
+            Self::S3 => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::engine::backup_config::BackupProtocol
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::engine::backup_config::BackupProtocol>
+    for crate::engine::backup_config::BackupProtocol
+{
+    fn into_into_dart(self) -> crate::engine::backup_config::BackupProtocol {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::BackupRemoteFile {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.size.into_into_dart().into_dart(),
+            self.updated_at.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::BackupRemoteFile
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::BackupRemoteFile>
+    for crate::api::types::BackupRemoteFile
+{
+    fn into_into_dart(self) -> crate::api::types::BackupRemoteFile {
         self
     }
 }
@@ -3422,6 +4016,57 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::RemoteEntryKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::engine::backup_config::S3Config {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.preset.into_into_dart().into_dart(),
+            self.endpoint.into_into_dart().into_dart(),
+            self.region.into_into_dart().into_dart(),
+            self.bucket.into_into_dart().into_dart(),
+            self.root.into_into_dart().into_dart(),
+            self.access_key_id.into_into_dart().into_dart(),
+            self.secret_access_key.into_into_dart().into_dart(),
+            self.path_style.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::engine::backup_config::S3Config
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::engine::backup_config::S3Config>
+    for crate::engine::backup_config::S3Config
+{
+    fn into_into_dart(self) -> crate::engine::backup_config::S3Config {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::types::S3PresetInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.default_endpoint.into_into_dart().into_dart(),
+            self.default_region.into_into_dart().into_dart(),
+            self.path_style.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::types::S3PresetInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::types::S3PresetInfo>
+    for crate::api::types::S3PresetInfo
+{
+    fn into_into_dart(self) -> crate::api::types::S3PresetInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::types::SessionEvent {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -3597,6 +4242,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::types::TrustedHostEntry>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::engine::backup_config::WebdavConfig {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.endpoint.into_into_dart().into_dart(),
+            self.root.into_into_dart().into_dart(),
+            self.username.into_into_dart().into_dart(),
+            self.password.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::engine::backup_config::WebdavConfig
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::engine::backup_config::WebdavConfig>
+    for crate::engine::backup_config::WebdavConfig
+{
+    fn into_into_dart(self) -> crate::engine::backup_config::WebdavConfig {
+        self
+    }
+}
 
 impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -3692,11 +4360,52 @@ impl SseEncode for crate::api::types::AuthMethodKind {
     }
 }
 
+impl SseEncode for crate::engine::backup_config::BackupConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.enabled, serializer);
+        <crate::engine::backup_config::BackupProtocol>::sse_encode(self.protocol, serializer);
+        <u32>::sse_encode(self.interval_mins, serializer);
+        <u32>::sse_encode(self.retention_count, serializer);
+        <bool>::sse_encode(self.encrypt, serializer);
+        <String>::sse_encode(self.password, serializer);
+        <crate::engine::backup_config::WebdavConfig>::sse_encode(self.webdav, serializer);
+        <crate::engine::backup_config::S3Config>::sse_encode(self.s3, serializer);
+        <Option<String>>::sse_encode(self.last_backup_at, serializer);
+        <Option<String>>::sse_encode(self.last_backup_status, serializer);
+    }
+}
+
 impl SseEncode for crate::api::types::BackupExport {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.path, serializer);
         <i64>::sse_encode(self.size, serializer);
+    }
+}
+
+impl SseEncode for crate::engine::backup_config::BackupProtocol {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::engine::backup_config::BackupProtocol::Webdav => 0,
+                crate::engine::backup_config::BackupProtocol::S3 => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::types::BackupRemoteFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <i64>::sse_encode(self.size, serializer);
+        <Option<String>>::sse_encode(self.updated_at, serializer);
     }
 }
 
@@ -3855,6 +4564,16 @@ impl SseEncode for Vec<crate::api::types::AuthMethodKind> {
     }
 }
 
+impl SseEncode for Vec<crate::api::types::BackupRemoteFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::types::BackupRemoteFile>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::types::CredentialEntry> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3911,6 +4630,16 @@ impl SseEncode for Vec<crate::api::types::RemoteEntry> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::types::RemoteEntry>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::types::S3PresetInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::types::S3PresetInfo>::sse_encode(item, serializer);
         }
     }
 }
@@ -3992,6 +4721,31 @@ impl SseEncode for crate::api::types::RemoteEntryKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::engine::backup_config::S3Config {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.preset, serializer);
+        <String>::sse_encode(self.endpoint, serializer);
+        <String>::sse_encode(self.region, serializer);
+        <String>::sse_encode(self.bucket, serializer);
+        <String>::sse_encode(self.root, serializer);
+        <String>::sse_encode(self.access_key_id, serializer);
+        <String>::sse_encode(self.secret_access_key, serializer);
+        <bool>::sse_encode(self.path_style, serializer);
+    }
+}
+
+impl SseEncode for crate::api::types::S3PresetInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.default_endpoint, serializer);
+        <String>::sse_encode(self.default_region, serializer);
+        <bool>::sse_encode(self.path_style, serializer);
     }
 }
 
@@ -4145,6 +4899,16 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for crate::engine::backup_config::WebdavConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.endpoint, serializer);
+        <String>::sse_encode(self.root, serializer);
+        <String>::sse_encode(self.username, serializer);
+        <String>::sse_encode(self.password, serializer);
     }
 }
 

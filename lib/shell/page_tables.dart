@@ -5,6 +5,7 @@ import '../features/hosts/hosts_page.dart';
 import '../features/sessions/sessions_page.dart';
 import '../features/settings/about_page.dart';
 import '../features/settings/backup_page.dart';
+import '../features/settings/backup_sync_page.dart';
 import '../features/settings/downloads_page.dart';
 import '../features/settings/keys_page.dart';
 import '../features/settings/known_hosts_page.dart';
@@ -39,6 +40,7 @@ List<GetPage> settingsTabPages() => [
       GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
       GetPage(name: Routes.keys, page: () => const KeysPage()),
       GetPage(name: Routes.backup, page: () => const BackupPage()),
+      GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
       GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
       GetPage(name: Routes.about, page: () => const AboutPage()),
       GetPage(name: Routes.gallery, page: () => const GalleryPage()),
@@ -56,6 +58,7 @@ List<GetPage> contentPages() => [
       GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
       GetPage(name: Routes.keys, page: () => const KeysPage()),
       GetPage(name: Routes.backup, page: () => const BackupPage()),
+      GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
       GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
       GetPage(name: Routes.about, page: () => const AboutPage()),
       GetPage(name: Routes.gallery, page: () => const GalleryPage()),

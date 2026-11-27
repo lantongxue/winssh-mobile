@@ -227,3 +227,21 @@ pub struct BackupExport {
     pub path: String,
     pub size: i64,
 }
+
+/// 远端备份副本元数据（桌面端 BackupRemoteFile 同口径；size 按 App 惯例 i64）。
+#[derive(Debug, Clone)]
+pub struct BackupRemoteFile {
+    pub name: String,
+    pub size: i64,
+    pub updated_at: Option<String>,
+}
+
+/// S3 服务商预设（UI 下拉用；事实与桌面端备份页五档同源）。
+#[derive(Debug, Clone)]
+pub struct S3PresetInfo {
+    pub id: String,
+    pub name: String,
+    pub default_endpoint: String,
+    pub default_region: String,
+    pub path_style: bool,
+}

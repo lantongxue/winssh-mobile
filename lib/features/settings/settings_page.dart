@@ -194,6 +194,18 @@ class SettingsPage extends StatelessWidget {
                 ),
                 onTap: () => shell.push(Routes.backup),
               ),
+              AppListItem(
+                height: 52,
+                leading: const AppIcon(AppIcons.globe),
+                title: 'settings.backupSync'.tr,
+                subtitle: 'settings.backupSyncDesc'.tr,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => shell.push(Routes.backupSync),
+              ),
             ],
           ),
           AppGroup(

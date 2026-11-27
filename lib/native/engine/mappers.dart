@@ -4,18 +4,8 @@ library;
 
 import '../api.dart';
 import '../frb/api/types.dart' as frb;
+import '../frb/engine/backup_config.dart' as frb_cfg;
 import '../mock/mock_sftp.dart' show SftpError;
-
-/// 引擎通用错误（Rust EngineError::Message 的 Dart 落点）。
-/// toString 即引擎文案，UI 兜底 toast 直接可读。
-class NativeException implements Exception {
-  const NativeException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
 
 /// frb EngineError → 契约异常口径：
 /// Sftp → SftpError（与 mock 同类，sftp_controller 按 code 走文案）；
@@ -192,3 +182,88 @@ BackupSummary backupSummaryFromFrb(frb.BackupSummary s) => BackupSummary(
 
 BackupExport backupExportFromFrb(frb.BackupExport e) =>
     BackupExport(path: e.path, size: e.size);
+
+// ── 备份同步（§6.5 P1，字段与桌面端同 JSON）────────────────────
+
+BackupProtocol backupProtocolFromFrb(frb_cfg.BackupProtocol p) => switch (p) {
+  frb_cfg.BackupProtocol.webdav => BackupProtocol.webdav,
+  frb_cfg.BackupProtocol.s3 => BackupProtocol.s3,
+};
+
+frb_cfg.BackupProtocol backupProtocolToFrb(BackupProtocol p) => switch (p) {
+  BackupProtocol.webdav => frb_cfg.BackupProtocol.webdav,
+  BackupProtocol.s3 => frb_cfg.BackupProtocol.s3,
+};
+
+WebdavConfig webdavConfigFromFrb(frb_cfg.WebdavConfig c) => WebdavConfig(
+  endpoint: c.endpoint,
+  root: c.root,
+  username: c.username,
+  password: c.password,
+);
+
+frb_cfg.WebdavConfig webdavConfigToFrb(WebdavConfig c) => frb_cfg.WebdavConfig(
+  endpoint: c.endpoint,
+  root: c.root,
+  username: c.username,
+  password: c.password,
+);
+
+S3Config s3ConfigFromFrb(frb_cfg.S3Config c) => S3Config(
+  preset: c.preset,
+  endpoint: c.endpoint,
+  region: c.region,
+  bucket: c.bucket,
+  root: c.root,
+  accessKeyId: c.accessKeyId,
+  secretAccessKey: c.secretAccessKey,
+  pathStyle: c.pathStyle,
+);
+
+frb_cfg.S3Config s3ConfigToFrb(S3Config c) => frb_cfg.S3Config(
+  preset: c.preset,
+  endpoint: c.endpoint,
+  region: c.region,
+  bucket: c.bucket,
+  root: c.root,
+  accessKeyId: c.accessKeyId,
+  secretAccessKey: c.secretAccessKey,
+  pathStyle: c.pathStyle,
+);
+
+BackupConfig backupConfigFromFrb(frb_cfg.BackupConfig c) => BackupConfig(
+  enabled: c.enabled,
+  protocol: backupProtocolFromFrb(c.protocol),
+  intervalMins: c.intervalMins,
+  retentionCount: c.retentionCount,
+  encrypt: c.encrypt,
+  password: c.password,
+  webdav: webdavConfigFromFrb(c.webdav),
+  s3: s3ConfigFromFrb(c.s3),
+  lastBackupAt: c.lastBackupAt,
+  lastBackupStatus: c.lastBackupStatus,
+);
+
+frb_cfg.BackupConfig backupConfigToFrb(BackupConfig c) => frb_cfg.BackupConfig(
+  enabled: c.enabled,
+  protocol: backupProtocolToFrb(c.protocol),
+  intervalMins: c.intervalMins,
+  retentionCount: c.retentionCount,
+  encrypt: c.encrypt,
+  password: c.password,
+  webdav: webdavConfigToFrb(c.webdav),
+  s3: s3ConfigToFrb(c.s3),
+  lastBackupAt: c.lastBackupAt,
+  lastBackupStatus: c.lastBackupStatus,
+);
+
+S3PresetInfo s3PresetFromFrb(frb.S3PresetInfo p) => S3PresetInfo(
+  id: p.id,
+  name: p.name,
+  defaultEndpoint: p.defaultEndpoint,
+  defaultRegion: p.defaultRegion,
+  pathStyle: p.pathStyle,
+);
+
+BackupRemoteFile backupRemoteFileFromFrb(frb.BackupRemoteFile f) =>
+    BackupRemoteFile(name: f.name, size: f.size, updatedAt: f.updatedAt);

@@ -406,8 +406,204 @@ class BackupExport {
 
 abstract interface class BackupApi {
   Future<BackupExport> export({String? password});
+
+  /// 导入预览第一步：只读容器头判断是否加密（不解密、不碰主库）。
+  /// 裸 SQLite 文件返回 false（桌面端同款兼容）。
+  Future<bool> isEncrypted(String path);
   Future<BackupSummary> inspect(String path, {String? password});
   Future<void> restore(String path, {String? password});
+}
+
+// ── 备份同步（WebDAV / S3 远程备份，§6.5 P1）────────────────────
+
+/// 备份协议。落库口径 snake_case（webdav/s3），与桌面端同 JSON。
+enum BackupProtocol { webdav, s3 }
+
+/// WebDAV 配置（桌面端 WebdavConfig 字段镜像）。
+class WebdavConfig {
+  const WebdavConfig({
+    this.endpoint = '',
+    this.root = '/winssh_backups',
+    this.username = '',
+    this.password = '',
+  });
+
+  final String endpoint;
+  final String root;
+  final String username;
+  final String password;
+
+  WebdavConfig copyWith({
+    String? endpoint,
+    String? root,
+    String? username,
+    String? password,
+  }) {
+    return WebdavConfig(
+      endpoint: endpoint ?? this.endpoint,
+      root: root ?? this.root,
+      username: username ?? this.username,
+      password: password ?? this.password,
+    );
+  }
+}
+
+/// S3 兼容协议配置（桌面端 S3Config 字段镜像；出厂档 = AWS 预设）。
+class S3Config {
+  const S3Config({
+    this.preset = 'aws',
+    this.endpoint = 'https://s3.amazonaws.com',
+    this.region = 'us-east-1',
+    this.bucket = '',
+    this.root = 'winssh_backups',
+    this.accessKeyId = '',
+    this.secretAccessKey = '',
+    this.pathStyle = true,
+  });
+
+  /// 预设标识（aws/aliyun/tencent/qiniu/minio），落库稳定键。
+  final String preset;
+  final String endpoint;
+  final String region;
+  final String bucket;
+  final String root;
+  final String accessKeyId;
+  final String secretAccessKey;
+
+  /// 路径寻址（MinIO/Ceph 需要）；false = 虚拟主机风格（OSS/COS）。
+  final bool pathStyle;
+
+  S3Config copyWith({
+    String? preset,
+    String? endpoint,
+    String? region,
+    String? bucket,
+    String? root,
+    String? accessKeyId,
+    String? secretAccessKey,
+    bool? pathStyle,
+  }) {
+    return S3Config(
+      preset: preset ?? this.preset,
+      endpoint: endpoint ?? this.endpoint,
+      region: region ?? this.region,
+      bucket: bucket ?? this.bucket,
+      root: root ?? this.root,
+      accessKeyId: accessKeyId ?? this.accessKeyId,
+      secretAccessKey: secretAccessKey ?? this.secretAccessKey,
+      pathStyle: pathStyle ?? this.pathStyle,
+    );
+  }
+}
+
+/// 备份同步配置（settings 键 backup.config，与桌面端同 JSON 字段）。
+class BackupConfig {
+  const BackupConfig({
+    this.enabled = false,
+    this.protocol = BackupProtocol.webdav,
+    this.intervalMins = 60,
+    this.retentionCount = 10,
+    this.encrypt = false,
+    this.password = '',
+    this.webdav = const WebdavConfig(),
+    this.s3 = const S3Config(),
+    this.lastBackupAt,
+    this.lastBackupStatus,
+  });
+
+  /// 是否开启自动备份（App 语义：回前台/到期触发，不后台常驻）。
+  final bool enabled;
+  final BackupProtocol protocol;
+  final int intervalMins;
+  final int retentionCount;
+  final bool encrypt;
+  final String password;
+  final WebdavConfig webdav;
+  final S3Config s3;
+
+  /// 上次成功备份时间（引擎写，YYYY-MM-DD HH:MM:SS）。
+  final String? lastBackupAt;
+
+  /// 上次备份结果状态（引擎写，「备份成功」/「失败: …」）。
+  final String? lastBackupStatus;
+
+  BackupConfig copyWith({
+    bool? enabled,
+    BackupProtocol? protocol,
+    int? intervalMins,
+    int? retentionCount,
+    bool? encrypt,
+    String? password,
+    WebdavConfig? webdav,
+    S3Config? s3,
+    String? lastBackupAt,
+    String? lastBackupStatus,
+  }) {
+    return BackupConfig(
+      enabled: enabled ?? this.enabled,
+      protocol: protocol ?? this.protocol,
+      intervalMins: intervalMins ?? this.intervalMins,
+      retentionCount: retentionCount ?? this.retentionCount,
+      encrypt: encrypt ?? this.encrypt,
+      password: password ?? this.password,
+      webdav: webdav ?? this.webdav,
+      s3: s3 ?? this.s3,
+      lastBackupAt: lastBackupAt ?? this.lastBackupAt,
+      lastBackupStatus: lastBackupStatus ?? this.lastBackupStatus,
+    );
+  }
+}
+
+/// S3 服务商预设（备份页五档，事实来自引擎/桌面端）。
+class S3PresetInfo {
+  const S3PresetInfo({
+    required this.id,
+    required this.name,
+    required this.defaultEndpoint,
+    required this.defaultRegion,
+    required this.pathStyle,
+  });
+
+  final String id;
+  final String name;
+  final String defaultEndpoint;
+  final String defaultRegion;
+  final bool pathStyle;
+}
+
+/// 远端备份副本清单项（updated_at 从文件名时间戳解析）。
+class BackupRemoteFile {
+  const BackupRemoteFile({
+    required this.name,
+    required this.size,
+    this.updatedAt,
+  });
+
+  final String name;
+  final int size;
+  final String? updatedAt;
+}
+
+abstract interface class BackupSyncApi {
+  Future<BackupConfig> configGet();
+  Future<void> configSet(BackupConfig config);
+
+  /// S3 服务商预设五档（UI 下拉）。
+  Future<List<S3PresetInfo>> s3Presets();
+
+  /// 测试云端存储连通性（装落点 + 列一次目录）。
+  Future<void> test(BackupConfig config);
+
+  /// 立即备份一次，返回副本文件名（配置随之落库）。
+  Future<String> backupNow(BackupConfig config);
+  Future<List<BackupRemoteFile>> list(BackupConfig config);
+
+  /// 从远端副本整库恢复（旧库保留；加密副本需口令）。
+  Future<void> restore(BackupConfig config, String name, {String? password});
+  Future<void> delete(BackupConfig config, String name);
+
+  /// 回前台/到期触发：开启且间隔已满才跑，返回是否执行了备份。
+  Future<bool> autoCheck();
 }
 
 // ── 聚合入口 ──────────────────────────────────────────────────
@@ -421,6 +617,7 @@ abstract interface class NativeApi {
   SftpApi get sftp;
   TransfersApi get transfers;
   BackupApi get backup;
+  BackupSyncApi get backupSync;
 }
 
 abstract interface class HostsApi {
@@ -449,6 +646,17 @@ abstract interface class TrustedHostsApi {
 abstract interface class SettingsApi {
   Future<String?> get(String key);
   Future<void> set(String key, String value);
+}
+
+/// 引擎通用错误（Rust EngineError::Message 的 Dart 落点）。
+/// toString 即引擎文案，UI 兜底 toast 直接可读。
+class NativeException implements Exception {
+  const NativeException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 /// 引擎未接入（mock 阶段无法提供的能力，UI 明确提示而非伪造结果）。

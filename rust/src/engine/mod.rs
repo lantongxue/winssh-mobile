@@ -1,12 +1,16 @@
 //! 引擎内部实现。api/ 层只做类型镜像与转发，语义都在这里。
 
 pub mod backup;
+pub mod backup_config;
 pub mod db;
+pub mod remote_backup;
+pub mod s3;
 pub mod session;
 pub mod sftp;
 pub mod store;
 pub mod transfers;
 pub mod utf8;
+pub mod webdav;
 
 #[cfg(test)]
 mod tests;

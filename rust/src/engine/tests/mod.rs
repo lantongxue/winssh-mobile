@@ -1,6 +1,8 @@
 //! 引擎宿主测试：进程内 russh 测试服务器 + 真实协议状态机。
 //! 引擎是进程级单例——所有触碰引擎的测试经 TEST_LOCK 串行。
 
+mod fake_webdav;
+mod remote_backup;
 mod server;
 mod sftp;
 mod ssh;

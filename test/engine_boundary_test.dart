@@ -5,7 +5,6 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:winssh/native/api.dart';
 import 'package:winssh/native/engine/engine_native.dart';
-import 'package:winssh/native/engine/mappers.dart';
 
 /// 真实引擎边界测试（M0，§3.5 / §11.1）：宿主 debug dylib 经 frb 走完整
 /// Dart 包装层 → Rust 引擎 → winssh-db。协议面（SSH/SFTP/传输）由
@@ -153,9 +152,12 @@ void main() {
       final summary = await api.backup.inspect(export.path);
       expect(summary.hosts, greaterThanOrEqualTo(1));
       expect(summary.encrypted, isFalse);
+      // 探针：只读容器头判加密位，无需口令。
+      expect(await api.backup.isEncrypted(export.path), isFalse);
 
       // 加密导出：错口令报错，正口令可读。
       final enc = await api.backup.export(password: 'pw');
+      expect(await api.backup.isEncrypted(enc.path), isTrue);
       expect(
         () => api.backup.inspect(enc.path, password: 'wrong'),
         throwsA(isA<NativeException>()),
@@ -168,6 +170,76 @@ void main() {
       await api.backup.restore(export.path);
       final rows = await api.hosts.list();
       expect(rows.any((r) => r.id == created.id), isTrue);
+    });
+
+    test('backup sync config / presets / autoCheck through frb', () async {
+      // 出厂档与桌面端 BackupConfig::default() 同口径。
+      final defaults = await api.backupSync.configGet();
+      expect(defaults.enabled, isFalse);
+      expect(defaults.protocol, BackupProtocol.webdav);
+      expect(defaults.intervalMins, 60);
+      expect(defaults.retentionCount, 10);
+      expect(defaults.webdav.root, '/winssh_backups');
+      expect(defaults.s3.preset, 'aws');
+      expect(defaults.s3.endpoint, 'https://s3.amazonaws.com');
+      expect(defaults.s3.region, 'us-east-1');
+      expect(defaults.s3.pathStyle, isTrue);
+
+      // 写回读回往返（同键 backup.config，同 JSON 字段）。
+      final config = defaults.copyWith(
+        protocol: BackupProtocol.s3,
+        intervalMins: 360,
+        retentionCount: 5,
+        encrypt: true,
+        password: 'pw',
+        s3: defaults.s3.copyWith(
+          preset: 'minio',
+          endpoint: 'http://127.0.0.1:9000',
+          bucket: 'backups',
+        ),
+      );
+      await api.backupSync.configSet(config);
+      final saved = await api.backupSync.configGet();
+      expect(saved.protocol, BackupProtocol.s3);
+      expect(saved.intervalMins, 360);
+      expect(saved.retentionCount, 5);
+      expect(saved.encrypt, isTrue);
+      expect(saved.password, 'pw');
+      expect(saved.s3.preset, 'minio');
+      expect(saved.s3.bucket, 'backups');
+
+      // 预设五档（path_style = !VirtualHost）。
+      final presets = await api.backupSync.s3Presets();
+      expect(presets, hasLength(5));
+      expect(presets.first.id, 'aws');
+      expect(presets.first.pathStyle, isTrue);
+      expect(
+        presets.firstWhere((p) => p.id == 'aliyun').pathStyle,
+        isFalse,
+      );
+
+      // 未开启自动备份 → autoCheck 不跑。
+      await api.backupSync.configSet(saved.copyWith(enabled: false));
+      expect(await api.backupSync.autoCheck(), isFalse);
+
+      // 空端点装不出落点；非备份文件名拒绝恢复/删除（不触网）。
+      expect(
+        () => api.backupSync.test(
+          saved.copyWith(
+            protocol: BackupProtocol.webdav,
+            webdav: const WebdavConfig(endpoint: ''),
+          ),
+        ),
+        throwsA(isA<NativeException>()),
+      );
+      expect(
+        () => api.backupSync.restore(saved, '../etc/passwd'),
+        throwsA(isA<NativeException>()),
+      );
+      expect(
+        () => api.backupSync.delete(saved, 'evil.db'),
+        throwsA(isA<NativeException>()),
+      );
     });
   }, skip: missing
       ? 'rust/target/debug/libwinssh_engine.dylib 未构建（cd rust && cargo build）'

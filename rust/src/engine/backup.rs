@@ -144,18 +144,63 @@ pub fn decrypt_backup(payload: &[u8], password: Option<&str>) -> Result<Vec<u8>>
 
 // ── 逐字副本 结束 ─────────────────────────────────────────────
 
-/// VACUUM INTO 一致性只读快照（§6.5，与桌面端同）。
-async fn snapshot(conn: &sea_orm::DatabaseConnection, target: &Path) -> Result<(), EngineError> {
-    let escaped = target.to_string_lossy().replace('\'', "''");
-    conn.execute_unprepared(&format!("VACUUM INTO '{escaped}'"))
+/// 容器头探针（导入预览第一步）：只读魔数/版本/加密标志，不解密、不落库。
+/// 错误文案与 `decrypt_backup` 同口径；裸 SQLite 文件视为未加密（同款兼容）。
+pub async fn probe(path: &str) -> Result<bool, EngineError> {
+    use tokio::io::AsyncReadExt;
+    let mut file = tokio::fs::File::open(path)
         .await
-        .with_context(|| "数据库快照失败")
-        .map_err(EngineError::from)?;
-    Ok(())
+        .map_err(|e| EngineError::msg(format!("读取备份失败: {e}")))?;
+    let mut header = [0u8; 16];
+    file.read_exact(&mut header)
+        .await
+        .map_err(|_| EngineError::msg("无效的备份文件格式：文件过短"))?;
+    if header.starts_with(b"SQLite format 3\0") {
+        return Ok(false);
+    }
+    if &header[0..6] != BACKUP_MAGIC {
+        return Err(EngineError::msg("无效的备份文件格式：缺少 WSPBAK 签名"));
+    }
+    if header[6] != BACKUP_VERSION {
+        return Err(EngineError::msg(format!(
+            "不受支持的备份版本号：{}",
+            header[6]
+        )));
+    }
+    match header[7] {
+        FLAG_RAW => Ok(false),
+        FLAG_AES256_GCM => Ok(true),
+        unknown => Err(EngineError::msg(format!("未知的加密类型代码：{unknown}"))),
+    }
 }
 
-/// 导出：快照 → 容器 → dataDir/backups/winssh_backup_YYYYMMDD_HHMMSS.wspbak。
-pub async fn export(password: Option<&str>) -> Result<BackupExport, EngineError> {
+/// VACUUM INTO 一致性只读快照（§6.5，与桌面端 build_snapshot 同）：
+/// VACUUM INTO 不可用时兜底 wal_checkpoint(TRUNCATE) 后直读库文件。
+async fn snapshot(conn: &sea_orm::DatabaseConnection, target: &Path) -> Result<(), EngineError> {
+    let escaped = target.to_string_lossy().replace('\'', "''");
+    match conn
+        .execute_unprepared(&format!("VACUUM INTO '{escaped}'"))
+        .await
+    {
+        Ok(_) => Ok(()),
+        Err(err) => {
+            log::warn!("VACUUM INTO 生成快照失败 ({err:#})，尝试直接读取数据库文件");
+            let _ = tokio::fs::remove_file(target).await;
+            conn.execute_unprepared("PRAGMA wal_checkpoint(TRUNCATE)")
+                .await
+                .with_context(|| "数据库快照失败")
+                .map_err(EngineError::from)?;
+            let main = db::data_dir().await.join("winssh-pro.db");
+            tokio::fs::copy(&main, target)
+                .await
+                .map_err(|e| EngineError::msg(format!("读取数据库文件失败: {e}")))?;
+            Ok(())
+        }
+    }
+}
+
+/// VACUUM INTO 一致性快照的原始字节（本地导出与远程备份共用）。
+pub async fn snapshot_bytes() -> Result<Vec<u8>, EngineError> {
     let dir = db::data_dir().await.join("backups");
     tokio::fs::create_dir_all(&dir)
         .await
@@ -167,7 +212,13 @@ pub async fn export(password: Option<&str>) -> Result<BackupExport, EngineError>
         .await
         .map_err(|e| EngineError::msg(format!("读取快照失败: {e}")))?;
     let _ = tokio::fs::remove_file(&snap).await;
+    Ok(raw)
+}
 
+/// 导出：快照 → 容器 → dataDir/backups/winssh_backup_YYYYMMDD_HHMMSS.wspbak。
+pub async fn export(password: Option<&str>) -> Result<BackupExport, EngineError> {
+    let dir = db::data_dir().await.join("backups");
+    let raw = snapshot_bytes().await?;
     let payload = encrypt_backup(&raw, password).map_err(EngineError::from)?;
     let stamp = chrono::Local::now().format("%Y%m%d_%H%M%S");
     let mut path = dir.join(format!("winssh_backup_{stamp}.wspbak"));
@@ -277,17 +328,22 @@ pub async fn inspect(
     result
 }
 
-/// 整库恢复：旧库加时间戳后缀保留（桌面端同语义），写锁内置换连接。
+/// 从原始 SQLite 字节整库恢复（先校验再动主库；本地导入与远程恢复共用）。
+/// 旧库加时间戳后缀保留（桌面端同语义），写锁内置换连接。
+pub async fn restore_bytes(raw: &[u8]) -> Result<(), EngineError> {
+    let (conn, tmp) = open_snapshot_ro(raw).await?;
+    let check = require_winssh_tables(&conn).await;
+    let _ = conn.close().await;
+    let _ = tokio::fs::remove_file(&tmp).await;
+    check?;
+    db::restore_db_file(raw).await
+}
+
+/// 整库恢复：读文件 → 解包 → 校验 → 置换。
 pub async fn restore(path: &str, password: Option<&str>) -> Result<(), EngineError> {
     let payload = tokio::fs::read(path)
         .await
         .map_err(|e| EngineError::msg(format!("读取备份失败: {e}")))?;
     let raw = decrypt_backup(&payload, password).map_err(EngineError::from)?;
-    // 先校验再动主库。
-    let (conn, tmp) = open_snapshot_ro(&raw).await?;
-    let check = require_winssh_tables(&conn).await;
-    let _ = conn.close().await;
-    let _ = tokio::fs::remove_file(&tmp).await;
-    check?;
-    db::restore_db_file(&raw).await
+    restore_bytes(&raw).await
 }

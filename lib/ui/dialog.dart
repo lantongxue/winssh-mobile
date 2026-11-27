@@ -69,7 +69,8 @@ Future<bool> showAppConfirm(
   return result ?? false;
 }
 
-/// 文本输入对话框（新建目录 / 重命名等），校验内联。返回输入值或 null。
+/// 文本输入对话框（新建目录 / 重命名 / 解密密码等），校验内联。返回输入值或 null。
+/// [secure] 掩码输入；[initialError] 重试场景下先展示上一轮的错误。
 Future<String?> showAppTextDialog(
   BuildContext context, {
   required String title,
@@ -78,6 +79,8 @@ Future<String?> showAppTextDialog(
   String? hint,
   required String confirmLabel,
   String? Function(String value)? validate,
+  bool secure = false,
+  String? initialError,
 }) {
   return showAppDialog<String>(
     context,
@@ -88,6 +91,8 @@ Future<String?> showAppTextDialog(
       hint: hint,
       validate: validate,
       confirmLabel: confirmLabel,
+      secure: secure,
+      initialError: initialError,
     ),
   );
 }
@@ -99,6 +104,8 @@ class _TextDialogContent extends StatefulWidget {
     this.hint,
     this.validate,
     required this.confirmLabel,
+    this.secure = false,
+    this.initialError,
   });
 
   final String? label;
@@ -106,6 +113,8 @@ class _TextDialogContent extends StatefulWidget {
   final String? hint;
   final String? Function(String value)? validate;
   final String confirmLabel;
+  final bool secure;
+  final String? initialError;
 
   @override
   State<_TextDialogContent> createState() => _TextDialogContentState();
@@ -115,7 +124,7 @@ class _TextDialogContentState extends State<_TextDialogContent> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.initialValue,
   );
-  String? _error;
+  late String? _error = widget.initialError;
 
   @override
   void dispose() {
@@ -144,6 +153,7 @@ class _TextDialogContentState extends State<_TextDialogContent> {
           label: widget.label,
           hint: widget.hint,
           error: _error,
+          secure: widget.secure,
           autofocus: true,
           onChanged: (_) {
             if (_error != null) setState(() => _error = null);

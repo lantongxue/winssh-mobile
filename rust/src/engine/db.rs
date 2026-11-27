@@ -140,6 +140,8 @@ pub async fn restore_db_file(bytes: &[u8]) -> Result<(), EngineError> {
 
     match winssh_db::connect(Some(&main)).await {
         Ok(conn) => {
+            // 与 init 同口径：空分组表补默认分组（幂等，不动桌面端已有数据）。
+            crate::engine::store::ensure_default_group(&conn).await?;
             inner.db = conn;
             Ok(())
         }
