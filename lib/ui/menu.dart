@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'icon.dart';
+import 'icons.dart';
 import 'tokens.dart';
 
 class AppMenuEntry {
@@ -9,6 +10,7 @@ class AppMenuEntry {
     required this.label,
     this.icon,
     this.danger = false,
+    this.checked = false,
     this.onTap,
   });
 
@@ -16,6 +18,7 @@ class AppMenuEntry {
   final String label;
   final String? icon;
   final bool danger;
+  final bool checked;
   final VoidCallback? onTap;
 }
 
@@ -62,6 +65,10 @@ Future<void> showAppMenu(
                   color: e.danger ? t.destructive : t.foreground,
                 ),
               ),
+              if (e.checked) ...[
+                const SizedBox(width: AppSpacing.md),
+                AppIcon(AppIcons.check, size: 16, color: t.primary),
+              ],
             ],
           ),
         ),

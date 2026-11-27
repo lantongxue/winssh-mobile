@@ -47,6 +47,34 @@ class SftpPage extends StatelessWidget {
         icon: AppIcons.folderPlus,
         onTap: c.mkdir,
       ),
+      AppMenuEntry(
+        id: 'sortName',
+        label: 'sftp.sortName'.tr,
+        icon: AppIcons.arrowUpDown,
+        checked: c.sort.value == SftpSort.name,
+        onTap: () => c.sort.value = SftpSort.name,
+      ),
+      AppMenuEntry(
+        id: 'sortSize',
+        label: 'sftp.sortSize'.tr,
+        icon: AppIcons.arrowUpDown,
+        checked: c.sort.value == SftpSort.size,
+        onTap: () => c.sort.value = SftpSort.size,
+      ),
+      AppMenuEntry(
+        id: 'sortTime',
+        label: 'sftp.sortTime'.tr,
+        icon: AppIcons.arrowUpDown,
+        checked: c.sort.value == SftpSort.time,
+        onTap: () => c.sort.value = SftpSort.time,
+      ),
+      AppMenuEntry(
+        id: 'hidden',
+        label: 'sftp.showHidden'.tr,
+        icon: AppIcons.eye,
+        checked: c.showHidden.value,
+        onTap: () => c.showHidden.toggle(),
+      ),
     ]);
   }
 
@@ -276,7 +304,8 @@ class SftpPage extends StatelessWidget {
                         onAction: c.load,
                       );
                     }
-                    if (c.entries.isEmpty) {
+                    final list = c.visible;
+                    if (list.isEmpty) {
                       return AppEmpty(
                         icon: AppIcons.folder,
                         title: 'sftp.emptyDir'.tr,
@@ -288,7 +317,7 @@ class SftpPage extends StatelessWidget {
                       child: ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.only(bottom: 96),
-                        itemCount: c.entries.length +
+                        itemCount: list.length +
                             (c.path.value == '/' ? 0 : 1),
                         separatorBuilder: (_, _) => const Padding(
                           padding: EdgeInsets.only(left: AppSpacing.lg),
@@ -307,7 +336,7 @@ class SftpPage extends StatelessWidget {
                               onTap: c.goUp,
                             );
                           }
-                          final e = c.entries[
+                          final e = list[
                               c.path.value == '/' ? i : i - 1];
                           return _EntryRow(
                             entry: e,

@@ -11,6 +11,9 @@ import '../../state/sessions_controller.dart';
 import '../../ui/dialog.dart';
 import '../../ui/toast.dart';
 
+/// SFTP 排序键（§5.5 P1）：目录恒在前，组内按此键排序。
+enum SftpSort { name, size, time }
+
 /// SFTP 浏览器控制器（§5.5）：原地进入目录、页内路径历史、
 /// 系统返回 = 回上级目录（到根再返回才弹页）。
 class SftpController extends GetxController {
@@ -23,6 +26,11 @@ class SftpController extends GetxController {
   final loading = false.obs;
   final error = RxnString();
   final uploading = false.obs;
+
+  /// 视图选项（§5.5 P1，[⋯] 菜单）：排序键 + 显示隐藏文件。
+  /// 会话内跨目录保持，关闭页面后复位（不入库，非桌面端设置键）。
+  final sort = SftpSort.name.obs;
+  final showHidden = false.obs;
 
   /// V1 单文件上限 256MB（§3.5 桥接约束）。
   static const int maxUploadBytes = 256 * 1024 * 1024;
@@ -64,6 +72,27 @@ class SftpController extends GetxController {
       error.value = 'UNKNOWN';
     }
     loading.value = false;
+  }
+
+  /// 可见条目：过滤隐藏文件（除非开启）→ 目录恒在前 → 按排序键，
+  /// 同键以名称升序兜底（稳定可预期）。供页面渲染（§5.5）。
+  List<RemoteEntry> get visible {
+    final list = entries
+        .where((e) => showHidden.value || !e.name.startsWith('.'))
+        .toList();
+    list.sort((a, b) {
+      final da = a.kind == RemoteEntryKind.dir;
+      final db = b.kind == RemoteEntryKind.dir;
+      if (da != db) return da ? -1 : 1;
+      final primary = switch (sort.value) {
+        SftpSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        SftpSort.size => b.size.compareTo(a.size),
+        SftpSort.time => b.mtimeMs.compareTo(a.mtimeMs),
+      };
+      if (primary != 0) return primary;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
   }
 
   List<String> get segments =>
