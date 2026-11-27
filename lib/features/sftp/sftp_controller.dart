@@ -32,6 +32,10 @@ class SftpController extends GetxController {
   final sort = SftpSort.name.obs;
   final showHidden = false.obs;
 
+  /// 多选模式（§5.5 P1）：工具栏「选择」进入，勾选 → 批量下载/删除。
+  final selecting = false.obs;
+  final selected = <String>{}.obs;
+
   /// V1 单文件上限 256MB（§3.5 桥接约束）。
   static const int maxUploadBytes = 256 * 1024 * 1024;
   static const int chunkBytes = 768 * 1024;
@@ -66,6 +70,7 @@ class SftpController extends GetxController {
     error.value = null;
     try {
       entries.assignAll(await channel.list(path.value));
+      selected.removeWhere((n) => !entries.any((e) => e.name == n));
     } on SftpError catch (e) {
       error.value = e.code;
     } catch (_) {
@@ -94,6 +99,34 @@ class SftpController extends GetxController {
     });
     return list;
   }
+
+  bool isSelected(String name) => selected.contains(name);
+
+  void toggleSelect(String name) {
+    if (!selected.remove(name)) selected.add(name);
+  }
+
+  void enterSelect() => selecting.value = true;
+
+  void exitSelect() {
+    selecting.value = false;
+    selected.clear();
+  }
+
+  /// 全选/取消全选：可见项全选；已全选则清空。
+  void toggleSelectAll() {
+    final names = visible.map((e) => e.name).toSet();
+    if (names.isNotEmpty && names.every(selected.contains)) {
+      selected.clear();
+    } else {
+      selected.assignAll(names);
+    }
+  }
+
+  /// 所选中的文件数（目录/链接不计入批量下载）。
+  int get selectedFileCount => visible
+      .where((e) => selected.contains(e.name) && e.kind == RemoteEntryKind.file)
+      .length;
 
   List<String> get segments =>
       path.value.split('/').where((s) => s.isNotEmpty).toList();
@@ -201,6 +234,59 @@ class SftpController extends GetxController {
       localPath,
     );
     AppToast.success('sftp.addedToTransfers'.tr);
+  }
+
+  /// 批量下载：仅所选文件（目录/链接跳过），逐个入传输队列。
+  Future<void> batchDownload() async {
+    final files = visible
+        .where((e) =>
+            selected.contains(e.name) && e.kind == RemoteEntryKind.file)
+        .toList();
+    if (files.isEmpty) return;
+    final store = Get.find<DownloadsController>().store;
+    for (final e in files) {
+      final localPath = await store.downloadPath(entry.host.id, e.name);
+      await Native.instance.transfers.download(
+        sessionId,
+        join(e.name),
+        localPath,
+      );
+    }
+    AppToast.success('sftp.addedToTransfers'.tr);
+    exitSelect();
+  }
+
+  /// 批量删除：所选文件/目录（目录递归），强确认；逐项尽力删除。
+  Future<void> batchDelete() async {
+    final items = visible.where((e) => selected.contains(e.name)).toList();
+    if (items.isEmpty) return;
+    final ok = await showAppConfirm(
+      Get.context!,
+      title: 'sftp.deleteTitle'.tr,
+      message: 'sftp.batchDeleteMessage'.trParams({'count': '${items.length}'}),
+      confirmLabel: 'common.delete'.tr,
+      destructive: true,
+    );
+    if (!ok) return;
+    var failed = 0;
+    for (final e in items) {
+      try {
+        if (e.kind == RemoteEntryKind.dir) {
+          await _channel!.removeDir(join(e.name), recursive: true);
+        } else {
+          await _channel!.remove(join(e.name));
+        }
+      } on SftpError {
+        failed++;
+      }
+    }
+    exitSelect();
+    await load();
+    if (failed > 0) {
+      AppToast.error('sftp.batchDeleteFailed'.trParams({'n': '$failed'}));
+    } else {
+      AppToast.success('sftp.deleted'.tr);
+    }
   }
 
   void copyPath(RemoteEntry e) {

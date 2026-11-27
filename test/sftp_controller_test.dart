@@ -61,4 +61,43 @@ void main() {
     c.showHidden.value = false;
     expect(c.visible.map((x) => x.name), ['adir', 'zdir', 'b.txt', 'a.txt']);
   });
+
+  test('selection: toggle, select-all, file count, exit clears', () {
+    final c = SftpController();
+    c.entries.assignAll([
+      e('a.txt', RemoteEntryKind.file, size: 10),
+      e('b.txt', RemoteEntryKind.file, size: 20),
+      e('sub', RemoteEntryKind.dir),
+      e('.hidden', RemoteEntryKind.file, size: 5),
+    ]);
+    c.enterSelect();
+    expect(c.selecting.value, isTrue);
+    expect(c.selected, isEmpty);
+
+    c.toggleSelect('a.txt');
+    c.toggleSelect('sub');
+    expect(c.isSelected('a.txt'), isTrue);
+    expect(c.selected.length, 2);
+    // 目录不计入批量下载文件数。
+    expect(c.selectedFileCount, 1);
+
+    c.toggleSelect('a.txt');
+    expect(c.isSelected('a.txt'), isFalse);
+    expect(c.selectedFileCount, 0);
+
+    // 全选 → 可见项（隐藏过滤，.hidden 不在内）。
+    c.toggleSelectAll();
+    expect(c.selected, unorderedEquals(['a.txt', 'b.txt', 'sub']));
+    expect(c.selectedFileCount, 2);
+
+    // 已全选 → 再点清空。
+    c.toggleSelectAll();
+    expect(c.selected, isEmpty);
+
+    // 退出选择 → 模式关闭 + 清空。
+    c.toggleSelect('b.txt');
+    c.exitSelect();
+    expect(c.selecting.value, isFalse);
+    expect(c.selected, isEmpty);
+  });
 }

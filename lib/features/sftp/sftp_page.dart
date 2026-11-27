@@ -75,6 +75,12 @@ class SftpPage extends StatelessWidget {
         checked: c.showHidden.value,
         onTap: () => c.showHidden.toggle(),
       ),
+      AppMenuEntry(
+        id: 'select',
+        label: 'sftp.select'.tr,
+        icon: AppIcons.circleCheck,
+        onTap: c.enterSelect,
+      ),
     ]);
   }
 
@@ -224,136 +230,165 @@ class SftpPage extends StatelessWidget {
     final shell = Get.find<ShellController>();
     final transfers = Get.find<TransfersController>();
     final t = context.tokens;
-    return Obx(() => PopScope(
-          canPop: c.path.value == '/',
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) c.goUp();
+    return Obx(() {
+      final selecting = c.selecting.value;
+      final selCount = c.selected.length;
+      return PopScope(
+        canPop: !selecting && c.path.value == '/',
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (selecting) {
+            c.exitSelect();
+          } else {
+            c.goUp();
+          }
+        },
+        child: AppPage(
+          title: selecting
+              ? 'sftp.selectedCount'.trParams({'count': '$selCount'})
+              : c.entry.host.displayName,
+          showBack: true,
+          onBack: () {
+            if (selecting) {
+              c.exitSelect();
+              return;
+            }
+            // 嵌套栈内 pop 页面所在 Navigator（Get.back() 根栈落空）。
+            if (!c.goUp()) Navigator.maybeOf(context)?.maybePop();
           },
-          child: AppPage(
-            title: c.entry.host.displayName,
-            showBack: true,
-            onBack: () {
-              // 嵌套栈内 pop 页面所在 Navigator（Get.back() 根栈落空）。
-              if (!c.goUp()) Navigator.maybeOf(context)?.maybePop();
-            },
-            actions: [
-              Obx(() {
-                final count = transfers.activeCount;
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AppIconButton(
-                      icon: AppIcons.arrowUpDown,
-                      tooltip: 'transfers.title'.tr,
-                      onPressed: shell.openTransfers,
-                    ),
-                    if (count > 0)
-                      Positioned(
-                        right: 4,
-                        top: 4,
-                        child: AppBadge(
-                          label: '$count',
-                          tone: AppBadgeTone.warning,
+          actions: selecting
+              ? [
+                  AppIconButton(
+                    icon: AppIcons.circleCheck,
+                    tooltip: 'sftp.selectAll'.tr,
+                    onPressed: c.toggleSelectAll,
+                  ),
+                ]
+              : [
+                  Obx(() {
+                    final count = transfers.activeCount;
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        AppIconButton(
+                          icon: AppIcons.arrowUpDown,
+                          tooltip: 'transfers.title'.tr,
+                          onPressed: shell.openTransfers,
                         ),
-                      ),
-                  ],
-                );
-              }),
-              Builder(
-                builder: (menuContext) => AppIconButton(
-                  icon: AppIcons.ellipsisVertical,
-                  onPressed: () => _showMenu(menuContext, c),
+                        if (count > 0)
+                          Positioned(
+                            right: 4,
+                            top: 4,
+                            child: AppBadge(
+                              label: '$count',
+                              tone: AppBadgeTone.warning,
+                            ),
+                          ),
+                      ],
+                    );
+                  }),
+                  Builder(
+                    builder: (menuContext) => AppIconButton(
+                      icon: AppIcons.ellipsisVertical,
+                      onPressed: () => _showMenu(menuContext, c),
+                    ),
+                  ),
+                ],
+          floatingActionButton: selecting
+              ? null
+              : FloatingActionButton(
+                  backgroundColor: t.primary,
+                  foregroundColor: t.primaryForeground,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  onPressed: () => _showAddSheet(context, c),
+                  child: const AppIcon(AppIcons.plus),
                 ),
-              ),
-            ],
-            floatingActionButton: FloatingActionButton(
-              backgroundColor: t.primary,
-              foregroundColor: t.primaryForeground,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              onPressed: () => _showAddSheet(context, c),
-              child: const AppIcon(AppIcons.plus),
-            ),
-            body: Column(
-              children: [
+          body: Column(
+            children: [
+              if (!selecting)
                 AppBreadcrumb(
                   segments: c.segments,
                   onTap: c.jumpTo,
                 ),
-                Divider(height: 1, color: t.border),
-                Expanded(
-                  child: Obx(() {
-                    if (c.loading.value && c.entries.isEmpty) {
-                      return ListView(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        children: [
-                          for (var i = 0; i < 8; i++) ...[
-                            const AppSkeleton(height: 44),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
+              Divider(height: 1, color: t.border),
+              Expanded(
+                child: Obx(() {
+                  if (c.loading.value && c.entries.isEmpty) {
+                    return ListView(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      children: [
+                        for (var i = 0; i < 8; i++) ...[
+                          const AppSkeleton(height: 44),
+                          const SizedBox(height: AppSpacing.md),
                         ],
-                      );
-                    }
-                    final error = c.error.value;
-                    if (error != null) {
-                      return AppEmpty(
-                        icon: AppIcons.circleAlert,
-                        title: SftpController.errorText(error),
-                        actionLabel: 'common.retry'.tr,
-                        onAction: c.load,
-                      );
-                    }
-                    final list = c.visible;
-                    if (list.isEmpty) {
-                      return AppEmpty(
-                        icon: AppIcons.folder,
-                        title: 'sftp.emptyDir'.tr,
-                      );
-                    }
-                    return RefreshIndicator(
-                      onRefresh: c.load,
-                      color: t.primary,
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 96),
-                        itemCount: list.length +
-                            (c.path.value == '/' ? 0 : 1),
-                        separatorBuilder: (_, _) => const Padding(
-                          padding: EdgeInsets.only(left: AppSpacing.lg),
-                          child: Divider(height: 1),
-                        ),
-                        itemBuilder: (context, i) {
-                          if (c.path.value != '/' && i == 0) {
-                            return AppListItem(
-                              height: 52,
-                              leading: AppIcon(
-                                AppIcons.arrowUp,
-                                size: AppIconSize.md,
-                                color: t.mutedForeground,
-                              ),
-                              title: '..',
-                              onTap: c.goUp,
-                            );
-                          }
-                          final e = list[
-                              c.path.value == '/' ? i : i - 1];
-                          return _EntryRow(
-                            entry: e,
-                            controller: c,
-                            onMenu: (itemContext) =>
-                                _showEntryMenu(itemContext, c, e),
-                            onDetails: () => _showDetails(context, c, e),
-                          );
-                        },
-                      ),
+                      ],
                     );
-                  }),
-                ),
-              ],
-            ),
+                  }
+                  final error = c.error.value;
+                  if (error != null) {
+                    return AppEmpty(
+                      icon: AppIcons.circleAlert,
+                      title: SftpController.errorText(error),
+                      actionLabel: 'common.retry'.tr,
+                      onAction: c.load,
+                    );
+                  }
+                  final list = c.visible;
+                  if (list.isEmpty) {
+                    return AppEmpty(
+                      icon: AppIcons.folder,
+                      title: 'sftp.emptyDir'.tr,
+                    );
+                  }
+                  final isSelecting = c.selecting.value;
+                  final showUp = c.path.value != '/' && !isSelecting;
+                  return RefreshIndicator(
+                    onRefresh: c.load,
+                    color: t.primary,
+                    child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.only(bottom: isSelecting ? 16 : 96),
+                      itemCount: list.length + (showUp ? 1 : 0),
+                      separatorBuilder: (_, _) => const Padding(
+                        padding: EdgeInsets.only(left: AppSpacing.lg),
+                        child: Divider(height: 1),
+                      ),
+                      itemBuilder: (context, i) {
+                        if (showUp && i == 0) {
+                          return AppListItem(
+                            height: 52,
+                            leading: AppIcon(
+                              AppIcons.arrowUp,
+                              size: AppIconSize.md,
+                              color: t.mutedForeground,
+                            ),
+                            title: '..',
+                            onTap: c.goUp,
+                          );
+                        }
+                        final e = list[showUp ? i - 1 : i];
+                        return _EntryRow(
+                          entry: e,
+                          controller: c,
+                          selecting: isSelecting,
+                          selected: c.isSelected(e.name),
+                          onMenu: (itemContext) =>
+                              _showEntryMenu(itemContext, c, e),
+                          onDetails: () => _showDetails(context, c, e),
+                        );
+                      },
+                    ),
+                  );
+                }),
+              ),
+              if (selecting) _BatchBar(c),
+            ],
           ),
-        ));
+        ),
+      );
+    });
   }
 }
 
@@ -363,12 +398,16 @@ class _EntryRow extends StatelessWidget {
     required this.controller,
     required this.onMenu,
     required this.onDetails,
+    this.selecting = false,
+    this.selected = false,
   });
 
   final RemoteEntry entry;
   final SftpController controller;
   final void Function(BuildContext) onMenu;
   final VoidCallback onDetails;
+  final bool selecting;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -393,16 +432,65 @@ class _EntryRow extends StatelessWidget {
         leading: AppIcon(icon, size: AppIconSize.md, color: color),
         title: e.name,
         subtitle: subtitle.isEmpty ? null : subtitle,
+        selected: selecting && selected,
+        trailing: selecting && selected
+            ? AppIcon(AppIcons.check, size: AppIconSize.md, color: t.primary)
+            : null,
         onTap: () {
-          if (e.kind == RemoteEntryKind.dir) {
+          if (selecting) {
+            controller.toggleSelect(e.name);
+          } else if (e.kind == RemoteEntryKind.dir) {
             controller.enterDir(e);
           } else {
             onDetails();
           }
         },
-        onLongPress: () => onMenu(itemContext),
+        onLongPress: selecting ? null : () => onMenu(itemContext),
       ),
     );
+  }
+}
+
+class _BatchBar extends StatelessWidget {
+  const _BatchBar(this.c);
+
+  final SftpController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Obx(() {
+      final count = c.selected.length;
+      final fileCount = c.selectedFileCount;
+      return Container(
+        decoration: BoxDecoration(
+          color: t.card,
+          border: Border(top: BorderSide(color: t.border)),
+        ),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'sftp.download'.tr,
+                icon: AppIcons.download,
+                variant: AppButtonVariant.secondary,
+                onPressed: fileCount == 0 ? null : c.batchDownload,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: AppButton(
+                label: 'common.delete'.tr,
+                icon: AppIcons.trash,
+                variant: AppButtonVariant.danger,
+                onPressed: count == 0 ? null : c.batchDelete,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
