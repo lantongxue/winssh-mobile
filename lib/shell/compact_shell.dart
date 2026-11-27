@@ -32,25 +32,28 @@ class CompactShell extends StatelessWidget {
                   bottom: mq.padding.bottom + clearance,
                 ),
               ),
-              child: IndexedStack(
+              child: _TabBody(
                 index: c.tab.value,
-                children: [
-                  _TabNavigator(
-                    navId: NavIds.hosts,
-                    initialRoute: Routes.hosts,
-                    pages: hostTabPages(),
-                  ),
-                  _TabNavigator(
-                    navId: NavIds.sessions,
-                    initialRoute: Routes.sessions,
-                    pages: sessionTabPages(),
-                  ),
-                  _TabNavigator(
-                    navId: NavIds.settings,
-                    initialRoute: Routes.settings,
-                    pages: settingsTabPages(),
-                  ),
-                ],
+                child: IndexedStack(
+                  index: c.tab.value,
+                  children: [
+                    _TabNavigator(
+                      navId: NavIds.hosts,
+                      initialRoute: Routes.hosts,
+                      pages: hostTabPages(),
+                    ),
+                    _TabNavigator(
+                      navId: NavIds.sessions,
+                      initialRoute: Routes.sessions,
+                      pages: sessionTabPages(),
+                    ),
+                    _TabNavigator(
+                      navId: NavIds.settings,
+                      initialRoute: Routes.settings,
+                      pages: settingsTabPages(),
+                    ),
+                  ],
+                ),
               ),
             ),
             Positioned(
@@ -87,6 +90,61 @@ class CompactShell extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// tab 切换动效（§7.3）：新内容从目标方向淡入 + 轻微平移（200ms）。
+/// IndexedStack 原样保留各 tab 导航栈与页面状态（终端会话不中断）；
+/// reduceMotion 时直切。dock 本体不参与平移（持久 chrome）。
+class _TabBody extends StatefulWidget {
+  const _TabBody({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_TabBody> createState() => _TabBodyState();
+}
+
+class _TabBodyState extends State<_TabBody>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, value: 1);
+  late final CurvedAnimation _curve =
+      CurvedAnimation(parent: _controller, curve: AppMotion.curve);
+  double _direction = 1;
+
+  @override
+  void didUpdateWidget(_TabBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _direction = widget.index > oldWidget.index ? 1 : -1;
+    final duration = AppMotion.of(context, AppMotion.normal);
+    if (duration == Duration.zero) {
+      _controller.value = 1;
+    } else {
+      _controller
+        ..duration = duration
+        ..forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset(_direction * AppMotion.tabSlideFraction, 0),
+        end: Offset.zero,
+      ).animate(_curve),
+      child: FadeTransition(opacity: _curve, child: widget.child),
+    );
   }
 }
 

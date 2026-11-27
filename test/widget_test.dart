@@ -111,4 +111,87 @@ void main() {
     expect(find.text('Demo'), findsOneWidget);
     expect(Get.find<ShellController>().regular, isTrue);
   });
+
+  // dock 切换动效（§7.5）：胶囊单一滑块滑动 + 内容方向性淡入。
+  group('dock switch motion', () {
+    Finder capsuleFinder() => find.descendant(
+          of: find.byType(FloatingDock),
+          matching: find.descendant(
+            of: find.byType(AnimatedPositioned),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+    Finder contentFadeFinder() => find.ancestor(
+          of: find.byType(IndexedStack),
+          matching: find.byType(FadeTransition),
+        );
+
+    testWidgets('capsule slides between items, content fades in',
+        (tester) async {
+      useCompact(tester);
+      await tester.pumpWidget(const WinSshApp());
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      double capsuleDx() => tester
+          .renderObject<RenderBox>(capsuleFinder())
+          .localToGlobal(Offset.zero)
+          .dx;
+      final startDx = capsuleDx();
+      expect(find.text('Settings'), findsOneWidget); // 仅 dock 标签
+
+      // 点按「设置」→ 动画中途：胶囊在起点与终点之间，内容半透明。
+      await tester.tap(find.text('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final midDx = capsuleDx();
+      expect(midDx, greaterThan(startDx));
+      final midOpacity =
+          tester.widget<FadeTransition>(contentFadeFinder()).opacity.value;
+      expect(midOpacity, greaterThan(0));
+      expect(midOpacity, lessThan(1));
+
+      // 收尾：胶囊到位、内容不透明、设置根页在位（标题 + dock 标签）。
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(capsuleDx(), greaterThan(midDx));
+      expect(
+        tester.widget<FadeTransition>(contentFadeFinder()).opacity.value,
+        1,
+      );
+      expect(Get.find<ShellController>().tab.value, 2);
+      expect(find.text('Settings'), findsNWidgets(2));
+      expect(find.text('Demo'), findsNothing); // 主机页已 offstage
+    });
+
+    testWidgets('reduceMotion: switch is instant', (tester) async {
+      useCompact(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pumpWidget(const WinSshApp());
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      double capsuleDx() => tester
+          .renderObject<RenderBox>(capsuleFinder())
+          .localToGlobal(Offset.zero)
+          .dx;
+      final startDx = capsuleDx();
+
+      await tester.tap(find.text('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final endDx = capsuleDx();
+
+      // 直切：一帧到位，无中间态。
+      await tester.tap(find.text('Hosts'));
+      await tester.pump();
+      expect(capsuleDx(), startDx);
+      expect(
+        tester.widget<FadeTransition>(contentFadeFinder()).opacity.value,
+        1,
+      );
+      expect(endDx, greaterThan(startDx));
+    });
+  });
 }

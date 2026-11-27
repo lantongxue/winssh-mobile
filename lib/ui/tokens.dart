@@ -222,10 +222,17 @@ abstract final class AppBreakpoints {
 }
 
 /// 动效时长（§7.3）：列表增删 150–200ms、状态点 200ms；
+/// dock 胶囊滑动 / tab 内容切换 200ms；
 /// reduceMotion 时全部直切（[motionMs] 统一处理）。
 abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 200);
+
+  /// 统一缓动：滑入/滑动类动效减速收尾，双端同源。
+  static const Curve curve = Curves.easeOutCubic;
+
+  /// tab 内容切换的水平滑入幅度（相对内容宽度的比例）。
+  static const double tabSlideFraction = 0.03;
 
   static Duration of(BuildContext context, Duration duration) {
     return MediaQuery.maybeOf(context)?.disableAnimations == true

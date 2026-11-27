@@ -16,6 +16,8 @@ class FloatingDockItem {
 /// ui/FloatingDock：悬浮圆角 dock（§7.5 已确认规格）。
 /// 左右边距 20、高 64、圆角 32；card + 毛玻璃 + border + 柔和投影；
 /// active 项 primary 图标 + accent 胶囊；点按 Haptics.selection()。
+/// 动效：accent 胶囊为单一滑块，在项间滑动（200ms easeOutCubic）；
+/// 图标/标签颜色与图标缩放 150ms 过渡；reduceMotion 直切。
 /// 位置（底边 = 安全区 + 10）与显隐由壳层控制。
 class FloatingDock extends StatelessWidget {
   const FloatingDock({
@@ -29,6 +31,8 @@ class FloatingDock extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
 
+  static const double _height = 64;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -37,7 +41,7 @@ class FloatingDock extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
-          height: 64,
+          height: _height,
           decoration: BoxDecoration(
             color: t.card.withValues(alpha: 0.82),
             borderRadius: BorderRadius.circular(AppRadius.dock),
@@ -50,20 +54,45 @@ class FloatingDock extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _DockItem(
-                    item: items[i],
-                    active: i == index,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTap(i);
-                    },
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = constraints.maxWidth / items.length;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  // active 胶囊：单一滑块，随 index 在项间滑动（§7.5）。
+                  AnimatedPositioned(
+                    duration: AppMotion.of(context, AppMotion.normal),
+                    curve: AppMotion.curve,
+                    left: index * itemWidth + AppSpacing.sm,
+                    top: AppSpacing.sm,
+                    width: itemWidth - AppSpacing.sm * 2,
+                    height: _height - AppSpacing.sm * 2,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: t.accent,
+                        borderRadius: BorderRadius.circular(AppRadius.full),
+                      ),
+                    ),
                   ),
-                ),
-            ],
+                  Row(
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        Expanded(
+                          child: _DockItem(
+                            item: items[i],
+                            active: i == index,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              onTap(i);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -85,6 +114,8 @@ class _DockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final color = active ? t.primary : t.mutedForeground;
+    final duration = AppMotion.of(context, AppMotion.fast);
     return Semantics(
       button: true,
       selected: active,
@@ -92,29 +123,36 @@ class _DockItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.of(context, AppMotion.fast),
-          margin: const EdgeInsets.all(AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: active ? t.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppIcon(
-                item.icon,
-                size: AppIconSize.lg,
-                color: active ? t.primary : t.mutedForeground,
+              AnimatedScale(
+                scale: active ? 1.05 : 1.0,
+                duration: duration,
+                curve: AppMotion.curve,
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: color),
+                  duration: duration,
+                  curve: AppMotion.curve,
+                  builder: (context, c, _) => AppIcon(
+                    item.icon,
+                    size: AppIconSize.lg,
+                    color: c,
+                  ),
+                ),
               ),
               const SizedBox(height: 2),
-              Text(
-                item.label,
-                style: TextStyle(
-                  fontSize: AppFontSize.caption,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                  color: active ? t.primary : t.mutedForeground,
-                ),
+              AnimatedDefaultTextStyle(
+                duration: duration,
+                curve: AppMotion.curve,
+                style: DefaultTextStyle.of(context).style.copyWith(
+                      fontSize: AppFontSize.caption,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      color: color,
+                    ),
+                child: Text(item.label),
               ),
             ],
           ),
