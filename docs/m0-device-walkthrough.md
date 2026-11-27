@@ -13,13 +13,21 @@
       `RUSTC=~/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc cargo check --target aarch64-apple-ios`。
       Android 本机无 NDK（ring 的 C 编译需 NDK clang），待有 NDK 环境补跑。
 - [ ] `rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android armv7-linux-androideabi`
-- [ ] Android：安装 NDK，`cargo install cargo-ndk`；
+      （2026-11-27 起 scripts/build-rust.sh 按需自动 `rustup target add`，手动预装仍可。）
+- [ ] Android：安装 NDK，`cargo install cargo-ndk`；Gradle `preBuild` 已挂
+      `buildRustEngine` 任务（android/app/build.gradle.kts → scripts/build-rust.sh android，
+      cargo ndk -t arm64-v8a -t armeabi-v7a → jniLibs；NDK 路径按 sdk.dir/ANDROID_HOME
+      + flutter.ndkVersion 注入）。本机无 SDK/NDK：已过 Gradle 编译与配置期验证，
+      真实交叉编译待 NDK 环境补跑。手动兜底：
       `cd rust && cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release`
 - [x] iOS：`cargo build --release --target aarch64-apple-ios-sim` 已跑通
       （RUSTC 指 rustup 侧 rustc）；产物经 pbxproj `OTHER_LDFLAGS -force_load`
       进 Runner（Debug/Release/Profile 三配置），`WINSSH_RUST_TARGET` 按
       sdk 区分 device/sim；附 Security/CoreFoundation/SystemConfiguration/-liconv。
       device target（aarch64-apple-ios）待真机 gate 补跑。
+      2026-11-27 起 Runner 首个 phase 为 "Build Rust Engine"（scripts/build-rust.sh ios
+      $WINSSH_RUST_TARGET，.a 声明为 outputPath）：flutter run/build 自动产库，
+      删 .a 回归验证通过；脚本优先 rustup 工具链（规避 Homebrew rust 无交叉 std）。
 - [x] frb 加载器：stem `winssh_engine`（flutter_rust_bridge.yaml 已配）；
       Android 走 `DynamicLibrary.open('libwinssh_engine.so')` 默认路径，
       iOS 静态链接在 `registry_io.dart` 传
