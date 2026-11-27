@@ -108,6 +108,13 @@ class TerminalController extends GetxController {
     bannerVisible.value = state == SessionState.disconnected;
     if (state == SessionState.ready) {
       HapticFeedback.lightImpact();
+      // 真实引擎的 ready 常晚于布局稳定（TOFU 人工应答/握手耗时），
+      // onResize 不再触发 → _shell 永不打开、终端空屏（M0 真机 gate 发现）。
+      // ready 时按当前 cols/rows 主动补开一次；onResize 路径保留作后续 resize。
+      if (!entry.shellOpened) {
+        entry.shellOpened = true;
+        entry.session.openShell(terminal.viewWidth, terminal.viewHeight);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!focusNode.hasFocus) focusNode.requestFocus();
       });

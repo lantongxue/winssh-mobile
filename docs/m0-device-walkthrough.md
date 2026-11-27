@@ -2,7 +2,8 @@
 
 > 状态：引擎代码与宿主测试已就绪——`cargo test` 27 全绿、`flutter test` 35 全绿
 > （28 旧 + 7 引擎边界）、`flutter analyze` 0 issues。
-> 真机验证本机无法执行，本清单为 M0 gate 的走查依据（design-v1.md §11）。
+> **iOS 模拟器自动走查已执行并全绿（2026-11-27，见 §7）**；Android 交叉编译与
+> 真机/双端对照仍待环境。本清单为 M0 gate 的走查依据（design-v1.md §11）。
 > 双端对照走查：同页面 iOS / Android 截图比对（CLAUDE.md 硬规则 5）。
 
 ## 0. 构建准备
@@ -14,14 +15,16 @@
 - [ ] `rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android armv7-linux-androideabi`
 - [ ] Android：安装 NDK，`cargo install cargo-ndk`；
       `cd rust && cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release`
-- [ ] iOS：`cargo build --release --target aarch64-apple-ios`，
-      产物 `libwinssh_engine.a` 进 Xcode（Build Phases → Link Binary）；
-      模拟器另需 `aarch64-apple-ios-sim`。
-- [ ] frb 加载器：stem `winssh_engine`（flutter_rust_bridge.yaml 已配）；
+- [x] iOS：`cargo build --release --target aarch64-apple-ios-sim` 已跑通
+      （RUSTC 指 rustup 侧 rustc）；产物经 pbxproj `OTHER_LDFLAGS -force_load`
+      进 Runner（Debug/Release/Profile 三配置），`WINSSH_RUST_TARGET` 按
+      sdk 区分 device/sim；附 Security/CoreFoundation/SystemConfiguration/-liconv。
+      device target（aarch64-apple-ios）待真机 gate 补跑。
+- [x] frb 加载器：stem `winssh_engine`（flutter_rust_bridge.yaml 已配）；
       Android 走 `DynamicLibrary.open('libwinssh_engine.so')` 默认路径，
-      iOS 静态链接走 `DynamicLibrary.process()`（如默认加载器不符，
-      在 `registry_io.dart` 传 `ExternalLibrary` 覆盖）。
-- [ ] `flutter analyze` 0 issues；`flutter test` 全绿（含引擎边界组，
+      iOS 静态链接在 `registry_io.dart` 传
+      `ExternalLibrary.process(iKnowHowToUseIt: true)`（符号在主进程镜像内）。
+- [x] `flutter analyze` 0 issues；`flutter test` 35 全绿（含引擎边界组，
       需先 `cd rust && cargo build` 产出宿主 dylib）。
 
 ## 1. SSH 状态机（§5.3）
@@ -77,3 +80,38 @@
 - **R3 连接超时口径**：connectTimeoutMs 只覆盖 TCP 拨号；SSH 握手与 TOFU
   用户应答不设此时限（避免弹窗阅读中被掐断），russh inactivity 600s 兜底。
 - **R4 SFTP v3 笼统码**：非 ENOENT/EACCES 的失败落 EFAIL 通用文案（不猜 errno）。
+
+## 7. iOS 模拟器自动走查（2026-11-27 全绿）
+
+入口：`integration_test/device_walkthrough_test.dart` +
+`test_driver/integration_test.dart`（`flutter drive`，真实 Rust 引擎 +
+本机 OpenSSH `127.0.0.1:2222`；私钥/指纹经 dart-define 注入，不入库）。
+截图取证 `build/m0-shots/01…07`；每步 M0-STEP 日志（设备 log 可查），
+失败自动取证截图；测试 4 分钟 / driver 5 分钟超时兜底。
+
+- [x] 首连 TOFU Unknown 卡片，指纹与 `ssh-keygen -lf` 一致；信任 →
+      ed25519 公钥认证 → ready（01/02/03）
+- [x] 终端真实回显 + CJK 宽字符无乱码（04）
+- [x] SFTP 真实 home 浏览（103 项懒列表）+ mkdir / rename / 递归删（05）
+- [x] 下载 ×2 落 downloads、重名 `(1)` 后缀；传输页 Done（06）
+- [x] `.wspbak` 导出 → 错口令拒绝 → inspect / restore 后主机+凭据齐全（07）
+- [x] KV（shared_preferences）抽查无密码/私钥/口令（含非串值类型安全读取）
+- [x] 产品修复：`openShell` 原仅由 resize 触发，ready 晚于布局稳定时终端
+      空屏 → ready 时按当前 cols/rows 补开一次（terminal_controller）
+
+未覆盖（留待后续 gate）：密码 / keyboard-interactive / changed-key 分支、
+vim/top 全屏与 resize / backlog 回放 / 断网重连、上传两段式与并行闸门真机复核、
+桌面端双向字节互证、Android 交叉编译与双端对照、物理真机。
+
+走查经验（LiveTestWidgetsFlutterBinding，复跑必读）：
+- 帧由 `tester.pump` 推进：裸 await 等帧的 API（`Get.updateLocale` /
+  forceAppUpdate）会死锁；`pumpAndSettle` 对持续产帧的真实引擎永不收敛，
+  一律有界 pump。
+- 终端文本取 `buffer.getText()`；`toString()` 是带行号的调试 dump。
+- 懒列表用 `scrollUntilVisible`：面包屑是横向 Scrollable 勿拖错；
+  单向拖拽够不到上方目标，先 `jumpTo(0)`。
+- popup menu 入场动画期间 IgnorePointer：等菜单出现后先 pump 落定再 tap。
+- 真实 home 持久：失败轮次遗留 m0-* 目录会使 mkdir 重名、对话框不关并吞掉
+  后续手势 → 脚本经引擎递归删自愈清场。
+- DownloadsController 产品语义为开页/手动刷新：断言前等引擎 done 再主动 load。
+- 走查期间勿点按模拟器主屏：第二实例会抢占 drive 的 VM service 端口。

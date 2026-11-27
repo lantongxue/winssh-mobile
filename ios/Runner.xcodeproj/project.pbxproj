@@ -378,6 +378,20 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-force_load",
+					"$(SRCROOT)/../rust/target/$(WINSSH_RUST_TARGET)/release/libwinssh_engine.a",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					SystemConfiguration,
+					"-liconv",
+				);
+				WINSSH_RUST_TARGET = "aarch64-apple-ios";
+				"WINSSH_RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -559,6 +573,20 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-force_load",
+					"$(SRCROOT)/../rust/target/$(WINSSH_RUST_TARGET)/release/libwinssh_engine.a",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					SystemConfiguration,
+					"-liconv",
+				);
+				WINSSH_RUST_TARGET = "aarch64-apple-ios";
+				"WINSSH_RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -581,6 +609,20 @@
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-force_load",
+					"$(SRCROOT)/../rust/target/$(WINSSH_RUST_TARGET)/release/libwinssh_engine.a",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					SystemConfiguration,
+					"-liconv",
+				);
+				WINSSH_RUST_TARGET = "aarch64-apple-ios";
+				"WINSSH_RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				INFOPLIST_FILE = Runner/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
