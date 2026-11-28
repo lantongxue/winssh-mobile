@@ -26,6 +26,15 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- iOS 14+ 本地网络隐私：连接局域网内的 SSH / SFTP / WebDAV / S3
+	     服务器（192.168.x.x、10.x.x.x、*.local 等）属「本地网络操作」，
+	     首次触发时系统弹权限框，此处文本即框内说明。
+	     注意：Flutter 工具只在 debug/profile 构建里注入一条「仅供调试」的
+	     占位文案，release 构建不会注入——必须由 App 自己声明，
+	     否则正式包访问 LAN 主机时无说明文本（且可能被审核驳回）。
+	     连公网地址（如 https://alist.example.com）不受此限制。 -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>WinSSH 需要访问本地网络，以便连接局域网内的 SSH / SFTP / WebDAV 服务器。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

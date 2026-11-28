@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 出站网络：SSH/SFTP 连接、WebDAV / S3 备份同步等全部依赖它。
+         debug/profile 清单里也有这条（仅供 Flutter 工具热重载使用），
+         但 release 构建只合并 main 清单，缺这条则 release 包所有连接失败。 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="winssh"
         android:name="${applicationName}"

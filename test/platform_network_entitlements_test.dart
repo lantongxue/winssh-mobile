@@ -1,0 +1,129 @@
+/// 平台出站网络权限回归：这几个键是「所有远程连接能不能用」的地基，
+/// 一旦漏了，App 内 WebDAV / S3 / SSH / SFTP 全部连不上，但代码层面
+/// 完全看不出问题（异常只在沙盒内核日志和 Dio 的 connectionError 里）。
+///
+/// - macOS：App Sandbox 打开时必须同时声明
+///   `com.apple.security.network.client`，否则出站 socket 一律被拒
+///   （日志：`deny(1) network-outbound remote:*:443`）。
+///   Debug 与 Release 两份 entitlements 都要有。
+/// - Android：`android.permission.INTERNET` 必须写在 main 清单里。写在
+///   debug / profile 清单里在 release 构建中不生效。
+library;
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// 从 plist / XML 文本里判断某个布尔 key 是否为 true。
+///
+/// 只做朴素匹配——这些文件是我们自己维护的静态配置，不需要完整 plist
+/// 解析；真正到签名阶段 Xcode 会把文件解析错直接报错。
+bool _hasTrueBoolKey(String xml, String key) {
+  final pattern = RegExp(
+    '<key>${RegExp.escape(key)}</key>\\s*<true\\s*/>',
+  );
+  return pattern.hasMatch(xml);
+}
+
+bool _hasAndroidPermission(String xml, String permission) {
+  final pattern = RegExp(
+    '<uses-permission[^>]*android:name="${RegExp.escape(permission)}"',
+  );
+  return pattern.hasMatch(xml);
+}
+
+void main() {
+  const networkClient = 'com.apple.security.network.client';
+  const sandbox = 'com.apple.security.app-sandbox';
+
+  group('macOS entitlements', () {
+    for (final name in ['DebugProfile', 'Release']) {
+      final path = 'macos/Runner/$name.entitlements';
+
+      test('$name 开启沙盒时必须声明 network.client', () {
+        final file = File(path);
+        expect(file.existsSync(), isTrue, reason: '$path 不存在');
+        final xml = file.readAsStringSync();
+
+        // 沙盒是否开启随项目而定；开了就必须给出站网络权限。
+        if (_hasTrueBoolKey(xml, sandbox)) {
+          expect(
+            _hasTrueBoolKey(xml, networkClient),
+            isTrue,
+            reason:
+                '$path 开启 App Sandbox 但缺少 $networkClient，'
+                '所有出站连接会被沙盒拒绝（WebDAV/S3/SSH/SFTP 全连不上）。',
+          );
+        }
+      });
+    }
+
+    test('DebugProfile 保留 allow-jit（debug 构建必需）', () {
+      final xml = File('macos/Runner/DebugProfile.entitlements')
+          .readAsStringSync();
+      expect(
+        _hasTrueBoolKey(xml, 'com.apple.security.cs.allow-jit'),
+        isTrue,
+      );
+    });
+  });
+
+  group('Android manifest', () {
+    test('main 清单声明 INTERNET（release 只合并 main）', () {
+      final path = 'android/app/src/main/AndroidManifest.xml';
+      final file = File(path);
+      expect(file.existsSync(), isTrue, reason: '$path 不存在');
+      expect(
+        _hasAndroidPermission(
+          file.readAsStringSync(),
+          'android.permission.INTERNET',
+        ),
+        isTrue,
+        reason:
+            '$path 缺少 android.permission.INTERNET：release 构建不会合并 '
+            'debug/profile 清单里的这条权限，包内的远程连接全部失败。',
+      );
+    });
+  });
+
+  group('iOS Info.plist', () {
+    final path = 'ios/Runner/Info.plist';
+
+    test('声明 NSLocalNetworkUsageDescription（release 不会被工具注入）', () {
+      final file = File(path);
+      expect(file.existsSync(), isTrue, reason: '$path 不存在');
+      final xml = file.readAsStringSync();
+      final pattern = RegExp(
+        '<key>NSLocalNetworkUsageDescription</key>\\s*<string>([^<]*)</string>',
+      );
+      final match = pattern.firstMatch(xml);
+      expect(
+        match,
+        isNotNull,
+        reason:
+            '$path 缺少 NSLocalNetworkUsageDescription。iOS 14+ 连接局域网内的 '
+            'SSH/SFTP/WebDAV/S3 主机属本地网络操作，需要该键给出权限框文案；'
+            'Flutter 工具只在 debug/profile 注入占位文案，release 不注入。',
+      );
+      expect(
+        match!.group(1)!.trim(),
+        isNotEmpty,
+        reason: 'NSLocalNetworkUsageDescription 不能为空串。',
+      );
+    });
+
+    test('不使用 NSAllowsArbitraryLoads 全局放开 ATS', () {
+      // 引擎已放开 dart:io 的明文连接（FlutterDartProject 设
+      // may_insecurely_connect_to_all_domains = true）；再全局关 ATS 是多余的
+      // 安全降级，容易被审核质询。真需要域名级例外时走
+      // NSExceptionDomains 白名单。
+      final xml = File(path).readAsStringSync();
+      if (!xml.contains('NSAppTransportSecurity')) return;
+      expect(
+        RegExp('<key>NSAllowsArbitraryLoads</key>\\s*<true\\s*/>').hasMatch(xml),
+        isFalse,
+        reason: '$path 全局放开 ATS 属于不必要的安全降级。',
+      );
+    });
+  });
+}

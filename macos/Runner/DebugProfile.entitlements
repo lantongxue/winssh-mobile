@@ -6,6 +6,11 @@
 	<true/>
 	<key>com.apple.security.cs.allow-jit</key>
 	<true/>
+	<!-- 出站网络：WebDAV / S3 备份同步、SSH/SFTP 连接、版本检查等全部依赖它。
+	     App Sandbox 下缺此键则所有出站 socket 被拒（Dio 报 connectionError，
+	     UI 显示「无法连接服务器」）。 -->
+	<key>com.apple.security.network.client</key>
+	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
 </dict>
