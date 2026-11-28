@@ -65,6 +65,8 @@ dependencies:
 
   # Liquid Glass 设计语言（design §7.0）：iOS 26/27 玻璃组件，双端同源渲染
   liquid_glass_widgets: ^1.22.0
+  # Android/iOS 原生 sqlite3 库打包（0.6.0+eol 是空壳 EOL 版，不含 .so，勿升）
+  sqlite3_flutter_libs: 0.5.42
 
 dev_dependencies:
   flutter_test:
