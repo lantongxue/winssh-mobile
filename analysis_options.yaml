@@ -17,6 +17,9 @@ analyzer:
     # vendored 依赖（xterm.dart fork）由上游分析，本工程只分析自身代码
     - third_party/**
     - web/**
+    - windows/**
+    - macos/**
+    - linux/**
   errors:
     # Flutter 3.50 将 Material 迁至 package:material_ui（独立实现，类与 SDK 版不同）。
     # GetX 4.7.3 仍构建于 SDK material，二者不可混用，故全工程暂留 SDK material，
