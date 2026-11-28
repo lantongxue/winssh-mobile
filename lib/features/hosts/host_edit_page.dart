@@ -14,9 +14,7 @@ import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/segmented.dart';
 import '../../ui/select.dart';
-import '../../ui/surface.dart';
 import '../../ui/toast.dart';
-import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
 
 /// 主机编辑器（§5.2）：校验内联、认证三分支、私钥导入、删除二次确认。
@@ -28,9 +26,7 @@ class HostEditController extends GetxController {
   final passwordCtrl = TextEditingController();
   final passphraseCtrl = TextEditingController();
 
-  final authMethod = 'password'.obs; // password | key | prompt
-  final savePassword = true.obs;
-  final rememberPassphrase = true.obs;
+  final authMethod = 'password'.obs; // password | key
   final selectedKeyId = RxnString();
   final credentials = <CredentialEntry>[].obs;
   final errors = <String, String>{}.obs;
@@ -60,11 +56,7 @@ class HostEditController extends GetxController {
       userCtrl.text = o.user;
       passwordCtrl.text = o.password;
       passphraseCtrl.text = o.keyPassphrase;
-      authMethod.value = o.promptEveryTime
-          ? 'prompt'
-          : (o.authMethod == 'key' ? 'key' : 'password');
-      savePassword.value = o.password.isNotEmpty;
-      rememberPassphrase.value = o.keyPassphrase.isNotEmpty;
+      authMethod.value = o.authMethod == 'key' ? 'key' : 'password';
       selectedGroupId.value = o.groupId;
     } else {
       // 新建：默认选中第一个分组（通常 Default）。
@@ -188,14 +180,10 @@ class HostEditController extends GetxController {
         platform: original?.platform ?? '',
         kind: original?.kind ?? 'ssh',
         authMethod: method == 'key' ? 'key' : 'password',
-        promptEveryTime: method == 'prompt',
-        password: method == 'password' && savePassword.value
-            ? passwordCtrl.text
-            : '',
+        promptEveryTime: false,
+        password: method == 'password' ? passwordCtrl.text : '',
         keyContent: keyContent,
-        keyPassphrase: method == 'key' && rememberPassphrase.value
-            ? passphraseCtrl.text
-            : '',
+        keyPassphrase: method == 'key' ? passphraseCtrl.text : '',
         tags: original?.tags ?? const [],
         sortOrder: original?.sortOrder ?? 0,
         favorites: original?.favorites ?? '',
@@ -238,7 +226,6 @@ class HostEditPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Get.find<HostEditController>();
-    final t = context.tokens;
     return AppPage(
       title: c.original != null ? 'edit.titleEdit'.tr : 'edit.titleNew'.tr,
       showBack: true,
@@ -353,7 +340,6 @@ class HostEditPage extends StatelessWidget {
               segments: [
                 AppSegment(value: 'password', label: 'edit.authPassword'.tr),
                 AppSegment(value: 'key', label: 'edit.authKey'.tr),
-                AppSegment(value: 'prompt', label: 'edit.authPrompt'.tr),
               ],
               onChanged: (v) => c.authMethod.value = v,
             ),
@@ -400,23 +386,7 @@ class HostEditPage extends StatelessWidget {
                       hint: 'edit.passphraseHint'.tr,
                       secure: true,
                     ),
-                    Obx(
-                      () => AppCheckboxLabel(
-                        value: c.rememberPassphrase.value,
-                        label: 'edit.rememberPassphrase'.tr,
-                        onChanged: (v) => c.rememberPassphrase.value = v,
-                      ),
-                    ),
                   ],
-                );
-              case 'prompt':
-                return AppSurface(
-                  color: t.muted,
-                  bordered: false,
-                  child: Text(
-                    'edit.promptHint'.tr,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
                 );
               default:
                 return Column(
@@ -426,13 +396,6 @@ class HostEditPage extends StatelessWidget {
                       controller: c.passwordCtrl,
                       label: 'edit.password'.tr,
                       secure: true,
-                    ),
-                    Obx(
-                      () => AppCheckboxLabel(
-                        value: c.savePassword.value,
-                        label: 'edit.savePassword'.tr,
-                        onChanged: (v) => c.savePassword.value = v,
-                      ),
                     ),
                   ],
                 );
