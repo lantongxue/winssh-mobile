@@ -263,10 +263,12 @@ class HostEditPage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           // 分组 / 目录选择（§5.2）：下拉选已有分组 + 旁边「新建」入口。
+          // 按钮高度跟选择框本体一致（48），两侧都包 AppField 让 label 占位
+          // 对齐；CrossAxisAlignment.end 确保底部齐平。
           Obx(() {
             final groups = Get.find<HostsController>().groups;
             return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: AppSelect<int>(
@@ -287,10 +289,17 @@ class HostEditPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                AppIconButton(
-                  icon: AppIcons.folderPlus,
-                  tooltip: 'edit.newGroup'.tr,
-                  onPressed: () => c.createGroup(context),
+                AppField(
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: AppIconButton(
+                      icon: AppIcons.folderPlus,
+                      size: 48,
+                      tooltip: 'edit.newGroup'.tr,
+                      onPressed: () => c.createGroup(context),
+                    ),
+                  ),
                 ),
               ],
             );
