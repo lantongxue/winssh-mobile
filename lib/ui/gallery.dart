@@ -5,6 +5,7 @@ import '../state/settings_controller.dart';
 import 'badge.dart';
 import 'breadcrumb.dart';
 import 'button.dart';
+import 'chip.dart';
 import 'dialog.dart';
 import 'feedback.dart';
 import 'field.dart';
@@ -38,6 +39,7 @@ class _GalleryPageState extends State<GalleryPage> {
   final _passwordCtrl = TextEditingController(text: 'hunter2');
   final _keyBar = KeyBarController();
   String _segment = 'a';
+  String _chip = 'all';
   String? _selectValue = '1';
   bool _switch = true;
   bool _check = true;
@@ -131,6 +133,27 @@ class _GalleryPageState extends State<GalleryPage> {
                 AppSegment(value: 'c', label: '每次询问'),
               ],
               onChanged: (v) => setState(() => _segment = v),
+            ),
+          ),
+          _section(
+            context,
+            'FilterChip',
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final (value, label) in const [
+                  ('all', '全部 16'),
+                  ('ssh', 'SSH'),
+                  ('s3', 'S3'),
+                  ('rdp', 'RDP'),
+                ])
+                  AppFilterChip(
+                    label: label,
+                    selected: _chip == value,
+                    onTap: () => setState(() => _chip = value),
+                  ),
+              ],
             ),
           ),
           _section(

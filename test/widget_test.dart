@@ -125,6 +125,64 @@ void main() {
     expect(Get.find<ShellController>().regular, isTrue);
   });
 
+  testWidgets('compact: host list shows group header and protocol chips', (
+    tester,
+  ) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 分组头（host_groups）+ 全部筛选片计数 + 默认展开的组内主机。
+    expect(find.text('Default'), findsOneWidget);
+    expect(find.text('All 1'), findsOneWidget);
+    expect(find.text('Demo'), findsOneWidget);
+
+    // 点分组头收起：组内主机隐藏，计数仍在。
+    await tester.tap(find.text('Default'));
+    await tester.pump();
+    expect(find.text('Demo'), findsNothing);
+    expect(find.text('All 1'), findsOneWidget);
+
+    // 再点展开：主机回来。
+    await tester.tap(find.text('Default'));
+    await tester.pump();
+    expect(find.text('Demo'), findsOneWidget);
+  });
+
+  testWidgets('compact: kind tile, desktop-only badge, protocol filter', (
+    tester,
+  ) async {
+    await native.hosts.create(
+      const HostRow(
+        id: '',
+        name: 'OSS',
+        user: 'u',
+        hostname: 'oss.example.com',
+        kind: 's3',
+      ),
+    );
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 非 ssh/sftp 主机仍展示（分类浏览），但标「桌面端专用」。
+    expect(find.text('All 2'), findsOneWidget);
+    expect(find.text('OSS'), findsOneWidget);
+    expect(find.text('Desktop only'), findsOneWidget);
+
+    // 点 S3 筛选片：只剩 S3 主机；切回全部恢复。
+    await tester.tap(find.text('S3').first);
+    await tester.pump();
+    expect(find.text('Demo'), findsNothing);
+    expect(find.text('OSS'), findsOneWidget);
+    // “全部”计数只看搜索词，切协议时保持 2。
+    await tester.tap(find.text('All 2'));
+    await tester.pump();
+    expect(find.text('Demo'), findsOneWidget);
+  });
+
   // dock 切换动效（§7.5）：liquid glass 胶囊指示器弹簧滑动由 GlassTabBar 内建，
   // 壳层负责内容方向性淡入；此处断言配置契约 + 内容淡入时序 + reduceMotion 直切。
   group('dock switch motion', () {
@@ -381,9 +439,7 @@ void main() {
     expect(tester.getSize(tileFinder).height, greaterThanOrEqualTo(44));
 
     // 带 leading 的行之后，分隔线按库默认缩进到文字起点（56）。
-    final dividers = tester.widgetList<GlassDivider>(
-      find.byType(GlassDivider),
-    );
+    final dividers = tester.widgetList<GlassDivider>(find.byType(GlassDivider));
     expect(dividers.any((d) => d.indent == 56), isTrue);
     expect(tester.takeException(), isNull);
   });

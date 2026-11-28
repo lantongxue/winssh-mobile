@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:winssh/domain/enums.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/state/hosts_controller.dart';
@@ -217,5 +218,120 @@ void main() {
       SettingsController.kStarredHosts,
     );
     expect(raw, isNot(contains(row.id)));
+  });
+
+  test('hosts are grouped by host_groups with counts', () async {
+    final c = await loaded();
+    await c.create(
+      const HostRow(id: '', name: 'Aaa', user: 'u', hostname: 'a.example.com'),
+    );
+    await c.create(
+      const HostRow(id: '', name: 'Bbb', user: 'u', hostname: 'b.example.com'),
+    );
+
+    // 新库补的默认分组（id=1, 'Default'）来自与桌面端同一张表。
+    expect(c.groups, hasLength(1));
+    expect(c.groups.single.name, 'Default');
+    final views = c.grouped;
+    expect(views, hasLength(1));
+    expect(views.single.title, 'Default');
+    expect(views.single.count, 2);
+    expect(views.single.expanded, isTrue);
+    expect(views.single.hosts.map((h) => h.name), ['Aaa', 'Bbb']);
+    expect(c.matchedCount, 2);
+  });
+
+  test('group collapse survives rebuilds; search force-expands', () async {
+    final c = await loaded();
+    await c.create(
+      const HostRow(id: '', name: 'Prod', user: 'u', hostname: 'p.example.com'),
+    );
+    final id = c.groups.single.id;
+    c.toggleGroup(id);
+    expect(c.grouped.single.expanded, isFalse);
+
+    // 重新 load（增删改后的路径）保留用户自己的收起状态。
+    await c.load();
+    expect(c.grouped.single.expanded, isFalse);
+
+    // 搜索时强制展开，清空后回到收起。
+    c.query.value = 'prod';
+    expect(c.grouped.single.expanded, isTrue);
+    c.query.value = '';
+    expect(c.grouped.single.expanded, isFalse);
+  });
+
+  test('protocol filter narrows groups; 全部 count ignores filter', () async {
+    final c = await loaded();
+    await c.create(
+      const HostRow(id: '', name: 'Ssh', user: 'u', hostname: 'a.example.com'),
+    );
+    await c.create(
+      const HostRow(
+        id: '',
+        name: 'Bucket',
+        user: 'u',
+        hostname: 'oss.example.com',
+        kind: 's3',
+      ),
+    );
+
+    expect(c.presentKinds, [HostKind.ssh, HostKind.s3]);
+    expect(c.matchedCount, 2);
+
+    c.setKindFilter(HostKind.s3);
+    expect(c.filtered.map((h) => h.name), ['Bucket']);
+    expect(c.grouped.single.count, 1);
+    // “全部”片计数只看搜索词，不随协议筛选跳动（与桌面端一致）。
+    expect(c.matchedCount, 2);
+
+    c.setKindFilter(null);
+    expect(c.filtered, hasLength(2));
+  });
+
+  test('search matches group name and tags; tag: prefix', () async {
+    final c = await loaded();
+    await c.create(
+      const HostRow(
+        id: '',
+        name: 'Web',
+        user: 'u',
+        hostname: 'w.example.com',
+        tags: ['k8s', 'prod'],
+      ),
+    );
+    await c.create(
+      const HostRow(id: '', name: 'Db', user: 'u', hostname: 'd.example.com'),
+    );
+
+    c.query.value = 'default'; // 分组名
+    expect(c.filtered, hasLength(2));
+    c.query.value = '#k8s';
+    expect(c.filtered.map((h) => h.name), ['Web']);
+    c.query.value = 'tag：prod'; // 全角冒号
+    expect(c.filtered.map((h) => h.name), ['Web']);
+    c.query.value = '#';
+    expect(c.filtered.map((h) => h.name), ['Web']);
+  });
+
+  test('deleting the last host of a selected kind resets the filter', () async {
+    final c = await loaded();
+    await c.create(
+      const HostRow(id: '', name: 'Ssh', user: 'u', hostname: 'a.example.com'),
+    );
+    final bucket = await c.create(
+      const HostRow(
+        id: '',
+        name: 'Bucket',
+        user: 'u',
+        hostname: 'oss.example.com',
+        kind: 's3',
+      ),
+    );
+
+    c.setKindFilter(HostKind.s3);
+    await c.remove(bucket.id);
+    expect(c.kindFilter.value, isNull);
+    expect(c.presentKinds, [HostKind.ssh]);
   });
 }

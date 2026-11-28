@@ -1,0 +1,388 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../domain/enums.dart';
+import '../../engine/api.dart';
+import '../../shell/shell_controller.dart';
+import '../../state/hosts_controller.dart';
+import '../../ui/badge.dart';
+import '../../ui/chip.dart';
+import '../../ui/feedback.dart';
+import '../../ui/icon.dart';
+import '../../ui/icons.dart';
+import '../../ui/list_item.dart';
+import '../../ui/tokens.dart';
+import '../../utils/format.dart';
+import 'host_actions.dart';
+
+/// 主机浏览器：协议筛选片 + 按 host_groups 分组的可折叠列表（§5.1）。
+///
+/// 紧凑壳主机页与平板侧栏共用同一个组件；[dense] 只调整内缩与信息密度，
+/// 分组/筛选/交互语义完全同源（双端、手机/平板一致性硬规则）。
+class HostBrowser extends StatelessWidget {
+  const HostBrowser({super.key, this.dense = false});
+
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final hosts = Get.find<HostsController>();
+    return Obx(() {
+      if (hosts.loading.value && hosts.hosts.isEmpty) {
+        return _BrowserSkeleton(dense: dense);
+      }
+      if (hosts.hosts.isEmpty) {
+        return dense
+            ? const _DenseEmpty(messageKey: 'hosts.emptyTitle')
+            : _fullEmpty();
+      }
+
+      final views = hosts.grouped;
+      return Column(
+        children: [
+          _FilterChips(hosts: hosts, dense: dense),
+          Expanded(
+            child: views.isEmpty
+                ? (dense
+                      ? const _DenseEmpty(messageKey: 'hosts.noResults')
+                      : AppEmpty(
+                          icon: AppIcons.search,
+                          title: 'hosts.noResults'.tr,
+                          message: 'hosts.noResultsMessage'.tr,
+                        ))
+                : ListView.builder(
+                    padding: EdgeInsets.only(
+                      bottom: dense ? AppSpacing.md : AppSpacing.lg,
+                    ),
+                    itemCount: views.length,
+                    itemBuilder: (context, i) =>
+                        _GroupSection(view: views[i], dense: dense),
+                  ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _fullEmpty() {
+    return AppEmpty(
+      icon: AppIcons.server,
+      title: 'hosts.emptyTitle'.tr,
+      message: 'hosts.emptyMessage'.tr,
+      actionLabel: 'hosts.add'.tr,
+      onAction: () => Get.find<ShellController>().openHostEdit(),
+    );
+  }
+}
+
+class _DenseEmpty extends StatelessWidget {
+  const _DenseEmpty({required this.messageKey});
+
+  final String messageKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Text(
+          messageKey.tr,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    );
+  }
+}
+
+/// 一行筛选片：全部 + 数据里出现过的协议。横向可滚，不换行。
+class _FilterChips extends StatelessWidget {
+  const _FilterChips({required this.hosts, required this.dense});
+
+  final HostsController hosts;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final padding = dense ? AppSpacing.md : AppSpacing.lg;
+    final chips = <Widget>[
+      AppFilterChip(
+        label: '${'hosts.filterAll'.tr} ${hosts.matchedCount}',
+        selected: hosts.kindFilter.value == null,
+        onTap: () => hosts.setKindFilter(null),
+      ),
+      for (final kind in hosts.presentKinds)
+        AppFilterChip(
+          label: kind.label,
+          selected: hosts.kindFilter.value == kind,
+          onTap: () => hosts.setKindFilter(kind),
+        ),
+    ];
+    return Padding(
+      padding: EdgeInsets.fromLTRB(padding, 0, padding, AppSpacing.sm),
+      child: SizedBox(
+        height: 32,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: chips.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+          itemBuilder: (_, i) => chips[i],
+        ),
+      ),
+    );
+  }
+}
+
+/// 一个分组：组头 + 展开时的主机行。空分组在未筛选时保留（与桌面端一致）。
+class _GroupSection extends StatelessWidget {
+  const _GroupSection({required this.view, required this.dense});
+
+  final HostGroupView view;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final hosts = Get.find<HostsController>();
+    final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
+    final outerIndent = dense ? AppSpacing.sm : AppSpacing.md;
+    // AppListItem 内部 16 + 协议徽标 28 + 间距 12 = 56；再加行外缩进。
+    final dividerIndent = outerIndent + 56;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GroupHeader(
+          title: title,
+          count: view.count,
+          expanded: view.expanded,
+          onTap: () => hosts.toggleGroup(view.group.id),
+        ),
+        if (view.expanded)
+          for (var i = 0; i < view.hosts.length; i++) ...[
+            Padding(
+              padding: EdgeInsets.only(left: outerIndent),
+              child: _HostTile(host: view.hosts[i], dense: dense),
+            ),
+            if (i != view.hosts.length - 1)
+              Divider(
+                height: 1,
+                indent: dividerIndent,
+                endIndent: AppSpacing.lg,
+              ),
+          ],
+        SizedBox(height: dense ? AppSpacing.xs : AppSpacing.sm),
+      ],
+    );
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    required this.title,
+    required this.count,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final String title;
+  final int count;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final textTheme = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: '$title, $count',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Row(
+              children: [
+                AppIcon(
+                  expanded ? AppIcons.chevronDown : AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AppIcon(
+                  expanded ? AppIcons.folderOpen : AppIcons.folder,
+                  size: AppIconSize.md,
+                  color: t.primary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '$count',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: t.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HostTile extends StatelessWidget {
+  const _HostTile({required this.host, required this.dense});
+
+  final HostRow host;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final hosts = Get.find<HostsController>();
+    final t = context.tokens;
+    final lastMs = hosts.lastConnectedMs(host.id);
+    final address = _displayEndpoint(host);
+    final detail = host.connectable
+        ? '$address · ${hostAuthLabel(host)}'
+        : address;
+    return AppListItem(
+      title: host.displayName,
+      leading: _KindTile(kind: host.kind),
+      titleWidget: Row(
+        children: [
+          if (hosts.isStarred(host.id)) ...[
+            AppIcon(AppIcons.star, size: AppIconSize.sm, color: t.warning),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          Flexible(
+            child: Text(
+              host.displayName,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+      subtitleWidget: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            detail,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (lastMs != null && !dense)
+            Text(
+              Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(lastMs)),
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+        ],
+      ),
+      trailing: host.connectable
+          ? null
+          : AppBadge(label: 'hosts.desktopOnly'.tr),
+      onTap: () => Get.find<ShellController>().connectHost(host),
+      onLongPress: () => showHostMenu(context, host),
+    );
+  }
+}
+
+/// 协议徽标：26–28px 的小方块 + 缩写（SSH / SFTP / S3 / DAV / RDP…）。
+/// 它不是图标字体，而是可扫读的协议标记；完整名称在筛选片里。
+class _KindTile extends StatelessWidget {
+  const _KindTile({required this.kind});
+
+  final String kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: t.secondary,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _kindTileLabel(kind),
+            maxLines: 1,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: t.mutedForeground,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 列表副标题里的地址：S3 / WebDAV 的 hostname 本身就是端点 URL，
+/// 串口是设备路径，EasyTier 是网络名 —— 这几种不再拼 `user@host:port`
+/// （与桌面端 `Host::address()` 同口径）。ssh/sftp 等仍保留完整 endpoint。
+String _displayEndpoint(HostRow host) {
+  return switch (HostKind.fromStrOrDefault(host.kind)) {
+    HostKind.s3 ||
+    HostKind.webdav ||
+    HostKind.serial ||
+    HostKind.easyTier => host.hostname,
+    _ => host.endpoint,
+  };
+}
+
+String _kindTileLabel(String raw) {
+  return switch (HostKind.fromStrOrDefault(raw)) {
+    HostKind.ssh => 'SSH',
+    HostKind.sftp => 'SFTP',
+    HostKind.ftp => 'FTP',
+    HostKind.s3 => 'S3',
+    HostKind.webdav => 'DAV',
+    HostKind.vnc => 'VNC',
+    HostKind.rdp => 'RDP',
+    HostKind.telnet => 'TEL',
+    HostKind.serial => 'SER',
+    HostKind.easyTier => 'ET',
+  };
+}
+
+class _BrowserSkeleton extends StatelessWidget {
+  const _BrowserSkeleton({required this.dense});
+
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
+      children: const [
+        AppSkeleton(height: 32),
+        SizedBox(height: AppSpacing.md),
+        AppSkeleton(height: 56),
+        SizedBox(height: AppSpacing.md),
+        AppSkeleton(height: 56),
+        SizedBox(height: AppSpacing.md),
+        AppSkeleton(height: 56),
+      ],
+    );
+  }
+}

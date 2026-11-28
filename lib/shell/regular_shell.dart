@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../features/hosts/host_browser.dart';
 import '../routes.dart';
 import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
@@ -10,7 +11,6 @@ import '../ui/field.dart';
 import '../ui/icon.dart';
 import '../ui/icon_button.dart';
 import '../ui/icons.dart';
-import '../ui/list_item.dart';
 import '../ui/sidebar_item.dart';
 import '../ui/tokens.dart';
 import 'page_tables.dart';
@@ -113,33 +113,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Expanded(
-            child: Obx(() {
-              final list = hosts.filtered;
-              if (list.isEmpty) {
-                return Center(
-                  child: Text(
-                    hosts.query.value.isEmpty
-                        ? 'hosts.emptyTitle'.tr
-                        : 'hosts.noResults'.tr,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                itemCount: list.length,
-                itemBuilder: (context, i) {
-                  final h = list[i];
-                  return AppListItem(
-                    title: h.displayName,
-                    subtitle: h.endpoint,
-                    onTap: () => shell.connectHost(h),
-                  );
-                },
-              );
-            }),
-          ),
+          const Expanded(child: HostBrowser(dense: true)),
           Divider(height: 1, color: t.border),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),

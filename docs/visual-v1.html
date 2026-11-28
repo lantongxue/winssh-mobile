@@ -131,6 +131,22 @@ html[data-app="dark"] .themed {
 /* 搜索 */
 .search { margin: 0 16px 10px; height: 38px; border-radius: 10px; background: var(--muted); color: var(--muted-fg); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; flex: none; }
 
+/* 主机分类浏览：协议筛选片 + 分组头 + 协议徽标 */
+.filter-chips { display: flex; gap: 6px; padding: 0 16px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.filter-chips::-webkit-scrollbar { display: none; }
+.fchip { flex: none; height: 30px; display: flex; align-items: center; padding: 0 12px; border-radius: 999px; background: var(--secondary); color: var(--muted-fg); font: 600 12px var(--sans); border: 1px solid transparent; }
+.fchip.on { background: var(--accent); color: var(--primary); border-color: var(--primary); }
+.group-head { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 16px; font-size: 14px; font-weight: 600; color: var(--fg); flex: none; }
+.group-head .ic { width: 16px; height: 16px; color: var(--muted-fg); }
+.group-head .ic.folder { width: 18px; height: 18px; color: var(--primary); }
+.group-head .gcount { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted-fg); }
+.row.host-row { gap: 10px; min-height: 60px; padding: 8px 16px; }
+.row.host-row .row-time { display: block; margin-top: 2px; }
+.kind-tile { flex: none; width: 28px; height: 28px; border-radius: 6px; background: var(--secondary); color: var(--muted-fg); display: flex; align-items: center; justify-content: center; font: 700 8.5px var(--sans); letter-spacing: .2px; }
+.desk-badge { flex: none; font-size: 10px; font-weight: 600; color: var(--muted-fg); background: var(--secondary); border-radius: 999px; padding: 3px 7px; }
+.sidebar .filter-chips { padding: 0 12px 8px; }
+.sidebar .group-head { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+
 /* 列表与行 */
 .list { overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 58px; border-bottom: 1px solid var(--border); }
@@ -399,13 +415,13 @@ html[data-app="dark"] .themed {
     <svg class="brand-logo" aria-hidden="true"><use href="#i-logo"/></svg>
     <div>
       <h1>WinSSH Pro <span>App</span></h1>
-      <p>V1 视觉稿 · 基本 SSH + SFTP · 对应 design-v1.md v0.4 · 品牌资产与桌面端共用</p>
+      <p>V1 视觉稿 · 基本 SSH + SFTP · 对应 design-v1.md v0.8 · 品牌资产与桌面端共用</p>
     </div>
   </div>
   <div class="head-right">
     <div class="meta-chips">
       <span class="chip">仅 iOS / Android · 手机 + 平板</span>
-      <span class="chip">2026-11-26</span>
+      <span class="chip">2026-11-28</span>
       <span class="chip">终端面恒深色</span>
       <span class="chip">Liquid Glass</span>
       <span class="chip">悬浮圆角 dock</span>
@@ -503,6 +519,11 @@ html[data-app="dark"] .themed {
             <div class="segmented" style="width:220px"><span class="on">密码</span><span>私钥</span><span>每次询问</span></div>
           </div>
         </div>
+        <div class="ctrl-group"><span class="lbl">协议筛选片</span>
+          <div class="ctrl-row">
+            <span class="fchip on">全部 16</span><span class="fchip">SSH</span><span class="fchip">S3</span><span class="fchip">RDP</span>
+          </div>
+        </div>
         <div class="ctrl-group"><span class="lbl">悬浮圆角 dock（GlassTabBar 玻璃 · 仅根页显示）</span>
           <div class="tabbar static">
             <button class="tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
@@ -530,35 +551,74 @@ html[data-app="dark"] .themed {
         </div>
         <div class="navbar"><div class="flex1"></div><button class="nav-btn" aria-label="新建主机"><svg class="ic lg"><use href="#i-plus"/></svg></button></div>
         <div class="large-title">主机</div>
-        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户…</span></div>
+        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户 / 分组…</span></div>
+        <div class="filter-chips">
+          <span class="fchip on">全部 16</span>
+          <span class="fchip">SSH</span>
+          <span class="fchip">S3</span>
+          <span class="fchip">WebDAV</span>
+          <span class="fchip">RDP</span>
+        </div>
         <div class="list flex1">
-          <div class="row">
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-down"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>生产环境</span><span class="gcount">5</span>
+          </div>
+          <div class="row host-row">
+            <div class="kind-tile">SSH</div>
             <div class="row-main">
               <div class="row-title"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div>
               <div class="row-sub">root@10.0.0.8:22 · 私钥</div>
+              <span class="row-time">昨天 22:41</span>
             </div>
-            <div class="row-end"><span class="row-time">昨天 22:41</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">SSH</div>
             <div class="row-main">
               <div class="row-title">staging-db</div>
               <div class="row-sub">deploy@stg.example.com:22 · 密码</div>
+              <span class="row-time">3 天前</span>
             </div>
-            <div class="row-end"><span class="row-time">3 天前</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">S3</div>
             <div class="row-main">
-              <div class="row-title">edge-proxy</div>
-              <div class="row-sub">ops@192.168.1.1:22 · 每次询问</div>
+              <div class="row-title">OSS</div>
+              <div class="row-sub">https://oss-cn-hangzhou…</div>
             </div>
-            <div class="row-end"><span class="row-time">上周</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+            <span class="desk-badge">桌面端专用</span>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">RDP</div>
             <div class="row-main">
-              <div class="row-title">backup-01</div>
-              <div class="row-sub">root@10.0.0.20:2222 · 私钥</div>
+              <div class="row-title">home</div>
+              <div class="row-sub">mrking@192.168.1.20:3389</div>
             </div>
-            <div class="row-end"><span class="row-time">11-18</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+            <span class="desk-badge">桌面端专用</span>
+          </div>
+          <div class="row host-row">
+            <div class="kind-tile">ET</div>
+            <div class="row-main">
+              <div class="row-title">Gti15Ultra</div>
+              <div class="row-sub">08B6EA01-…@10.144.0.2</div>
+            </div>
+            <span class="desk-badge">桌面端专用</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>公司</span><span class="gcount">8</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>OSS</span><span class="gcount">1</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>hyper-v</span><span class="gcount">2</span>
           </div>
         </div>
         <div class="tabbar">
@@ -568,7 +628,7 @@ html[data-app="dark"] .themed {
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption><span class="step">1</span><div><b>主机列表</b><small>搜索即时过滤；收藏置顶，其余按最近连接排序。点按即连接，长按出菜单（P1）。</small></div></figcaption>
+      <figcaption><span class="step">1</span><div><b>主机列表 · 分类浏览</b><small>按桌面端 host_groups 分组，组头计数、可折叠；协议筛选片（全部 + 数据中出现的类型）；组内收藏置顶、最近连接优先。非 SSH/SFTP 主机标「桌面端专用」，点按不连接。</small></div></figcaption>
     </figure>
 
     <!-- 2 主机编辑 -->
@@ -1015,35 +1075,74 @@ html[data-app="dark"] .themed {
         </div>
         <div class="navbar"><div class="flex1"></div><button class="nav-btn" aria-label="新建主机"><svg class="ic lg"><use href="#i-plus"/></svg></button></div>
         <div class="large-title">主机</div>
-        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户…</span></div>
+        <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称 / 地址 / 用户 / 分组…</span></div>
+        <div class="filter-chips">
+          <span class="fchip on">全部 16</span>
+          <span class="fchip">SSH</span>
+          <span class="fchip">S3</span>
+          <span class="fchip">WebDAV</span>
+          <span class="fchip">RDP</span>
+        </div>
         <div class="list flex1">
-          <div class="row">
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-down"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>生产环境</span><span class="gcount">5</span>
+          </div>
+          <div class="row host-row">
+            <div class="kind-tile">SSH</div>
             <div class="row-main">
               <div class="row-title"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div>
               <div class="row-sub">root@10.0.0.8:22 · 私钥</div>
+              <span class="row-time">昨天 22:41</span>
             </div>
-            <div class="row-end"><span class="row-time">昨天 22:41</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">SSH</div>
             <div class="row-main">
               <div class="row-title">staging-db</div>
               <div class="row-sub">deploy@stg.example.com:22 · 密码</div>
+              <span class="row-time">3 天前</span>
             </div>
-            <div class="row-end"><span class="row-time">3 天前</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">S3</div>
             <div class="row-main">
-              <div class="row-title">edge-proxy</div>
-              <div class="row-sub">ops@192.168.1.1:22 · 每次询问</div>
+              <div class="row-title">OSS</div>
+              <div class="row-sub">https://oss-cn-hangzhou…</div>
             </div>
-            <div class="row-end"><span class="row-time">上周</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+            <span class="desk-badge">桌面端专用</span>
           </div>
-          <div class="row">
+          <div class="row host-row">
+            <div class="kind-tile">RDP</div>
             <div class="row-main">
-              <div class="row-title">backup-01</div>
-              <div class="row-sub">root@10.0.0.20:2222 · 私钥</div>
+              <div class="row-title">home</div>
+              <div class="row-sub">mrking@192.168.1.20:3389</div>
             </div>
-            <div class="row-end"><span class="row-time">11-18</span><svg class="ic sm"><use href="#i-chevron-right"/></svg></div>
+            <span class="desk-badge">桌面端专用</span>
+          </div>
+          <div class="row host-row">
+            <div class="kind-tile">ET</div>
+            <div class="row-main">
+              <div class="row-title">Gti15Ultra</div>
+              <div class="row-sub">08B6EA01-…@10.144.0.2</div>
+            </div>
+            <span class="desk-badge">桌面端专用</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>公司</span><span class="gcount">8</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>OSS</span><span class="gcount">1</span>
+          </div>
+          <div class="group-head">
+            <svg class="ic"><use href="#i-chevron-right"/></svg>
+            <svg class="ic folder"><use href="#i-folder"/></svg>
+            <span>hyper-v</span><span class="gcount">2</span>
           </div>
         </div>
         <div class="tabbar">
@@ -1053,7 +1152,7 @@ html[data-app="dark"] .themed {
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption><div><b>Android · 与 iOS 同一渲染</b><small>一致性硬规则：同一组件 / token / 布局 / 悬浮 dock，无 Material 3 分叉。仅状态栏、手势条、系统键盘等 OS 层不同；预测返回与 iOS 边缘返回语义对齐。</small></div></figcaption>
+      <figcaption><div><b>Android · 与 iOS 同一渲染</b><small>分组头、筛选片、协议徽标与 iOS 同一套 ui 组件 / token / 布局；仅状态栏、手势条、系统键盘等 OS 层不同。预测返回与 iOS 边缘返回语义对齐。</small></div></figcaption>
     </figure>
 
   </div>
@@ -1074,20 +1173,42 @@ html[data-app="dark"] .themed {
         <div class="tablet-body">
           <div class="sidebar">
             <div class="search"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索主机</span></div>
+            <div class="filter-chips">
+              <span class="fchip on">全部 16</span>
+              <span class="fchip">SSH</span>
+              <span class="fchip">S3</span>
+              <span class="fchip">RDP</span>
+            </div>
             <div class="flex1" style="overflow:hidden">
+              <div class="group-head">
+                <svg class="ic"><use href="#i-chevron-down"/></svg>
+                <svg class="ic folder"><use href="#i-folder"/></svg>
+                <span>生产环境</span><span class="gcount">5</span>
+              </div>
               <div class="side-row sel">
+                <div class="kind-tile" style="width:24px;height:24px;font-size:8px">SSH</div>
                 <div class="row-main"><div class="row-title" style="font-size:14px"><svg class="ic sm ic-fill fav"><use href="#i-star"/></svg>prod-web-01</div><div class="row-sub">root@10.0.0.8:22</div></div>
                 <i class="dot ok"></i>
               </div>
               <div class="side-row">
+                <div class="kind-tile" style="width:24px;height:24px;font-size:8px">SSH</div>
                 <div class="row-main"><div class="row-title" style="font-size:14px">staging-db</div><div class="row-sub">deploy@stg.example.com:22</div></div>
                 <i class="dot ok"></i>
               </div>
               <div class="side-row">
-                <div class="row-main"><div class="row-title" style="font-size:14px">edge-proxy</div><div class="row-sub">ops@192.168.1.1:22</div></div>
+                <div class="kind-tile" style="width:24px;height:24px;font-size:8px">RDP</div>
+                <div class="row-main"><div class="row-title" style="font-size:14px">home</div><div class="row-sub">mrking@192.168.1.20:3389</div></div>
+                <span class="desk-badge" style="font-size:9px;padding:2px 6px">桌面端专用</span>
               </div>
-              <div class="side-row">
-                <div class="row-main"><div class="row-title" style="font-size:14px">backup-01</div><div class="row-sub">root@10.0.0.20:2222</div></div>
+              <div class="group-head">
+                <svg class="ic"><use href="#i-chevron-right"/></svg>
+                <svg class="ic folder"><use href="#i-folder"/></svg>
+                <span>公司</span><span class="gcount">8</span>
+              </div>
+              <div class="group-head">
+                <svg class="ic"><use href="#i-chevron-right"/></svg>
+                <svg class="ic folder"><use href="#i-folder"/></svg>
+                <span>OSS</span><span class="gcount">1</span>
               </div>
             </div>
             <div style="border-top:1px solid var(--border);padding:6px 0 10px">
@@ -1133,7 +1254,7 @@ html[data-app="dark"] .themed {
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption class="wide"><div><b>平板 · 统一双栏（iPad / Android 平板同一渲染）</b><small>侧栏选中态用 accent token；内容栏终端恒深色。SFTP 在内容栏内 push，侧栏保持可见。手机与平板只是形态差异：组件、token、交互同源。</small></div></figcaption>
+      <figcaption class="wide"><div><b>平板 · 统一双栏（iPad / Android 平板同一渲染）</b><small>侧栏与手机主机页共用 HostBrowser：同一分组头 / 筛选片 / 协议徽标 / 长按菜单，仅 dense 内缩不同。侧栏选中态用 accent token；内容栏终端恒深色。SFTP 在内容栏内 push，侧栏保持可见。</small></div></figcaption>
     </figure>
   </div>
 </section>
@@ -1141,7 +1262,7 @@ html[data-app="dark"] .themed {
 </main>
 
 <footer>
-  WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v0.4 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
+  WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v0.8 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
   与桌面端同一产品、共用品牌资产（assets/）；数据格式完全一致（同一 SQLite schema + .wspbak 备份容器）。
   iOS/Android 视觉与操作完全一致（硬规则，见 CLAUDE.md）：控件为 ui 层统一自绘组件，仅 OS 层（状态栏/系统键盘/分享面板）允许差异；
   图标为 Cupertino（App 经 ui/icon.dart 单点映射）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。

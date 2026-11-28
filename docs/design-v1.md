@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| 版本 | v0.7（评审稿 · Dart 优先：协议引擎与数据层改纯 Dart，产品/视觉/数据格式不变） |
-| 日期 | 2026-11-27 |
+| 版本 | v0.8（评审稿 · 主机列表按 `host_groups` 分类展示，对齐桌面端分类浏览） |
+| 日期 | 2026-11-28 |
 | 范围 | 第一版 App：基本 SSH + SFTP |
 | 平台 | **仅 iOS / Android（手机 + 平板）**；桌面端已有 WinSSH Pro，不在 App 版范围 |
 | 品牌 | **与桌面端同一产品、共用品牌资产**（`assets/` 源自 `../winssh-pro/assets/`，见 7.6） |
@@ -72,7 +72,8 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 ### 2.1 P0 —— 必须有（V1 发布门槛）
 
 **主机管理**
-- 主机列表：搜索（名称/地址/用户名）、按最近连接排序
+- 主机列表：按桌面端 `host_groups` 分组展示（组头计数、可折叠），协议筛选片，
+  搜索（名称/地址/用户名/分组/标签），组内按最近连接排序
 - 主机编辑：名称、地址、端口、用户名、认证方式（密码 / 私钥 / 每次询问）
 - 密码保存、私钥导入（OpenSSH 格式：ed25519 / ECDSA / RSA，支持带口令的私钥）；
   凭据随主机存同一 SQLite 库（与桌面端同格式，保护策略见 6.3）
@@ -110,7 +111,8 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 
 ### 2.2 P1 —— 应该有（V1 内尽量做，可裁剪）
 
-- 主机收藏（星标置顶）、复制主机配置、分组管理（桌面端 `host_groups` 数据 V1 即兼容导入）
+- 主机收藏（星标置顶）、复制主机配置、分组管理（新建/改名/删除/拖拽排序；
+  分组展示与协议筛选已归 P0，桌面端 `host_groups` 数据 V1 即兼容导入）
 - **WebDAV / S3 自动备份同步**（复用桌面端 `BackupConfig`，同键 `backup.config`，见 6.5）
 - 主机列表长按菜单（连接、仅 SFTP、编辑、删除）
 - SFTP 多选批量下载/删除；显示隐藏文件开关；排序（名称/大小/时间）
@@ -491,15 +493,22 @@ type Route =
 ```
 ┌─────────────────────────────────
 │  主机                      [+]
-│  [ 搜索名称 / 地址 / 用户…    ]
+│  [ 搜索名称 / 地址 / 用户 / 分组… ]
+│  (全部 16) (SSH) (S3) (WebDAV) (RDP) →
 │  ───────────────────────────────
-│  ★ prod-web-01
-│    root@10.0.0.8:22 · 私钥
-│    昨天 22:41
-│  ───────────────────────────────
-│    staging-db
-│    deploy@stg.example.com:22 · 密码
-│    3 天前
+│  ▾  生产环境                    5
+│    [SSH] ★ prod-web-01
+│          root@10.0.0.8:22 · 私钥
+│          昨天 22:41
+│    [SSH] staging-db
+│          deploy@stg.example.com:22 · 密码
+│          3 天前
+│    [S3]  OSS            桌面端专用
+│          https://oss-cn-…
+│  ▾  公司                        8
+│      （组内主机同构，略）
+│  ▸  OSS                         1
+│  ▸  hyper-v                     2
 │  ───────────────────────────────
 │    （空态）
 │    还没有主机
@@ -507,17 +516,34 @@ type Route =
 └─────────────────────────────────
 ```
 
-- 行：名称（主）+ `user@host:port · 认证方式`（次）+ 最近连接时间（弱）。
-- 点按行 → 连接并 push 终端页；P1：长按 → 菜单（连接 / 仅 SFTP / 编辑 / 复制 / 删除），
-  iOS 滑动尾随「编辑」「删除」。
-- 搜索即时过滤（名称/地址/用户名，不区分大小写）；收藏置顶（P1），其余按最近连接倒序。
-- 空态、搜索无结果态分别给文案与动作。
-- [+] → push 主机编辑器。
+- **分类来源**：`host_groups`（name / sort_order）与 `hosts.group_id`，与桌面端同一张表；
+  跨组顺序 = 分组 sort_order，组内顺序 = 收藏置顶 → 最近连接倒序 → `hosts.sort_order` → 名称。
+- **组头**：折叠箭头 + 文件夹图标 + 分组名 + 组内当前可见主机数，整行 ≥44pt 点按开合。
+  搜索时强制全部展开（清空搜索后恢复用户自己的开合状态）；新建主机后自动展开目标分组。
+- **默认展开**（2026-11-28 定案）：手机内容区空间充足，首屏直接看到主机；
+  桌面端侧栏因空间受限默认收起，是形态差异，不是交互分叉。
+- **筛选片**：`全部`（计数 = 当前搜索命中的主机数，不受协议筛选影响，与桌面端一致）
+  + 数据里真实出现过的 `HostKind`，按 `HostKind.all` 顺序、横向滚动；
+  选中某协议后只留该协议，第一层仍是分组；选中的协议消失（删/改主机）自动回「全部」。
+- **搜索**：名称 / 地址 / 用户名 / 分组名 / 标签，不区分大小写；支持 `tag:x`、`tag：x`、
+  `#x` 显式按标签过滤。搜索或协议筛选时隐藏空分组；未筛选时空分组保留（与桌面端一致）。
+- **行**：协议徽标（SSH / SFTP / S3 / DAV / RDP…）+ 名称（主）+
+  `user@host:port · 认证方式`（次；S3 / WebDAV / 串口 / EasyTier 按桌面端口径
+  直接显示端点 URL / 设备路径 / 网络名）+ 最近连接时间（弱）；非 ssh/sftp 主机加
+  「桌面端专用」徽标，点按不连接。点按 ssh/sftp → 连接并 push 终端页；
+  长按 → 菜单（连接 / 仅 SFTP / 收藏 / 编辑 / 复制 / 删除），iOS 滑动尾随「编辑」「删除」。
+- 空态、搜索无结果态分别给文案与动作；[+] → push 主机编辑器。
+- 平板侧栏复用同一个 `HostBrowser`（dense 形态）：同一分组头、筛选片、协议徽标与长按菜单，
+  仅内缩/信息密度随形态调整。
 
 > **收藏存储口径（2026-11-27）**：桌面端无主机级星标列（`hosts.favorites` 是 SFTP
 > 收藏夹的远端目录 JSON，不可挪用）。主机收藏为 App 侧元数据，存 settings 键
 > `app.starred_hosts`（host id 的 JSON 数组，沿用 `app.prompt_hosts` 口径）：随备份
-> 往返、桌面端原样保留未知键。收藏置顶，其余按最近连接倒序。
+> 往返、桌面端原样保留未知键。收藏**在所属分组内**置顶，其余按最近连接倒序。
+
+> **分组管理口径（2026-11-28）**：本轮 P0 只做既有 `host_groups` 的展示、折叠与协议筛选；
+> 新建/改名/删除/拖拽排序仍为 P1。App 内新建主机沿用默认分组（id=1，与桌面端
+> `ensure_default_group()` 同语义）；桌面端导入的分组与组内 sort_order 原样保留。
 
 ### 5.2 主机编辑器（host-edit）
 
@@ -1018,6 +1044,9 @@ color/shape/textStyle 覆盖（accent = Cupertino 系统蓝，开关 ON = 系统
 | Dialog / Sheet | GlassDialog.show；自定义内容 GlassContainer.card(solid)；GlassModalSheet | alertdialog role、destructive 按钮 |
 | Toast | GlassToast | success / error / info |
 | ListItem / Row | GlassListTile | 主文本 + 次文本 + 尾随件；selected / swipe |
+| FilterChip | 自绘 solid | 胶囊筛选片；横向滚动；selected = accent 底 + primary 描边/文字 |
+| GroupHeader | 自绘 solid | 折叠箭头 + 文件夹 + 分组名 + 计数；整行 44pt 点按 |
+| ProtocolTile | 自绘 solid | 28pt 协议缩写方块（SSH / SFTP / S3 / DAV / RDP…），随主机行 |
 | Surface / Card | GlassContainer.card / GlassGroupedSection（solid） | card token |
 | Badge / StatusDot | 自绘 solid | success / warning / muted / destructive |
 | Empty / Skeleton / Spinner | 自绘；Spinner = GlassProgressIndicator.circular | 空态 / 加载 |

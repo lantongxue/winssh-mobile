@@ -33,7 +33,9 @@ class AppTranslations extends Translations {
 
     'hosts.title': '主机',
     'hosts.add': '添加主机',
-    'hosts.searchHint': '搜索名称 / 地址 / 用户…',
+    'hosts.searchHint': '搜索名称 / 地址 / 用户 / 分组…',
+    'hosts.filterAll': '全部',
+    'hosts.ungrouped': '未分组',
     'hosts.emptyTitle': '还没有主机',
     'hosts.emptyMessage': '点右上角 + 添加第一台服务器',
     'hosts.noResults': '没有匹配的主机',
@@ -354,7 +356,9 @@ class AppTranslations extends Translations {
 
     'hosts.title': 'Hosts',
     'hosts.add': 'Add host',
-    'hosts.searchHint': 'Search name / address / user…',
+    'hosts.searchHint': 'Search name / address / user / group…',
+    'hosts.filterAll': 'All',
+    'hosts.ungrouped': 'Ungrouped',
     'hosts.emptyTitle': 'No hosts yet',
     'hosts.emptyMessage': 'Tap + in the top right to add your first server',
     'hosts.noResults': 'No matching hosts',
@@ -572,13 +576,15 @@ class AppTranslations extends Translations {
     'backup.restore': 'Restore',
     'backup.restored': 'Backup restored',
     'backup.engineRequired': 'Dart engine not wired yet; backup unavailable',
-    'backup.engineHint': 'The .wspbak container has byte-level interop with desktop.',
+    'backup.engineHint':
+        'The .wspbak container has byte-level interop with desktop.',
     'backup.failed': 'Backup operation failed',
     'backup.shareText':
         'WinSSH Pro backup (contains sensitive credentials — keep it safe)',
 
     'backupSync.title': 'Backup sync',
-    'backupSync.engineHint': 'WebDAV / S3 remote backup is wired to the Dart engine.',
+    'backupSync.engineHint':
+        'WebDAV / S3 remote backup is wired to the Dart engine.',
     'backupSync.auto': 'Auto backup',
     'backupSync.autoDesc':
         'Backs up on resume or when due; no background service.',
