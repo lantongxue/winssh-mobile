@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:xterm/xterm.dart' show TerminalTheme;
 
 import 'style.dart';
+import 'terminal_schemes.dart';
 import 'tokens.dart';
 
 /// 桌面端系统字体栈（跨平台一致性第 3 条：UI 用系统字体）。
@@ -150,8 +152,8 @@ ThemeData buildAppTheme(
   );
 }
 
-/// 终端 ANSI 16 色固定 VS Code 调色板（§7.4 / CLAUDE.md），深底设计、恒深。
-/// 供 xterm TerminalTheme 使用（27 色，含搜索高亮派生）。
+/// 终端默认档（未挑配色方案时）：VS Code Dark+ 调色板（§7.4 / CLAUDE.md），
+/// 深底设计、两种外观下恒深。用户挑定的方案见 terminal_schemes.dart。
 abstract final class TerminalPalette {
   static const Color background = Color(0xFF000000); // terminal-bg token
   static const Color foreground = Color(0xFFE5E5E5); // terminal-fg token
@@ -174,4 +176,39 @@ abstract final class TerminalPalette {
   static const Color brightMagenta = Color(0xFFD670D6);
   static const Color brightCyan = Color(0xFF29B8DB);
   static const Color brightWhite = Color(0xFFFFFFFF);
+}
+
+/// xterm 终端主题：挑定方案（[scheme]）用方案整份色表，界面明暗不参与；
+/// 未挑（null）走默认档 VS Code Dark+（恒深，§7.4）。
+/// 选中洗色与搜索高亮是界面提示而非程序输出，不随方案走（桌面端同决策），
+/// 仍取 token / 默认档派生。
+TerminalTheme buildTerminalTheme(AppTokens t, {TerminalScheme? scheme}) {
+  final ansi = scheme?.ansi16;
+  final foreground = scheme?.foreground ?? TerminalPalette.foreground;
+  return TerminalTheme(
+    cursor: scheme?.cursor ?? TerminalPalette.cursor,
+    selectionCursor: scheme?.cursor ?? TerminalPalette.cursor,
+    selection: TerminalPalette.selection,
+    foreground: foreground,
+    background: scheme?.background ?? TerminalPalette.background,
+    black: ansi?[0] ?? TerminalPalette.black,
+    white: ansi?[7] ?? TerminalPalette.white,
+    red: ansi?[1] ?? TerminalPalette.red,
+    green: ansi?[2] ?? TerminalPalette.green,
+    yellow: ansi?[3] ?? TerminalPalette.yellow,
+    blue: ansi?[4] ?? TerminalPalette.blue,
+    magenta: ansi?[5] ?? TerminalPalette.magenta,
+    cyan: ansi?[6] ?? TerminalPalette.cyan,
+    brightBlack: ansi?[8] ?? TerminalPalette.brightBlack,
+    brightRed: ansi?[9] ?? TerminalPalette.brightRed,
+    brightGreen: ansi?[10] ?? TerminalPalette.brightGreen,
+    brightYellow: ansi?[11] ?? TerminalPalette.brightYellow,
+    brightBlue: ansi?[12] ?? TerminalPalette.brightBlue,
+    brightMagenta: ansi?[13] ?? TerminalPalette.brightMagenta,
+    brightCyan: ansi?[14] ?? TerminalPalette.brightCyan,
+    brightWhite: ansi?[15] ?? TerminalPalette.brightWhite,
+    searchHitBackground: t.primary.withValues(alpha: 0.3),
+    searchHitBackgroundCurrent: t.primary.withValues(alpha: 0.5),
+    searchHitForeground: foreground,
+  );
 }

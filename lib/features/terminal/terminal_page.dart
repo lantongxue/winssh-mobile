@@ -22,37 +22,11 @@ import 'terminal_controller.dart';
 
 export 'terminal_controller.dart';
 
-/// 终端页（§5.4 核心屏幕）：状态机容器，连接过程不阻塞页面；
-/// 终端 surface 恒深色（§7.4），状态栏内容强制浅色。
+/// 终端页（§5.4 核心屏幕）：状态机容器，连接过程不阻塞页面。
+/// 终端 surface 默认恒深（§7.4）；挑定配色方案后整面（页头/状态栏/导航栏）
+/// 跟随方案底色，浅色方案下状态栏内容随之转深。
 class TerminalPage extends StatelessWidget {
   const TerminalPage({super.key});
-
-  TerminalTheme _terminalTheme(AppTokens t) => TerminalTheme(
-    cursor: TerminalPalette.cursor,
-    selectionCursor: TerminalPalette.cursor,
-    selection: TerminalPalette.selection,
-    foreground: TerminalPalette.foreground,
-    background: TerminalPalette.background,
-    black: TerminalPalette.black,
-    white: TerminalPalette.white,
-    red: TerminalPalette.red,
-    green: TerminalPalette.green,
-    yellow: TerminalPalette.yellow,
-    blue: TerminalPalette.blue,
-    magenta: TerminalPalette.magenta,
-    cyan: TerminalPalette.cyan,
-    brightBlack: TerminalPalette.brightBlack,
-    brightRed: TerminalPalette.brightRed,
-    brightGreen: TerminalPalette.brightGreen,
-    brightYellow: TerminalPalette.brightYellow,
-    brightBlue: TerminalPalette.brightBlue,
-    brightMagenta: TerminalPalette.brightMagenta,
-    brightCyan: TerminalPalette.brightCyan,
-    brightWhite: TerminalPalette.brightWhite,
-    searchHitBackground: t.primary.withValues(alpha: 0.3),
-    searchHitBackgroundCurrent: t.primary.withValues(alpha: 0.5),
-    searchHitForeground: TerminalPalette.foreground,
-  );
 
   void _showMenu(BuildContext context, TerminalController c) {
     final ready = c.entry.state.value == SessionState.ready;
@@ -90,6 +64,12 @@ class TerminalPage extends StatelessWidget {
         onTap: () => c.showFontSizeSheet(context),
       ),
       AppMenuEntry(
+        id: 'scheme',
+        label: 'session.scheme'.tr,
+        icon: AppIcons.palette,
+        onTap: () => c.showSchemeSheet(context),
+      ),
+      AppMenuEntry(
         id: 'info',
         label: 'session.info'.tr,
         icon: AppIcons.info,
@@ -103,35 +83,48 @@ class TerminalPage extends StatelessWidget {
     final c = Get.find<TerminalController>();
     final t = context.tokens;
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: t.terminalBg,
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
-      child: Obx(() {
-        final state = c.entry.state.value;
-        final title = c.entry.terminalTitle.value;
-        return Scaffold(
-          backgroundColor: t.terminalBg,
+    return Obx(() {
+      final state = c.entry.state.value;
+      final title = c.entry.terminalTitle.value;
+      // 配色订阅：会话内主机偏好变更（hostRevision）+ 全局配色变更
+      // （c.scheme 内读 settings.terminalScheme）。
+      c.entry.hostRevision.value;
+      final scheme = c.scheme;
+      final surfaceBg = scheme?.background ?? t.terminalBg;
+      final surfaceFg = scheme?.foreground ?? t.terminalFg;
+      final lightSurface = scheme?.isLight ?? false;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            (lightSurface
+                    ? SystemUiOverlayStyle.dark
+                    : SystemUiOverlayStyle.light)
+                .copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: surfaceBg,
+                  systemNavigationBarIconBrightness: lightSurface
+                      ? Brightness.dark
+                      : Brightness.light,
+                ),
+        child: Scaffold(
+          backgroundColor: surfaceBg,
           appBar: AppHeader(
             title: c.entry.host.displayName,
             subtitle:
                 '${c.entry.host.endpoint} · ${TerminalController.stateLabelOf(state)}${title != null ? ' · $title' : ''}',
             showBack: true,
-            backgroundColor: t.terminalBg,
-            foregroundColor: t.terminalFg,
+            backgroundColor: surfaceBg,
+            foregroundColor: surfaceFg,
             actions: [
               AppIconButton(
                 icon: AppIcons.keyboard,
-                color: t.terminalFg,
+                color: surfaceFg,
                 tooltip: 'session.focusKeyboard'.tr,
                 onPressed: c.focusTerminal,
               ),
               Builder(
                 builder: (menuContext) => AppIconButton(
                   icon: AppIcons.ellipsisVertical,
-                  color: t.terminalFg,
+                  color: surfaceFg,
                   onPressed: () => _showMenu(menuContext, c),
                 ),
               ),
@@ -177,19 +170,27 @@ class TerminalPage extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     // xterm fork 内部选择工具条用 material_ui 控件：
-                    // 供一套深色 material_ui Theme，避免回退默认浅色观感。
+                    // 供一套跟随终端面的 material_ui Theme（默认深；浅色方案随方案）。
                     mui.Theme(
                       data: mui.ThemeData(
-                        brightness: Brightness.dark,
-                        colorScheme: mui.ColorScheme.dark(
-                          primary: t.primary,
-                          surface: t.terminalBg,
-                          onSurface: t.terminalFg,
-                        ),
+                        brightness: lightSurface
+                            ? Brightness.light
+                            : Brightness.dark,
+                        colorScheme: lightSurface
+                            ? mui.ColorScheme.light(
+                                primary: t.primary,
+                                surface: surfaceBg,
+                                onSurface: surfaceFg,
+                              )
+                            : mui.ColorScheme.dark(
+                                primary: t.primary,
+                                surface: surfaceBg,
+                                onSurface: surfaceFg,
+                              ),
                       ),
                       child: TerminalView(
                         c.terminal,
-                        theme: _terminalTheme(t),
+                        theme: buildTerminalTheme(t, scheme: scheme),
                         textStyle: TerminalStyle(
                           fontSize: c.settings.terminalFontSize.value,
                           height: 18 / 13, // 行高 18pt @ 13pt（§7.3）
@@ -221,9 +222,9 @@ class TerminalPage extends StatelessWidget {
                   onCollapse: c.collapseKeyboard,
                 )
               : null,
-        );
-      }),
-    );
+        ),
+      );
+    });
   }
 }
 
@@ -237,6 +238,8 @@ class _StateOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final t = context.tokens;
+    // 终端面文字色随生效配色（父级 Obx 订阅配色变更后会重建本组件）。
+    final surfaceFg = c.scheme?.foreground ?? t.terminalFg;
     // 独立 Obx：认证失败更新时 state 不变（auth→auth），父级 Obx
     // 只读 state 不会重建；auth 分支经 showAuthCard 订阅挑战值，
     // 失败文案才及时渲染（M0 认证走查发现）。
@@ -249,6 +252,7 @@ class _StateOverlay extends StatelessWidget {
         case SessionState.connecting:
         case SessionState.hostkey:
           return _CenterMessage(
+            controller: c,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -258,7 +262,7 @@ class _StateOverlay extends StatelessWidget {
                   TerminalController.stateLabelOf(state),
                   style: TextStyle(
                     fontSize: AppFontSize.secondary,
-                    color: t.terminalFg,
+                    color: surfaceFg,
                   ),
                 ),
               ],
@@ -266,9 +270,13 @@ class _StateOverlay extends StatelessWidget {
           );
         case SessionState.auth:
           if (c.showAuthCard) return _AuthCard(controller: c);
-          return _CenterMessage(child: AppSpinner(color: t.primary));
+          return _CenterMessage(
+            controller: c,
+            child: AppSpinner(color: t.primary),
+          );
         case SessionState.failed:
           return _CenterMessage(
+            controller: c,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -281,7 +289,7 @@ class _StateOverlay extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: AppFontSize.secondary,
-                    color: t.terminalFg,
+                    color: surfaceFg,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -300,14 +308,16 @@ class _StateOverlay extends StatelessWidget {
 }
 
 class _CenterMessage extends StatelessWidget {
-  const _CenterMessage({required this.child});
+  const _CenterMessage({required this.controller, required this.child});
 
+  final TerminalController controller;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final bg = controller.scheme?.background ?? context.tokens.terminalBg;
     return Container(
-      color: context.tokens.terminalBg.withValues(alpha: 0.85),
+      color: bg.withValues(alpha: 0.85),
       alignment: Alignment.center,
       child: child,
     );
@@ -326,9 +336,9 @@ class _AuthCard extends StatelessWidget {
     final t = context.tokens;
     final failure = c.entry.authChallenge.value?.failure;
     final keyAuth =
-        c.entry.host.authMethod == 'key' &&
-        c.entry.host.keyContent.isNotEmpty;
+        c.entry.host.authMethod == 'key' && c.entry.host.keyContent.isNotEmpty;
     return _CenterMessage(
+      controller: c,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(

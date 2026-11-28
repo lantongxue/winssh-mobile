@@ -73,6 +73,7 @@ abstract final class AppIcons {
   static const String monitor = 'monitor';
   static const String globe = 'globe';
   static const String type = 'type';
+  static const String palette = 'palette';
   static const String keyboard = 'keyboard';
   static const String sliders = 'sliders-horizontal';
   static const String grid = 'grid-2x2';

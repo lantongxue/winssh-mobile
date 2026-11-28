@@ -84,7 +84,7 @@ html[data-app="dark"] .themed {
   --scrim: rgba(0,0,0,.5);
   --glass: rgba(28,28,30,.72); --glass-hi: rgba(255,255,255,.10);
 }
-/* 终端面恒深色（§7.4，纯黑）；ANSI 色为组件固定 VS Code 调色板 */
+/* 终端面默认恒深（§7.4，纯黑）；默认档 ANSI 色为 VS Code Dark+，可选配色方案随方案表 */
 .themed {
   --term-bg: #000000; --term-fg: #E5E5E5; --term-dim: #7A8194;
   --term-green: #23D18B; --term-blue: #3B8EEA; --term-cyan: #29B8DB;
@@ -201,7 +201,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
 .nav-text { border: 0; background: transparent; color: var(--primary); font: 600 15px var(--sans); padding: 6px 8px; cursor: pointer; }
 .large-title { font-size: 22px; font-weight: 700; padding: 2px 16px 10px; flex: none; }
 
-/* 终端页铬件恒深 */
+/* 终端页铬件默认恒深（挑定配色方案后随方案底色，§7.4） */
 .term-page .statusbar, .term-page .navbar, .term-pane .statusbar, .term-pane .navbar { background: var(--term-chrome); color: var(--term-fg); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
 .term-page .navbar .sub, .term-pane .navbar .sub { color: var(--term-dim); }
 .term-page .nav-btn, .term-pane .nav-btn { color: var(--term-fg); }
@@ -360,6 +360,18 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
 .meta-row .v { text-align: right; word-break: break-all; }
 .sheet-actions { display: flex; gap: 10px; margin-top: 16px; }
 
+/* 终端配色选择器（§7.4，设置页与会话共用弹层） */
+.scheme-row { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 10px; }
+.scheme-row.sel { background: var(--accent); }
+.scheme-chip { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font: 10px var(--mono); flex: none; }
+.scheme-main { flex: 1; min-width: 0; }
+.scheme-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scheme-dots { display: inline-flex; gap: 2px; padding: 3px; border-radius: 4px; margin-top: 4px; }
+.scheme-dots i { width: 6px; height: 6px; border-radius: 1.5px; }
+.scheme-check { color: var(--primary); width: 16px; height: 16px; flex: none; }
+.scheme-group { font-size: 12px; color: var(--muted-fg); padding: 10px 6px 2px; }
+.scheme-list { max-height: 300px; overflow: hidden; }
+
 /* 传输 */
 .xfer { padding: 13px 16px; border-bottom: 1px solid var(--border); }
 .xfer-top { display: flex; align-items: center; gap: 10px; }
@@ -506,7 +518,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
     <div class="meta-chips">
       <span class="chip">仅 iOS / Android · 手机 + 平板</span>
       <span class="chip">2026-11-28</span>
-      <span class="chip">终端面恒深色</span>
+      <span class="chip">终端默认恒深 · 配色可选</span>
       <span class="chip">双体系：经典 M3 默认 + 液态玻璃可选</span>
       <span class="chip">悬浮圆角 dock</span>
       <span class="chip">数据格式 = 桌面端</span>
@@ -532,7 +544,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
   <b>体系 A「经典」（默认）</b>：FlClash 风格 Material 3——M3 色彩系统（tonal surface 层级 + container 容器色）、全实色面、大圆角卡片、stadium 按钮、tonal 胶囊选中指示器；
   <b>体系 B「液态玻璃」（可选）</b>：liquid_glass_widgets 库默认观感（iOS 26/27 光学），玻璃 platter 仅用于页头 / 悬浮 dock / 确认弹层等导航与悬浮 chrome，可读内容一律实色面（solid），绝不嵌套折射玻璃。
   两体系同一布局 / 导航 / 手势；控件为 ui 层统一组件示意——iOS/Android 同一渲染（一致性硬规则），不做平台分叉；
-  终端面两种外观下恒为深色，保证固定 ANSI 调色板的对比度。右上角可切换外观与视觉体系查看全板效果（?app=light|dark&amp;style=classic|glass）。</p>
+  终端面两种外观下默认为深色（VS Code Dark+），保证默认 ANSI 调色板的对比度；配色方案可切换（移植桌面端 alacritty 主题表，§7.4），挑定后终端整面随方案底色。右上角可切换外观与视觉体系查看全板效果（?app=light|dark&amp;style=classic|glass）。</p>
   <div class="sys-panel themed">
     <div class="sys-block">
       <h3>品牌（与桌面端共用 · assets/ 源自 ../winssh-pro/assets/）</h3>
@@ -569,7 +581,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
         <div class="swatch"><div class="pair"><div class="sw" style="background:#FF9500"></div><div class="sw" style="background:#FF9F0A"></div></div><b>warning</b><small>#FF9500<br>#FF9F0A</small></div>
         <div class="swatch"><div class="pair"><div class="sw" style="background:#FF3B30"></div><div class="sw" style="background:#FF453A"></div></div><b>destructive</b><small>#FF3B30<br>#FF453A</small></div>
         <div class="swatch"><div class="pair"><div class="sw" style="background:#3C3C4349"></div><div class="sw" style="background:#54545899"></div></div><b>border</b><small>#3C3C4349<br>#54545899</small></div>
-        <div class="swatch"><div class="pair"><div class="sw" style="background:#000000"></div><div class="sw" style="background:#000000"></div></div><b>terminal-bg</b><small>#000000<br>恒深色</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#000000"></div><div class="sw" style="background:#000000"></div></div><b>terminal-bg</b><small>#000000<br>默认恒深</small></div>
         <div class="swatch"><div class="pair"><div class="sw" style="background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div></div><b>logo-gradient</b><small>仅品牌资产</small></div>
       </div>
     </div>
@@ -922,7 +934,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption><span class="step">5</span><div><b>终端 · 就绪</b><small>核心屏幕：原生终端组件渲染；扩展栏随键盘移动，Ctrl/Alt 粘滞组合；输出洪水在引擎侧批处理。菜单含「打开 SFTP / 断开 / 复制输出」。</small></div></figcaption>
+      <figcaption><span class="step">5</span><div><b>终端 · 就绪</b><small>核心屏幕：原生终端组件渲染；扩展栏随键盘移动，Ctrl/Alt 粘滞组合；输出洪水在引擎侧批处理。菜单含「打开 SFTP / 断开 / 复制输出 / 字号 / 终端配色」（配色弹层见设置节，按主机覆盖全局）。</small></div></figcaption>
     </figure>
 
   </div>
@@ -1143,6 +1155,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
           <div class="group-label">终端</div>
           <div class="group">
             <div class="grow">字号<span class="val">13 pt<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">配色<span class="val">默认<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
             <div class="grow">回滚行数<span class="val">1000<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
             <div class="grow">响铃触感<button class="switch on" style="margin-left:auto" aria-label="响铃触感"></button></div>
           </div>
@@ -1169,7 +1182,81 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption><div><b>设置</b><small>统一分组列表观感（两体系同源结构）；备份导出/导入与桌面端 .wspbak 互通，WebDAV/S3 自动同步为 P1。外观与视觉风格（经典/液态玻璃）切换即时生效并持久化（app.visual_style）。</small></div></figcaption>
+      <figcaption><div><b>设置</b><small>统一分组列表观感（两体系同源结构）；备份导出/导入与桌面端 .wspbak 互通，WebDAV/S3 自动同步为 P1。外观与视觉风格（经典/液态玻璃）切换即时生效并持久化（app.visual_style）。「配色」→ 终端配色选择器（下一图）。</small></div></figcaption>
+    </figure>
+
+    <!-- 终端配色选择器（§7.4，设置页与会话 [⋯] 共用） -->
+    <figure class="shot">
+      <div class="device themed">
+        <div class="statusbar"><span>9:41</span><div class="island"></div>
+          <div class="sb-icons"><svg class="ic ic-fill" style="width:18px;height:13px"><use href="#i-cellular"/></svg><svg class="ic sm"><use href="#i-wifi"/></svg><svg class="ic ic-fill" style="width:26px;height:13px"><use href="#i-battery"/></svg></div>
+        </div>
+        <div class="navbar"><div class="flex1"></div></div>
+        <div class="large-title">设置</div>
+        <div class="flex1" style="overflow:hidden">
+          <div class="group-label">终端</div>
+          <div class="group">
+            <div class="grow">字号<span class="val">13 pt<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">配色<span class="val">默认<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">回滚行数<span class="val">1000<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grabber"></div>
+          <div class="sheet-head">
+            <b>终端配色</b>
+            <button class="nav-btn" aria-label="关闭" style="color:var(--muted-fg)"><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="search" style="margin:0 0 8px"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索名称或 id…</span></div>
+          <div class="scheme-list">
+            <div class="scheme-row">
+              <span class="scheme-chip" style="background:#000000;color:#E5E5E5">Aa</span>
+              <div class="scheme-main"><div class="scheme-name">默认（VS Code 深色）</div></div>
+            </div>
+            <div class="scheme-group">深色</div>
+            <div class="scheme-row sel">
+              <span class="scheme-chip" style="background:#282a36;color:#f8f8f2">Aa</span>
+              <div class="scheme-main">
+                <div class="scheme-name">Dracula</div>
+                <span class="scheme-dots" style="background:#282a36"><i style="background:#000000"></i><i style="background:#ff5555"></i><i style="background:#50fa7b"></i><i style="background:#f1fa8c"></i><i style="background:#bd93f9"></i><i style="background:#ff79c6"></i><i style="background:#8be9fd"></i><i style="background:#bbbbbb"></i><i style="background:#555555"></i><i style="background:#ff5555"></i><i style="background:#50fa7b"></i><i style="background:#f1fa8c"></i><i style="background:#caa9fa"></i><i style="background:#ff79c6"></i><i style="background:#8be9fd"></i><i style="background:#ffffff"></i></span>
+              </div>
+              <svg class="ic scheme-check"><use href="#i-check"/></svg>
+            </div>
+            <div class="scheme-row">
+              <span class="scheme-chip" style="background:#282828;color:#ebdbb2">Aa</span>
+              <div class="scheme-main">
+                <div class="scheme-name">Gruvbox dark</div>
+                <span class="scheme-dots" style="background:#282828"><i style="background:#282828"></i><i style="background:#cc241d"></i><i style="background:#98971a"></i><i style="background:#d79921"></i><i style="background:#458588"></i><i style="background:#b16286"></i><i style="background:#689d6a"></i><i style="background:#a89984"></i><i style="background:#928374"></i><i style="background:#fb4934"></i><i style="background:#b8bb26"></i><i style="background:#fabd2f"></i><i style="background:#83a598"></i><i style="background:#d3869b"></i><i style="background:#8ec07c"></i><i style="background:#ebdbb2"></i></span>
+              </div>
+            </div>
+            <div class="scheme-row">
+              <span class="scheme-chip" style="background:#2e3440;color:#d8dee9">Aa</span>
+              <div class="scheme-main">
+                <div class="scheme-name">Nord</div>
+                <span class="scheme-dots" style="background:#2e3440"><i style="background:#3b4252"></i><i style="background:#bf616a"></i><i style="background:#a3be8c"></i><i style="background:#ebcb8b"></i><i style="background:#81a1c1"></i><i style="background:#b48ead"></i><i style="background:#88c0d0"></i><i style="background:#e5e9f0"></i><i style="background:#4c566a"></i><i style="background:#bf616a"></i><i style="background:#a3be8c"></i><i style="background:#ebcb8b"></i><i style="background:#81a1c1"></i><i style="background:#b48ead"></i><i style="background:#8fbcbb"></i><i style="background:#eceff4"></i></span>
+              </div>
+            </div>
+            <div class="scheme-row">
+              <span class="scheme-chip" style="background:#1a1b26;color:#a9b1d6">Aa</span>
+              <div class="scheme-main">
+                <div class="scheme-name">Tokyo Night</div>
+                <span class="scheme-dots" style="background:#1a1b26"><i style="background:#32344a"></i><i style="background:#f7768e"></i><i style="background:#9ece6a"></i><i style="background:#e0af68"></i><i style="background:#7aa2f7"></i><i style="background:#ad8ee6"></i><i style="background:#449dab"></i><i style="background:#787c99"></i><i style="background:#444b6a"></i><i style="background:#ff7a93"></i><i style="background:#b9f27c"></i><i style="background:#ff9e64"></i><i style="background:#7da6ff"></i><i style="background:#bb9af7"></i><i style="background:#0db9d7"></i><i style="background:#acb0d0"></i></span>
+              </div>
+            </div>
+            <div class="scheme-group">浅色</div>
+            <div class="scheme-row">
+              <span class="scheme-chip" style="background:#ffffff;color:#24292f">Aa</span>
+              <div class="scheme-main">
+                <div class="scheme-name">Github Light</div>
+                <span class="scheme-dots" style="background:#ffffff"><i style="background:#24292e"></i><i style="background:#d73a49"></i><i style="background:#28a745"></i><i style="background:#dbab09"></i><i style="background:#0366d6"></i><i style="background:#5a32a3"></i><i style="background:#0598bc"></i><i style="background:#6a737d"></i><i style="background:#959da5"></i><i style="background:#cb2431"></i><i style="background:#22863a"></i><i style="background:#b08800"></i><i style="background:#005cc5"></i><i style="background:#5a32a3"></i><i style="background:#3192aa"></i><i style="background:#d1d5da"></i></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+      <figcaption><div><b>终端配色选择器</b><small>设置页「配色」与终端会话 [⋯]「终端配色」共用：可搜索（名字或 id），首档「跟随」（设置页「默认（VS Code 深色）」/ 会话「跟随全局」），其余按深色/浅色分组（174 套，与桌面端同一份 alacritty 主题表）。行 = 底色 Aa 小样 + 名字 + 铺在底色上的 16 色小条 + 选中勾；点选即生效、弹层不收起。全局落 terminal.scheme，会话落 hosts.terminal_scheme（§7.4）。</small></div></figcaption>
     </figure>
 
     <!-- Android（与 iOS 同一渲染 · 一致性硬规则） -->
@@ -1364,7 +1451,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption class="wide"><div><b>平板 · 统一双栏（iPad / Android 平板同一渲染）</b><small>侧栏与手机主机页共用 HostBrowser：同一分组头 / 筛选片 / 协议徽标 / 长按菜单，仅 dense 内缩不同。侧栏选中态用 accent token；内容栏终端恒深色。SFTP 在内容栏内 push，侧栏保持可见。</small></div></figcaption>
+      <figcaption class="wide"><div><b>平板 · 统一双栏（iPad / Android 平板同一渲染）</b><small>侧栏与手机主机页共用 HostBrowser：同一分组头 / 筛选片 / 协议徽标 / 长按菜单，仅 dense 内缩不同。侧栏选中态用 accent token；内容栏终端默认恒深（可选配色，§7.4）。SFTP 在内容栏内 push，侧栏保持可见。</small></div></figcaption>
     </figure>
   </div>
 </section>
@@ -1376,7 +1463,7 @@ html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-contain
   双视觉体系（§7.1/7.7）：默认「经典」= FlClash 风格 Material 3，可选「液态玻璃」= liquid_glass_widgets 库默认；两体系同一布局/导航/手势，设置键 app.visual_style 持久化。<br>
   与桌面端同一产品、共用品牌资产（assets/）；数据格式完全一致（同一 SQLite schema + .wspbak 备份容器）。
   iOS/Android 视觉与操作完全一致（硬规则，见 CLAUDE.md）：控件为 ui 层统一自绘组件，仅 OS 层（状态栏/系统键盘/分享面板）允许差异；
-  图标为 Cupertino（App 经 ui/icon.dart 单点映射）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。
+  图标为 Cupertino（App 经 ui/icon.dart 单点映射）；终端默认档 ANSI 16 色为 VS Code Dark+，配色方案可切换（与桌面端同一份 alacritty 主题表，§7.4）。
 </footer>
 
 <script>

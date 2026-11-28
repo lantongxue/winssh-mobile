@@ -81,6 +81,7 @@ class AppIcon extends StatelessWidget {
     AppIcons.monitor: CupertinoIcons.device_desktop,
     AppIcons.globe: CupertinoIcons.globe,
     AppIcons.type: CupertinoIcons.textformat,
+    AppIcons.palette: CupertinoIcons.paintbrush,
     AppIcons.keyboard: CupertinoIcons.keyboard,
     AppIcons.sliders: CupertinoIcons.slider_horizontal_3,
     AppIcons.grid: CupertinoIcons.square_grid_2x2,

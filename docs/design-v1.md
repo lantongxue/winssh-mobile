@@ -101,7 +101,7 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 
 **设置**
 - 外观：跟随系统 / 浅色 / 深色
-- 终端：字号（10–20pt）、回滚行数（500/1000/5000）、响铃触感开关
+- 终端：字号（10–20pt）、配色方案（移植桌面端 alacritty 主题表，设置全局 + 会话按主机覆盖，见 7.4）、回滚行数（500/1000/5000）、响铃触感开关
 - 连接：保活间隔（关/15/30/60s）
 - 安全：已知主机管理（查看/删除）、私钥管理（查看指纹/重命名/删除）
 - 备份与同步：导出备份（分享面板）、导入备份（文件选择器，整库恢复 + 确认）
@@ -124,7 +124,8 @@ Impeller 自绘渲染满足一致性硬规则（7.0），见第 3 章。
 
 端口转发、跳板机/ProxyJump、SSH agent、证书认证、Snippets/命令片段、远程文件编辑、
 本地-远程双栏文件管理、增量同步与多设备合并（V1 备份为整库快照）、生物识别应用锁、
-终端配色主题、平板分屏终端、OTA 热更新（商店版禁用动态代码下发，见 9.5）。
+平板分屏终端、OTA 热更新（商店版禁用动态代码下发，见 9.5）。
+（终端配色主题原列 V2，2026-11-28 提前落地：移植桌面端方案表，见 7.4。）
 桌面端其余协议主机（FTP/S3/WebDAV/VNC/RDP/Telnet/串口/EasyTier）V1 只兼容存储、不提供连接。
 
 ---
@@ -677,7 +678,7 @@ connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ 
 │     Active: active (running)…
 │  root@prod-web-01:~# ▊
 │
-│  （终端 surface：恒深色，见 7.4）
+│  （终端 surface：默认恒深，可选配色，见 7.4）
 │
 │  ───────────────────────────────
 │  [Esc][Tab][Ctrl][Alt] [←][↓][↑][→]
@@ -689,7 +690,9 @@ connecting ──→ hostkey(unknown) ──→ 信任 ──→ auth ──→ 
 
 **头部**：标题 = 主机名（`onTitleChange` 更新副标题）；状态点（绿=就绪 / 灰=断开 /
 黄=连接中）；[⌨] 聚焦终端唤起键盘（终端组件聚焦）；[⋯] 菜单：
-打开 SFTP、断开 / 重连、复制全部输出、字号、会话信息。
+打开 SFTP、断开 / 重连、复制全部输出、字号、终端配色、会话信息。
+「终端配色」弹层与设置页共用（7.4）：首档「跟随全局」，点选即生效并写回
+`hosts.terminal_scheme`（桌面端会话面板同语义：先本会话生效再落库）。
 
 **键盘扩展栏**（移动端核心体验，详见附录 A）：
 - 位置：软键盘正上方。iOS 用 `InputAccessoryView`（系统级随键盘移动）；
@@ -807,7 +810,9 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 
 - **外观**：跟随系统 / 浅色 / 深色（SegmentedControl 或 Select）；
   **视觉风格**：经典 / 液态玻璃（Select，默认经典，即时生效，见 7.7）
-- **终端**：字号（Slider 10–20，实时预览一行样例）、回滚行数（Select）、响铃触感（Switch）
+- **终端**：字号（Slider 10–20，实时预览一行样例）、配色方案（→ 可搜索弹层，
+  首档「默认（VS Code 深色）」，深色/浅色分组，点选即生效，落 `terminal.scheme`，见 7.4）、
+  回滚行数（Select）、响铃触感（Switch）
 - **连接**：保活间隔（Select：关/15/30/60s）
 - **安全**：已知主机（→ 列表页：host:port、类型、指纹、信任时间；滑动删除）；
   私钥（→ 列表页：名称、类型、指纹；重命名/删除）
@@ -884,7 +889,8 @@ shell_integration(0) · favorites('') · sftp_settings('') · terminal_scheme(''
 - 时间字符串 `YYYY-MM-DD HH:MM:SS`（credentials/trusted_hosts），与桌面端一致。
 
 `settings` 键值（值一律字符串，结构化自编码 JSON）：沿用桌面端已有键
-`terminal.font` / `terminal.scheme` / `terminal.cursor_blink` / `ui.theme` / `ui.font` /
+`terminal.font` / `terminal.scheme`（终端配色方案 id 一个词，空串 = 默认档；
+主机级覆盖在 `hosts.terminal_scheme` 列，见 7.4）/ `terminal.cursor_blink` / `ui.theme` / `ui.font` /
 `proxy.global` / `backup.config` 等；App 专属键一律 **`app.` 前缀**
 （`app.keepalive_secs`、`app.scrollback`、`app.bell_haptics`、`app.prompt_hosts`…），
 未知键原样保留。UI 侧类型镜像 DB 列（3.5 的 `HostRow` 等）；
@@ -985,7 +991,7 @@ App **同库同列**，不把凭据单独搬进钥匙串——否则备份缺凭
 
 两体系共同约束：品牌基因（深空海军蓝 + 电光青蓝紫渐变 + 陶瓷白，来自共用 logo，7.6）
 只出现在品牌资产位（logo / 启动图 / 关于页）；UI 系统字体；图标经 `AppIcons` →
-Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终端面恒深（7.4）。
+Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终端面默认恒深、可选配色（7.4）。
 安静、精确、密度适中——工具感，不表演。体系切换与架构见 7.7；token 见 7.2；
 组件映射见 7.5。
 
@@ -1004,7 +1010,7 @@ Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终
   符合原生 iOS Settings 形态，零常驻着色器开销。
 - **绝不**在折射玻璃内嵌套折射玻璃（双重折射失真 + GPU fill-rate 浪费）；实色面内
   控件经 `InheritedGlassSurfaceStyle` 自动继承 solid。
-- 终端面恒深色实色（7.4），不参与玻璃材质；KeyBar 同。
+- 终端面实色（默认恒深；挑定配色方案后随方案底色，7.4），不参与玻璃材质；KeyBar 恒深。
 - 初始化：`LiquidGlassWidgets.initialize()` 预热着色器避免首帧白闪；
   `LiquidGlassWidgets.wrap` 在 `WinSshApp.build` 内提供 `GlassTheme` 与明暗桥接
   （`brightnessResolver = Theme.maybeBrightnessOf`），玻璃明暗跟随 App 主题而非仅 OS。
@@ -1033,7 +1039,7 @@ Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终
 | ring | `#007AFF` | `#0A84FF` | 焦点环 |
 | **success**（自定义） | `#34C759` | `#30D158` | 已连接/完成（systemGreen） |
 | **warning**（自定义） | `#FF9500` | `#FF9F0A` | 连接中/排队（systemOrange） |
-| **terminal-bg**（自定义） | `#000000` | `#000000` | 终端面（恒深纯黑，见 7.4） |
+| **terminal-bg**（自定义） | `#000000` | `#000000` | 终端面默认底色（恒深纯黑；挑定方案后随方案，见 7.4） |
 | **terminal-fg**（自定义） | `#E5E5E5` | `#E5E5E5` | 终端默认前景 |
 | radius | `8px` | 同 | 圆角（桌面端 6px，移动端触控放宽一档） |
 | font-sans | 系统字体（SF Pro / Roboto，CJK 系统回退） | 同 | UI 原生默认；唯一字体级平台差异 |
@@ -1060,7 +1066,7 @@ Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终
 | ring | `#0061A4` | `#9ECAFF` | 焦点环（primary） |
 | success | `#386A20` | `#9DD67D` | 已连接/完成（M3 绿） |
 | warning | `#8B5000` | `#FFB870` | 连接中/排队（M3 琥珀） |
-| terminal-bg / terminal-fg | `#000000` / `#E5E5E5` | 同 | 终端面恒深（7.4），两体系同值 |
+| terminal-bg / terminal-fg | `#000000` / `#E5E5E5` | 同 | 终端面默认恒深（7.4），两体系同值 |
 
 **新增 container / surface 层级 token**（两体系都定义；经典体系取 M3 值，玻璃体系取现有值映射，见 7.7）：
 
@@ -1104,12 +1110,37 @@ Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终
 > dock 指示器统一走 `AppMotion`（150/200ms，easeOutCubic），进度条为 M3 线性/圆形
 > 指示器；`reduceMotion` 同样全部直切。
 
-### 7.4 终端恒深色决策
+### 7.4 终端配色：默认恒深 + 可选方案（2026-11-28 修订）
 
-终端 ANSI 16 色固定采用 VS Code 调色板，按深底设计；浅色底上对比度不达标。
-故终端 surface **两种外观下都用 terminal-bg（近黑）**，App 其余部分正常深浅切换。
-终端页状态栏内容强制浅色。这也是主流移动 SSH 客户端的通行做法。
-自定义终端配色放 V2。
+**默认档（未挑方案）**：ANSI 16 色用 VS Code Dark+ 调色板，按深底设计；
+终端 surface **两种外观下都用 terminal-bg（近黑）**，App 其余部分正常深浅切换，
+终端页状态栏内容强制浅色。这是主流移动 SSH 客户端的通行做法，保留原「恒深色」决策。
+
+**可选方案（移植桌面端）**：方案表与桌面端 `winssh-terminal` 同一份 ——
+alacritty/alacritty-theme（Apache-2.0）174 套，vendored 于 `third_party/alacritty_themes/`，
+`tool/gen_terminal_schemes.dart` 按桌面端 `build.rs` 同规则生成静态 Dart 表
+（`lib/ui/terminal_schemes.g.dart`：缺档回 alacritty 默认、高亮黑=底色/选区洗色
+分不开的整题剔除、深色在前浅色在后按名排序）。**落库存方案 id 一个词**，不存色表：
+
+| 层 | 键 | 空串语义 |
+|---|---|---|
+| 全局（设置页「终端配色」） | `settings` 表 `terminal.scheme`（桌面端同键） | 默认档（VS Code Dark+ 恒深） |
+| 主机覆盖（会话 [⋯]「终端配色」） | `hosts.terminal_scheme` 列（桌面端同列） | 跟随全局 |
+
+取色链与桌面端 `AnsiPalette::for_host` 一致：主机挑的优先 → 全局 → 默认档。
+认不出的 id 一律当空串（桌面端 decode 同语义）；旧 id `one_dark_pro` 别名指 `one_dark`。
+**平台差异仅默认档**：桌面端空串 = 跟随界面主题（Dark+/Light+ 随外观切），
+移动端空串恒深（上表）；具体方案 id 两端同表同义。
+
+挑定方案后终端整面（页头 / 状态栏 / 系统导航栏 / 终端网格）跟随方案底色与前景，
+界面明暗不参与 —— 挑了 Dracula 就恒是 Dracula；浅色方案（如 GitHub Light）下
+状态栏内容转深。选中洗色与搜索高亮是界面提示而非程序输出，不随方案走（token 派生，
+桌面端同决策）。KeyBar 仍恒深。
+
+**选择器**（设置页与会话共用弹层）：可搜索（名字或 id），首档「跟随」
+（设置页「默认（VS Code 深色）」/ 会话「跟随全局」），其余按深色/浅色分组；
+行 = 底色「Aa」小样 + 名字 + 铺在底色上的 16 色小条 + 选中勾。
+点选即生效（移动端弹层惯例，同字号滑杆），弹层不收起；会话里弹层上方露出的终端实时换色。
 
 ### 7.5 ui 层组件清单（自绘 / 包 Flutter 基件）
 
@@ -1221,8 +1252,8 @@ Cupertino 单点映射；绿色专用于「已连接/成功」状态语义；终
   组件（7.5 表）。shell（FloatingDock / 侧栏 / AppPage 页头）同样分支。
 - 经典体系不依赖 `liquid_glass_widgets` 渲染路径；玻璃初始化/预热仅在玻璃体系启用时执行。
 
-**不随体系变化**：布局 / 导航 / 手势语义、字号阶、间距阶、图标单点映射、终端恒深色与
-ANSI 调色板、KeyBar、品牌资产位。
+**不随体系变化**：布局 / 导航 / 手势语义、字号阶、间距阶、图标单点映射、终端默认恒深与
+默认 ANSI 调色板（可选配色方案两体系同表，7.4）、KeyBar、品牌资产位。
 
 **实现顺序建议**：token 超集 → AppVisualStyle 注入与设置键 → ui 件经典分支 →
 shell/dock 分支 → 设置页「视觉风格」行（含 l10n）→ Gallery 加体系维度 → 双端 × 双体系走查。

@@ -7,14 +7,17 @@ import 'package:xterm/xterm.dart';
 
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
+import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/key_bar.dart';
 import '../../ui/sheet.dart';
+import '../../ui/terminal_schemes.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
 import '../sessions/hostkey_dialog.dart';
+import '../settings/terminal_scheme_sheet.dart';
 
 /// 终端页控制器：会话状态机的视图侧（§5.3 / §5.4）。
 /// 会话全局存活，页面只是视图；重开页面回放 backlog（§4.3）。
@@ -36,6 +39,14 @@ class TerminalController extends GetxController {
 
   SettingsController get settings => Get.find<SettingsController>();
   SessionsController get sessions => Get.find<SessionsController>();
+  HostsController get hosts => Get.find<HostsController>();
+
+  /// 这条会话现在生效的配色：主机挑的优先，没挑跟全局，全局也没挑是默认档
+  /// （null → VS Code Dark+ 恒深，桌面端 AnsiPalette::for_host 同一条链）。
+  /// 视图在 Obx 里读它前须先订阅 entry.hostRevision 与 settings.terminalScheme。
+  TerminalScheme? get scheme =>
+      TerminalSchemes.find(entry.host.terminalScheme) ??
+      TerminalSchemes.find(settings.terminalScheme.value);
 
   bool get hasSavedCreds =>
       !entry.host.promptEveryTime &&
@@ -227,6 +238,30 @@ class TerminalController extends GetxController {
           ],
         ),
       ),
+    );
+  }
+
+  /// 会话内换配色（桌面端 save_terminal_scheme 同语义）：先本会话生效，
+  /// 再写回这台主机（hosts.terminal_scheme）；落库失败只报一声，颜色已经换了。
+  Future<void> setTerminalScheme(String id) async {
+    final normalized = TerminalSchemes.find(id)?.id ?? '';
+    if (normalized == entry.host.terminalScheme) return;
+    final updated = entry.host.copyWith(terminalScheme: normalized);
+    entry.host = updated;
+    entry.hostRevision.value++;
+    try {
+      await hosts.updateHost(updated);
+    } catch (_) {
+      AppToast.error('scheme.saveFailed'.tr);
+    }
+  }
+
+  void showSchemeSheet(BuildContext context) {
+    showTerminalSchemeSheet(
+      context,
+      selected: entry.host.terminalScheme,
+      followLabel: 'scheme.followGlobal'.tr,
+      onSelected: setTerminalScheme,
     );
   }
 

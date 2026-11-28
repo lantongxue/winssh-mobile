@@ -15,8 +15,10 @@ import '../../ui/select.dart';
 import '../../ui/sheet.dart';
 import '../../ui/surface.dart';
 import '../../ui/style.dart';
+import '../../ui/terminal_schemes.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
+import 'terminal_scheme_sheet.dart';
 
 /// 设置页（§5.8）：统一分组样式（ui 层自绘，非平台原生分组控件）。
 class SettingsPage extends StatelessWidget {
@@ -131,6 +133,27 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => _fontSizeSheet(context, s),
                 ),
               ),
+              Obx(() {
+                final scheme = TerminalSchemes.find(s.terminalScheme.value);
+                return AppListItem(
+                  leading: const AppIcon(AppIcons.palette),
+                  title: 'settings.scheme'.tr,
+                  trailing: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      scheme?.name ?? 'scheme.defaultShort'.tr,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  onTap: () => showTerminalSchemeSheet(
+                    context,
+                    selected: s.terminalScheme.value,
+                    followLabel: 'scheme.followDefault'.tr,
+                    onSelected: s.setTerminalScheme,
+                  ),
+                );
+              }),
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Obx(

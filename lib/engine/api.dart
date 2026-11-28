@@ -31,6 +31,7 @@ class HostRow {
     this.tags = const [],
     this.sortOrder = 0,
     this.favorites = '',
+    this.terminalScheme = '',
     this.passthrough = const {},
   });
 
@@ -58,6 +59,9 @@ class HostRow {
   final int sortOrder;
   final String favorites;
 
+  /// 终端配色方案 id（hosts.terminal_scheme，桌面端同列）：空串 = 跟随全局。
+  final String terminalScheme;
+
   /// forwards/proxy/各 *_settings 等未解析列，原样保留。
   final Map<String, String> passthrough;
 
@@ -84,6 +88,7 @@ class HostRow {
     List<String>? tags,
     int? sortOrder,
     String? favorites,
+    String? terminalScheme,
     Map<String, String>? passthrough,
   }) {
     return HostRow(
@@ -103,6 +108,7 @@ class HostRow {
       tags: tags ?? this.tags,
       sortOrder: sortOrder ?? this.sortOrder,
       favorites: favorites ?? this.favorites,
+      terminalScheme: terminalScheme ?? this.terminalScheme,
       passthrough: passthrough ?? this.passthrough,
     );
   }
@@ -127,6 +133,7 @@ class HostRow {
       keyPassphrase: keyPassphrase,
       tags: tags,
       favorites: decodeFavorites(favorites),
+      terminalScheme: terminalScheme,
       passthrough: passthrough,
     );
   }
@@ -149,6 +156,7 @@ class HostRow {
       tags: r.tags,
       sortOrder: r.sortOrder,
       favorites: encodeFavorites(r.favorites),
+      terminalScheme: r.terminalScheme,
       passthrough: r.passthrough,
     );
   }

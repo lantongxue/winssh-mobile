@@ -12,7 +12,10 @@ class SessionEntry {
   SessionEntry({required this.host, required this.session})
     : createdAt = DateTime.now();
 
-  final HostRow host;
+  /// 连接时的主机快照。会话内改主机级偏好（如终端配色）时整份替换，
+  /// 并递增 [hostRevision] 通知视图（桌面端会话面板同语义：先本会话生效再落库）。
+  HostRow host;
+  final hostRevision = 0.obs;
   final SshSessionApi session;
   final DateTime createdAt;
 

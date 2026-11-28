@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../engine/api.dart';
 import '../ui/style.dart';
+import '../ui/terminal_schemes.dart';
 
 /// 全局设置（§5.8）。键名沿用桌面端 + app.* 前缀（§6.2）。
 class SettingsController extends GetxController {
@@ -13,6 +14,9 @@ class SettingsController extends GetxController {
   /// 实例注入前即可 Obx 监听重建主题；load()/setVisualStyle 更新它。
   /// 无存储键 → classic（默认）。
   static final visualStyle = VisualStyle.classic.obs;
+
+  /// 全局终端配色（桌面端同键同语义：存方案 id 一个词，空串 = 默认档）。
+  static const String kTerminalScheme = 'terminal.scheme';
   static const String kTerminalFontSize = 'app.terminal_font_size';
   static const String kScrollback = 'app.scrollback';
   static const String kBellHaptics = 'app.bell_haptics';
@@ -22,6 +26,7 @@ class SettingsController extends GetxController {
   static const String kSidebarCollapsed = 'app.sidebar_collapsed';
 
   final themeMode = ThemeMode.system.obs;
+  final terminalScheme = ''.obs;
   final terminalFontSize = 13.0.obs;
   final scrollback = 1000.obs;
   final bellHaptics = true.obs;
@@ -48,6 +53,9 @@ class SettingsController extends GetxController {
       'glass' => VisualStyle.glass,
       _ => VisualStyle.classic,
     };
+    terminalScheme.value = TerminalSchemes.decode(
+      await _api.get(kTerminalScheme) ?? '',
+    );
     terminalFontSize.value =
         (double.tryParse(await _api.get(kTerminalFontSize) ?? '') ?? 13).clamp(
           10,
@@ -72,6 +80,13 @@ class SettingsController extends GetxController {
   void setVisualStyle(VisualStyle style) {
     visualStyle.value = style;
     _api.set(kVisualStyle, style.name);
+  }
+
+  /// 换全局终端配色：即时生效 + 持久化。认不出的 id 一律当默认档（空串），
+  /// 与桌面端 set_global 同语义。
+  void setTerminalScheme(String id) {
+    terminalScheme.value = TerminalSchemes.find(id)?.id ?? '';
+    _api.set(kTerminalScheme, terminalScheme.value);
   }
 
   void setTerminalFontSize(double value) {

@@ -47,8 +47,12 @@
   未经评审不写实现代码。
 - 颜色/圆角/间距只允许出现在主题 token；页面一律引用 token，不写字面值。
 - 图标一律经 `AppIcons` 名字 → `ui/icon.dart` 单点映射 Cupertino 图标
-  （禁止字符/emoji 当图标）；终端 ANSI 16 色固定采用 VS Code 调色板，
-  终端面两种外观下恒深色。
+  （禁止字符/emoji 当图标）；终端默认档 ANSI 16 色采用 VS Code Dark+ 调色板，
+  终端面两种外观下默认恒深色。**终端配色方案可切换**（2026-11-28 移植桌面端）：
+  方案表与桌面端同一份 alacritty 主题（`third_party/alacritty_themes/` →
+  `tool/gen_terminal_schemes.dart` 生成静态表），设置页落全局键 `terminal.scheme`、
+  会话内落主机列 `hosts.terminal_scheme`（空串语义见 design §7.4）；
+  挑定方案后终端整面随方案底色，浅色方案同样生效。
 - 玻璃体系：Glass 组件不注入自定义 color/shape/textStyle 覆盖——一律库默认
   （accent = Cupertino 系统蓝，开关 ON = 系统绿）；solid 内容面为库推荐用法。
   经典体系：ui 层自绘 M3 solid 组件，token 驱动（design §7.5）；开关 ON = primary。
