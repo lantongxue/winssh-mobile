@@ -15,6 +15,7 @@
 /// 不复用 Rust 代码、不引加密原生依赖——纯 pointycastle Dart 实现。
 library;
 
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -210,9 +211,11 @@ bool isBackupEncrypted(Uint8List payload) {
 
 /// PBKDF2-HMAC-SHA256 派生 32B 密钥。
 ///
-/// 与桌面端 `pbkdf2_hmac::<Sha256>(password, salt, 100_000, &mut key)` 一致。
+/// 与桌面端 `pbkdf2_hmac::<Sha256>(password.as_bytes(), salt, 100_000, &mut key)`
+/// 一致：密码必须先按 UTF-8 编码。用 `codeUnits`（UTF-16 码元）会把中文等
+/// 非 ASCII 密码编错字节，和桌面端互相解不开。
 Uint8List _deriveKey(String password, Uint8List salt) {
-  final pwBytes = Uint8List.fromList(password.codeUnits);
+  final pwBytes = Uint8List.fromList(utf8.encode(password));
   final params = PBKDF2KeyDerivator(HMac.withDigest(SHA256Digest()))
     ..init(Pbkdf2Parameters(salt, pbkdf2Rounds, 32));
   return params.process(pwBytes);

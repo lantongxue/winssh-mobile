@@ -8,19 +8,68 @@
 /// - 回前台/到期触发：开启且间隔已满才跑。
 ///
 /// 不复用 Rust 代码；WebDAV 走 `webdav_store.dart`，S3 走 `s3_store.dart`。
+library;
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:webdav_client_plus/webdav_client_plus.dart';
 
 import 'api.dart';
 import '../db/database.dart';
-import '../db/wspbak.dart';
 import 'backup_api.dart';
 import 's3_store.dart';
 import 'webdav_store.dart';
+
+/// 远端文件名看着像不像本产品写上去的备份副本（与桌面端
+/// `is_backup_filename` 同口径）。
+///
+/// 远端目录不保证只有我们在用：列清单、清理旧副本、删副本三处都先过这一关，
+/// 免得动到别人的文件。带路径分隔符的一律不认：副本一律平铺在 root 下。
+bool isBackupFilename(String name) {
+  if (name.contains('/') || name.contains('\\')) return false;
+  if (!name.startsWith('winssh_backup_')) return false;
+  return name.endsWith('.wspbak') || name.endsWith('.db');
+}
+
+/// 从副本文件名解析时间戳（`YYYY-MM-DD HH:MM:SS`），解析不出返回 null。
+///
+/// 与桌面端 `list_backups` 同口径：展示时间取文件名里写死的备份时刻，
+/// 不取服务端的 mtime（同步盘改写 mtime 的情况太多）。
+String? backupTimestampOf(String name) {
+  if (!isBackupFilename(name)) return null;
+  var ts = name.substring('winssh_backup_'.length);
+  if (ts.endsWith('.wspbak')) {
+    ts = ts.substring(0, ts.length - '.wspbak'.length);
+  } else if (ts.endsWith('.db')) {
+    ts = ts.substring(0, ts.length - '.db'.length);
+  }
+  final match = RegExp(r'^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$')
+      .firstMatch(ts);
+  if (match == null) return null;
+  int part(int group) => int.parse(match[group]!);
+  final year = part(1);
+  final month = part(2);
+  final day = part(3);
+  final hour = part(4);
+  final minute = part(5);
+  final second = part(6);
+  // 校验月/日/时/分/秒都是真实值（20261332_250000、2 月 30 日之类不算，
+  // DateTime 构造器会把这些归一化成别的时刻，必须回读比对）。
+  final parsed = DateTime(year, month, day, hour, minute, second);
+  if (parsed.year != year ||
+      parsed.month != month ||
+      parsed.day != day ||
+      parsed.hour != hour ||
+      parsed.minute != minute ||
+      parsed.second != second) {
+    return null;
+  }
+  return '${match[1]}-${match[2]}-${match[3]} '
+      '${match[4]}:${match[5]}:${match[6]}';
+}
 
 class DartBackupSyncApi implements BackupSyncApi {
   DartBackupSyncApi(this._dbService, this._dbPath, {String? tempDir})
@@ -80,9 +129,9 @@ class DartBackupSyncApi implements BackupSyncApi {
     try {
       // WebDAV 需要先确保目录存在；S3 的 list 即可验证连通性
       if (store is _WebdavBackupStore) {
-        await store._store.ensureRoot();
+        await _remote('连接测试失败：无法创建备份目录', store._store.ensureRoot);
       }
-      await store.listFiles();
+      await _remote('连接测试失败：无法访问或列出存储目录', store.listFiles);
     } finally {
       store.close();
     }
@@ -101,7 +150,12 @@ class DartBackupSyncApi implements BackupSyncApi {
     );
 
     // 2. 读取导出的 .wspbak 字节
-    final payload = Uint8List.fromList(await File(export.path).readAsBytes());
+    final Uint8List payload;
+    try {
+      payload = Uint8List.fromList(await File(export.path).readAsBytes());
+    } on FileSystemException catch (e) {
+      throw EngineException('读取备份文件失败: ${e.message}');
+    }
 
     // 3. 生成副本文件名
     final fileName = _backupFileName();
@@ -110,12 +164,15 @@ class DartBackupSyncApi implements BackupSyncApi {
     final store = _openStore(config);
     try {
       if (store is _WebdavBackupStore) {
-        await store._store.ensureRoot();
+        await _remote('无法创建云端备份目录', store._store.ensureRoot);
       }
-      await store.writeFile(fileName, payload);
+      await _remote('上传备份文件到云端存储失败', () => store.writeFile(fileName, payload));
 
-      // 5. 保留策略清理（只删超过 retentionCount 的最老副本）
-      await _pruneOldBackups(store, config.retentionCount);
+      // 5. 保留策略清理（只删超过 retentionCount 的最老副本）。
+      //    与桌面端一致：上传已经成功，清理失败不把这次备份判成失败。
+      try {
+        await _pruneOldBackups(store, config.retentionCount);
+      } catch (_) {}
     } finally {
       store.close();
     }
@@ -141,17 +198,22 @@ class DartBackupSyncApi implements BackupSyncApi {
   Future<List<BackupRemoteFile>> list(BackupConfig config) async {
     final store = _openStore(config);
     try {
-      final files = await store.listFiles();
-      return files
-          .where((f) => f.name.endsWith('.wspbak'))
-          .map(
-            (f) => BackupRemoteFile(
-              name: f.name,
-              size: f.size,
-              updatedAt: f.updatedAt,
-            ),
-          )
-          .toList();
+      final files = await _remote('获取远端备份列表失败', store.listFiles);
+      final backups =
+          files
+              .where((f) => isBackupFilename(f.name))
+              .map(
+                (f) => BackupRemoteFile(
+                  name: f.name,
+                  size: f.size,
+                  // 时间取文件名里的备份时刻（桌面端同口径）；解析不出才退服务端时间。
+                  updatedAt: backupTimestampOf(f.name) ?? f.updatedAt,
+                ),
+              )
+              .toList()
+            // 文件名含时间戳：降序 = 最新在前（桌面端同口径）。
+            ..sort((a, b) => b.name.compareTo(a.name));
+      return backups;
     } finally {
       store.close();
     }
@@ -167,24 +229,32 @@ class DartBackupSyncApi implements BackupSyncApi {
   }) async {
     final store = _openStore(config);
     final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    // 临时文件名自己生成，不拿远端文件名拼本地路径：远端名可能带 `../`
+    // 或撞上导出中的同名临时文件。
+    final tmpPath =
+        '$tempDir/winssh_restore_'
+        '${DateTime.now().microsecondsSinceEpoch}.wspbak';
 
     try {
       // 1. 下载远端副本
-      final payload = await store.readFile(name);
+      final payload = await _remote('下载远端备份文件失败', () => store.readFile(name));
 
       // 2. 写临时文件
-      final tmpPath = '$tempDir/$name';
-      await File(tmpPath).writeAsBytes(payload);
+      try {
+        await File(tmpPath).writeAsBytes(payload, flush: true);
+      } on FileSystemException catch (e) {
+        throw EngineException('写入临时备份文件失败: ${e.message}');
+      }
 
-      // 3. 复用 BackupApi 恢复
+      // 3. 复用 BackupApi 恢复（解密、校验、换库都由它负责）
       final backupApi = DartBackupApi(_dbService, _dbPath, tempDir: tempDir);
       await backupApi.restore(tmpPath, password: password);
-
-      // 4. 清理临时文件
-      try {
-        await File(tmpPath).delete();
-      } catch (_) {}
     } finally {
+      // 4. 清理临时文件（失败也删，不留残包）
+      try {
+        final tmp = File(tmpPath);
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
       store.close();
     }
   }
@@ -193,9 +263,13 @@ class DartBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<void> delete(BackupConfig config, String name) async {
+    // 与桌面端同：只删认得出的备份副本，避免把任意路径递进来误删别的东西。
+    if (!isBackupFilename(name)) {
+      throw EngineException('拒绝删除非备份文件：$name');
+    }
     final store = _openStore(config);
     try {
-      await store.deleteFile(name);
+      await _remote('删除远端备份文件失败', () => store.deleteFile(name));
     } finally {
       store.close();
     }
@@ -221,17 +295,50 @@ class DartBackupSyncApi implements BackupSyncApi {
       await backupNow(config);
       return true;
     } on Exception catch (e) {
-      // 失败状态写进配置（不打断 UI）
-      final updated = config.copyWith(
-        lastBackupAt: _nowTimestamp(),
-        lastBackupStatus: '失败: $e',
-      );
+      // 失败状态写进配置（不打断 UI）。last_backup_at 保持上次成功时刻
+      // （桌面端同语义）：失败若把它顶成「现在」，下次重试要再等满一个间隔。
+      final updated = config.copyWith(lastBackupStatus: '失败: $e');
       await configSet(updated);
       return false;
     }
   }
 
   // ── 内部 ──────────────────────────────────────────────────
+
+  /// 远端动作的错误统一成 [EngineException]：UI 的密码重试/内联提示只认
+  /// 引擎文案，原始 `WebdavException` / `DioException` / `S3Exception` 漏出去
+  /// 会落进兜底的「备份同步操作失败」，用户看不到真正原因。
+  Future<T> _remote<T>(String context, Future<T> Function() action) async {
+    try {
+      return await action();
+    } on EngineException {
+      rethrow;
+    } on WebdavException catch (e) {
+      final status = e.statusCode == null ? '' : ' (HTTP ${e.statusCode})';
+      throw EngineException('$context$status: ${e.message}');
+    } on DioException catch (e) {
+      // 网络层错误翻成人话：Dio 原文是一长串英文解释，不适合直接 toast。
+      final message = switch (e.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.transformTimeout => '请求超时',
+        DioExceptionType.connectionError => '无法连接服务器',
+        DioExceptionType.badCertificate => '服务器证书校验失败',
+        DioExceptionType.cancel => '请求已取消',
+        _ =>
+          (e.message?.trim().isNotEmpty ?? false)
+              ? e.message!.trim()
+              : e.type.name,
+      };
+      throw EngineException('$context: $message');
+    } on S3Exception catch (e) {
+      final status = e.statusCode == 0 ? '' : ' (HTTP ${e.statusCode})';
+      throw EngineException('$context$status: ${e.message}');
+    } on Exception catch (e) {
+      throw EngineException('$context: $e');
+    }
+  }
 
   /// 根据配置装出备份落点（统一接口）。
   _BackupStore _openStore(BackupConfig config) {
@@ -241,34 +348,46 @@ class DartBackupSyncApi implements BackupSyncApi {
         if (endpoint.isEmpty) {
           throw const EngineException('WebDAV 服务器地址不能为空');
         }
-        return _WebdavBackupStore(
-          WebdavStore(
-            endpoint: endpoint,
-            root: config.webdav.root.trim(),
-            username: config.webdav.username.trim(),
-            password: config.webdav.password.trim(),
-          ),
-        );
+        try {
+          return _WebdavBackupStore(
+            WebdavStore(
+              endpoint: endpoint,
+              root: config.webdav.root.trim(),
+              username: config.webdav.username.trim(),
+              password: config.webdav.password.trim(),
+            ),
+          );
+        } on EngineException {
+          rethrow;
+        } on Exception catch (e) {
+          throw EngineException('构建 WebDAV 客户端失败: $e');
+        }
       case BackupProtocol.s3:
         final bucket = config.s3.bucket.trim();
         if (bucket.isEmpty) {
           throw const EngineException('S3 存储桶名称 (Bucket) 不能为空');
         }
-        return _S3BackupStore(
-          S3Store(
-            endpoint: config.s3.endpoint.trim().isEmpty
-                ? 'https://s3.amazonaws.com'
-                : config.s3.endpoint.trim(),
-            region: config.s3.region.trim().isEmpty
-                ? 'us-east-1'
-                : config.s3.region.trim(),
-            bucket: bucket,
-            root: config.s3.root.trim().trimAll('/'),
-            accessKeyId: config.s3.accessKeyId.trim(),
-            secretAccessKey: config.s3.secretAccessKey.trim(),
-            pathStyle: config.s3.pathStyle,
-          ),
-        );
+        try {
+          return _S3BackupStore(
+            S3Store(
+              endpoint: config.s3.endpoint.trim().isEmpty
+                  ? 'https://s3.amazonaws.com'
+                  : config.s3.endpoint.trim(),
+              region: config.s3.region.trim().isEmpty
+                  ? 'us-east-1'
+                  : config.s3.region.trim(),
+              bucket: bucket,
+              root: config.s3.root.trim().trimAll('/'),
+              accessKeyId: config.s3.accessKeyId.trim(),
+              secretAccessKey: config.s3.secretAccessKey.trim(),
+              pathStyle: config.s3.pathStyle,
+            ),
+          );
+        } on EngineException {
+          rethrow;
+        } on Exception catch (e) {
+          throw EngineException('构建 S3 存储客户端失败: $e');
+        }
     }
   }
 
@@ -276,10 +395,11 @@ class DartBackupSyncApi implements BackupSyncApi {
   Future<void> _pruneOldBackups(_BackupStore store, int keepCount) async {
     if (keepCount <= 0) return;
 
-    final files = await store.listFiles();
+    final files = await _remote('获取远端备份列表失败', store.listFiles);
 
-    // 只看 .wspbak 文件，按文件名降序（文件名含时间戳，降序 = 最新在前）
-    final backups = files.where((f) => f.name.endsWith('.wspbak')).toList()
+    // 只动认得出的备份副本（桌面端同口径），按文件名降序
+    // （文件名含时间戳，降序 = 最新在前）
+    final backups = files.where((f) => isBackupFilename(f.name)).toList()
       ..sort((a, b) => b.name.compareTo(a.name));
 
     if (backups.length <= keepCount) return;

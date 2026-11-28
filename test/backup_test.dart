@@ -13,7 +13,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart';
 import 'package:winssh/db/database.dart';
 import 'package:winssh/db/host_record.dart';
 import 'package:winssh/db/host_repository.dart';
@@ -215,6 +214,31 @@ void main() {
 
       expect(decrypted, rawDb);
     });
+
+    test('非 ASCII 密码按 UTF-8 派生密钥（与桌面端互解）', () {
+      // 夹具由桌面端同款算法生成（Rust pbkdf2_hmac::<Sha256> +
+      // aes_gcm::Aes256Gcm）：password='备份口令-2026'，salt=0..15，
+      // nonce=0..11，明文以 SQLite 魔数开头。桌面端 `password.as_bytes()`
+      // 是 UTF-8；Dart 侧用 codeUnits（UTF-16）会解不开。
+      final payload = Uint8List.fromList(
+        base64Decode(
+          'V1NQQkFLAQEAAQIDBAUGBwgJCgsMDQ4PAAECAwQFBgcICQoL+N4ARZXekaoI'
+          'NtZbGBZGbeCxeuvBQ2P/7XhjwGvjnJU0XK+xE1eY4qrQNOiIG/Mw6S6vWNo=',
+        ),
+      );
+      final expected = Uint8List.fromList(
+        base64Decode('U1FMaXRlIGZvcm1hdCAzAHdpbnNzaC1pbnRlcm9wLeS4reaWhw=='),
+      );
+
+      expect(decryptBackup(payload, '备份口令-2026'), expected);
+    });
+
+    test('非 ASCII 密码加密→解密往返一致', () {
+      final rawDb = Uint8List.fromList(List.generate(256, (i) => i));
+      final payload = encryptBackup(rawDb, '中文密码🔑');
+
+      expect(decryptBackup(payload, '中文密码🔑'), rawDb);
+    });
   });
 
   // ════════════════════════════════════════════════════════════════
@@ -321,9 +345,106 @@ void main() {
     test('inspect 加密备份不给密码报错', () async {
       final result = await backupApi.export(password: 'secret');
 
+      // 引擎边界统一成 EngineException：UI 的密码重试分支只认它。
       expect(
         () => backupApi.inspect(result.path),
-        throwsA(isA<FormatException>()),
+        throwsA(isA<EngineException>()),
+      );
+    });
+
+    test('inspect 错口令抛 EngineException（UI 可内联重试）', () async {
+      final result = await backupApi.export(password: 'secret');
+
+      await expectLater(
+        backupApi.inspect(result.path, password: 'wrong'),
+        throwsA(
+          isA<EngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('解密失败'),
+          ),
+        ),
+      );
+    });
+
+    test('inspect 非 SQLite 载荷抛 EngineException', () async {
+      final bogusPath = '${tempDir.path}/bogus_inspect.wspbak';
+      File(bogusPath).writeAsBytesSync([
+        ...backupMagic,
+        backupVersion,
+        flagRaw,
+        ...List.generate(64, (i) => i),
+      ]);
+
+      await expectLater(
+        backupApi.inspect(bogusPath),
+        throwsA(isA<EngineException>()),
+      );
+    });
+
+    test('restore 错口令抛 EngineException 且主库不受影响', () async {
+      final result = await backupApi.export(password: 'right');
+
+      final hosts = HostRepository(dbService.db);
+      hosts.insert(
+        HostRecord(id: 'h3', name: 'Keep Me', user: 't', hostname: '1.1.1.1'),
+      );
+      expect(hosts.list().length, 3);
+
+      await expectLater(
+        backupApi.restore(result.path, password: 'wrong'),
+        throwsA(isA<EngineException>()),
+      );
+      // 解密失败发生在碰主库之前：连接仍可用，数据原样。
+      expect(HostRepository(dbService.db).list().length, 3);
+    });
+
+    test('restore 文件不存在抛 EngineException', () async {
+      await expectLater(
+        backupApi.restore('${tempDir.path}/nope.wspbak'),
+        throwsA(isA<EngineException>()),
+      );
+      expect(HostRepository(dbService.db).list().length, 2);
+    });
+
+    test('restore 非 SQLite 载荷拒绝且主库不受影响', () async {
+      // 合法 WSPBAK 裸容器，但内容是垃圾——桌面端同样拒绝。
+      final bogusPath = '${tempDir.path}/bogus_restore.wspbak';
+      File(bogusPath).writeAsBytesSync([
+        ...backupMagic,
+        backupVersion,
+        flagRaw,
+        ...List.generate(128, (i) => i),
+      ]);
+
+      await expectLater(
+        backupApi.restore(bogusPath),
+        throwsA(isA<EngineException>()),
+      );
+      expect(HostRepository(dbService.db).list().length, 2);
+    });
+
+    test('restore 损坏数据库校验失败且主库不受影响（仍可用）', () async {
+      // 有 SQLite 魔数、但内部是垃圾：通过格式校验，倒在待恢复库校验上。
+      final corrupt = Uint8List.fromList([
+        ...sqliteMagic,
+        ...List.generate(512, (i) => (i * 37) % 256),
+      ]);
+      final payload = encryptBackup(corrupt, null);
+      final corruptPath = '${tempDir.path}/corrupt_db.wspbak';
+      File(corruptPath).writeAsBytesSync(payload);
+
+      await expectLater(
+        backupApi.restore(corruptPath),
+        throwsA(isA<EngineException>()),
+      );
+      // 待恢复文件校验失败不动主库；连接必须还能用。
+      expect(HostRepository(dbService.db).list().length, 2);
+      expect(
+        Directory(tempDir.path)
+            .listSync()
+            .where((f) => f.path.contains('.restored_')),
+        isEmpty,
       );
     });
 
@@ -571,6 +692,50 @@ void main() {
       // 配置不应被更新（失败时不写成功状态）
       final config = await syncApi.configGet();
       expect(config.lastBackupStatus, isNull);
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════
+  // 远端副本文件名（与桌面端 is_backup_filename / list_backups 同口径）
+  // ════════════════════════════════════════════════════════════════
+
+  group('远端副本文件名', () {
+    test('isBackupFilename 只认本产品的平铺副本', () {
+      expect(isBackupFilename('winssh_backup_20261127_141046.wspbak'), true);
+      expect(isBackupFilename('winssh_backup_20261127_141046.db'), true);
+      // 别家的文件、带路径的、前缀不对的都不认。
+      expect(isBackupFilename('other.wspbak'), false);
+      expect(isBackupFilename('winssh_backup_20261127_141046.txt'), false);
+      // 桌面端只校验前缀/后缀（早期版本可能留下解不出时间的名字），
+      // 这类仍算我们的副本，只是展示时间退回服务端时间。
+      expect(isBackupFilename('winssh_backup_x.wspbak'), true);
+      expect(backupTimestampOf('winssh_backup_x.wspbak'), isNull);
+      expect(isBackupFilename('winssh_backup_../x.wspbak'), false);
+      expect(
+        isBackupFilename('dir/winssh_backup_20261127_141046.wspbak'),
+        false,
+      );
+      expect(
+        isBackupFilename(r'dir\winssh_backup_20261127_141046.wspbak'),
+        false,
+      );
+    });
+
+    test('backupTimestampOf 从文件名解析展示时间', () {
+      expect(
+        backupTimestampOf('winssh_backup_20261127_141046.wspbak'),
+        '2026-11-27 14:10:46',
+      );
+      expect(
+        backupTimestampOf('winssh_backup_20261127_141046.db'),
+        '2026-11-27 14:10:46',
+      );
+      // 不存在的日期/时间不硬编。
+      expect(backupTimestampOf('winssh_backup_20261327_141046.wspbak'), isNull);
+      expect(backupTimestampOf('winssh_backup_20260230_141046.wspbak'), isNull);
+      expect(backupTimestampOf('winssh_backup_20261127_251046.wspbak'), isNull);
+      expect(backupTimestampOf('winssh_backup_20261127_140061.wspbak'), isNull);
+      expect(backupTimestampOf('other.wspbak'), isNull);
     });
   });
 

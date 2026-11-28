@@ -132,13 +132,20 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   /// 整库恢复后刷新内存态：主机列表/收藏与全局设置（主题、终端字号等）都来自库。
+  ///
+  /// 恢复本身已经成功、新库也已接上；这里只是刷新页面内存态，
+  /// 失败不该反过来报「恢复失败」（重进页面会重新读）。
   Future<void> _reloadAfterRestore() async {
-    if (Get.isRegistered<HostsController>()) {
-      await Get.find<HostsController>().load();
-    }
-    if (Get.isRegistered<SettingsController>()) {
-      await Get.find<SettingsController>().load();
-    }
+    try {
+      if (Get.isRegistered<HostsController>()) {
+        await Get.find<HostsController>().load();
+      }
+    } catch (_) {}
+    try {
+      if (Get.isRegistered<SettingsController>()) {
+        await Get.find<SettingsController>().load();
+      }
+    } catch (_) {}
   }
 
   @override
