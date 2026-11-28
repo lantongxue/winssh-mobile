@@ -330,7 +330,6 @@ class _HostTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hosts = Get.find<HostsController>();
-    final t = context.tokens;
     final lastMs = hosts.lastConnectedMs(host.id);
     final address = _displayEndpoint(host);
     final detail = host.connectable
@@ -341,10 +340,6 @@ class _HostTile extends StatelessWidget {
       leading: _KindTile(kind: host.kind),
       titleWidget: Row(
         children: [
-          if (hosts.isStarred(host.id)) ...[
-            AppIcon(AppIcons.star, size: AppIconSize.sm, color: t.warning),
-            const SizedBox(width: AppSpacing.xs),
-          ],
           Flexible(
             child: Text(
               host.displayName,

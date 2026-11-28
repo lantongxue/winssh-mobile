@@ -55,7 +55,6 @@ abstract final class AppIcons {
   static const String circleAlert = 'circle-alert';
   static const String triangleAlert = 'triangle-alert';
   static const String info = 'info';
-  static const String star = 'star';
   static const String bell = 'bell';
   static const String wifi = 'wifi';
   static const String wifiOff = 'wifi-off';

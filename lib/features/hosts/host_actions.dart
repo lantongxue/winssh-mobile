@@ -17,11 +17,10 @@ String hostAuthLabel(HostRow h) {
   return 'hosts.authPassword'.tr;
 }
 
-/// 主机行长按菜单（§5.1 P1）：连接 / 仅 SFTP / 收藏 / 编辑 / 复制 / 删除。
+/// 主机行长按菜单（§5.1 P1）：连接 / 仅 SFTP / 编辑 / 复制 / 删除。
 ///
 /// 紧凑壳与平板侧栏共用，菜单内的动作语义只在这里定义一份。
 void showHostMenu(BuildContext context, HostRow h) {
-  final hosts = Get.find<HostsController>();
   final shell = Get.find<ShellController>();
   showAppMenu(context, [
     if (h.connectable)
@@ -42,17 +41,6 @@ void showHostMenu(BuildContext context, HostRow h) {
         },
       ),
     AppMenuEntry(
-      id: 'star',
-      label: hosts.isStarred(h.id) ? 'hosts.unstar'.tr : 'hosts.star'.tr,
-      icon: AppIcons.star,
-      onTap: () async {
-        await hosts.toggleStar(h.id);
-        AppToast.success(
-          hosts.isStarred(h.id) ? 'hosts.starred'.tr : 'hosts.unstarred'.tr,
-        );
-      },
-    ),
-    AppMenuEntry(
       id: 'edit',
       label: 'common.edit'.tr,
       icon: AppIcons.pencil,
@@ -63,7 +51,9 @@ void showHostMenu(BuildContext context, HostRow h) {
       label: 'hosts.duplicate'.tr,
       icon: AppIcons.copy,
       onTap: () async {
-        await hosts.create(h.copyWith(id: '', name: '${h.displayName} copy'));
+        await Get.find<HostsController>().create(
+          h.copyWith(id: '', name: '${h.displayName} copy'),
+        );
         AppToast.success('hosts.duplicated'.tr);
       },
     ),

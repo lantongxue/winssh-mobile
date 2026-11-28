@@ -12,13 +12,10 @@ import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/routes.dart';
 import 'package:winssh/shell/shell_controller.dart';
 import 'package:winssh/state/settings_controller.dart';
-import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/sessions_controller.dart';
 import 'package:winssh/ui/button.dart';
 import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
-import 'package:winssh/ui/icon.dart';
-import 'package:winssh/ui/icons.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:xterm/xterm.dart' hide TerminalController;
 
@@ -473,49 +470,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('Connected'), findsOneWidget);
-  });
-
-  // 主机收藏（§5.1）：长按菜单收藏 → 置顶 + 行内星标指示。
-  testWidgets('compact: star menu pins host to top with star indicator', (
-    tester,
-  ) async {
-    useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump(const Duration(milliseconds: 200));
-
-    final hosts = Get.find<HostsController>();
-    final alpha = await hosts.create(
-      const HostRow(
-        id: '',
-        name: 'Alpha',
-        user: 'u',
-        hostname: 'alpha.example.com',
-      ),
-    );
-    // 让 Alpha 最近连接 → 默认排在 Demo 之前。
-    await hosts.recordConnect(alpha.id);
-    await tester.pump();
-
-    // 长按 Demo → 菜单 → 收藏。
-    await tester.longPress(find.text('Demo'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Star'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    // Demo 置顶（在 Alpha 之上）且行内出现星标图标。
-    final demoY = tester.getTopLeft(find.text('Demo')).dy;
-    final alphaY = tester.getTopLeft(find.text('Alpha')).dy;
-    expect(demoY, lessThan(alphaY));
-    expect(
-      find.byWidgetPredicate((w) => w is AppIcon && w.name == AppIcons.star),
-      findsOneWidget,
-    );
-
-    // 让收藏 Toast（2200ms + 退场动画）播完，避免残留 Timer。
-    await tester.pump(const Duration(milliseconds: 2200));
-    await tester.pump(const Duration(milliseconds: 300));
   });
 
   // 设置页分组（§5.8）：行高/内边距/分隔线缩进走库默认。回归 AppListItem

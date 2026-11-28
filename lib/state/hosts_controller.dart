@@ -25,7 +25,7 @@ class HostGroupView {
 }
 
 /// 主机列表状态：按 host_groups 分组展示、搜索即时过滤、协议筛选、
-/// 组内收藏置顶/最近连接倒序（§5.1）。
+/// 组内最近连接倒序（§5.1）。
 /// 最近连接时间为 UI 元数据，存 KV（§6.1 / §5.7 P1 口径）。
 class HostsController extends GetxController {
   /// 全部分组，按 host_groups.sort_order → name 排序（引擎给出）。
@@ -41,7 +41,6 @@ class HostsController extends GetxController {
   final collapsedGroups = <int>{}.obs;
 
   final loading = false.obs;
-  final starred = <String>{}.obs;
 
   final Map<String, int> _lastConnected = {};
   SharedPreferences? _prefs;
@@ -77,7 +76,6 @@ class HostsController extends GetxController {
     for (final h in hosts) {
       _lastConnected[h.id] = _prefs!.getInt('host.last_connected.${h.id}') ?? 0;
     }
-    starred.assignAll(await _starredHostIds());
     loading.value = false;
   }
 
@@ -194,10 +192,7 @@ class HostsController extends GetxController {
 
   void _sortHosts(List<HostRow> list) {
     list.sort((a, b) {
-      // 收藏置顶（§5.1 P1），其余按最近连接倒序，再按桌面端手动顺序、名称。
-      final sa = starred.contains(a.id);
-      final sb = starred.contains(b.id);
-      if (sa != sb) return sa ? -1 : 1;
+      // 按最近连接倒序，再按桌面端手动顺序、名称。
       final la = _lastConnected[a.id] ?? 0;
       final lb = _lastConnected[b.id] ?? 0;
       if (la != lb) return lb.compareTo(la);
@@ -262,31 +257,6 @@ class HostsController extends GetxController {
     return ms == 0 ? null : ms;
   }
 
-  bool isStarred(String id) => starred.contains(id);
-
-  /// 收藏切换：App 侧元数据，存 settings app.starred_hosts（§5.1 收藏口径）。
-  Future<void> toggleStar(String id) async {
-    final ids = await _starredHostIds();
-    if (!ids.remove(id)) ids.add(id);
-    await Engine.instance.settings.set(
-      SettingsController.kStarredHosts,
-      jsonEncode(ids.toList()),
-    );
-    starred.assignAll(ids);
-  }
-
-  Future<Set<String>> _starredHostIds() async {
-    final raw = await Engine.instance.settings.get(
-      SettingsController.kStarredHosts,
-    );
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      return (jsonDecode(raw) as List).cast<String>().toSet();
-    } catch (_) {
-      return {};
-    }
-  }
-
   Future<HostRow> create(HostRow draft) async {
     final row = await _api.create(draft);
     // 「每次询问」是 App 侧元数据，不落 hosts 表；回读行不带这个标记，
@@ -322,13 +292,6 @@ class HostsController extends GetxController {
       SettingsController.kPromptHosts,
       jsonEncode(ids.toList()),
     );
-    final starredIds = await _starredHostIds();
-    if (starredIds.remove(id)) {
-      await Engine.instance.settings.set(
-        SettingsController.kStarredHosts,
-        jsonEncode(starredIds.toList()),
-      );
-    }
     await load();
   }
 

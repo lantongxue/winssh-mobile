@@ -22,7 +22,6 @@ class SettingsController extends GetxController {
   static const String kBellHaptics = 'app.bell_haptics';
   static const String kKeepaliveSecs = 'app.keepalive_secs';
   static const String kPromptHosts = 'app.prompt_hosts';
-  static const String kStarredHosts = 'app.starred_hosts';
   static const String kSidebarCollapsed = 'app.sidebar_collapsed';
 
   final themeMode = ThemeMode.system.obs;

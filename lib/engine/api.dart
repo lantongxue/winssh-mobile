@@ -756,6 +756,9 @@ abstract interface class HostsApi {
   Future<void> update(HostRow row);
   Future<void> remove(String id);
   Future<List<HostGroup>> groups();
+
+  /// 新建分组，返回带 id 的完整记录（与桌面端 host_groups 同表）。
+  Future<HostGroup> createGroup(String name);
 }
 
 abstract interface class CredentialsApi {

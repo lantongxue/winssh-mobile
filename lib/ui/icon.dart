@@ -64,7 +64,6 @@ class AppIcon extends StatelessWidget {
     AppIcons.circleAlert: CupertinoIcons.exclamationmark_circle,
     AppIcons.triangleAlert: CupertinoIcons.exclamationmark_triangle,
     AppIcons.info: CupertinoIcons.info_circle,
-    AppIcons.star: CupertinoIcons.star,
     AppIcons.bell: CupertinoIcons.bell,
     AppIcons.wifi: CupertinoIcons.wifi,
     AppIcons.wifiOff: CupertinoIcons.wifi_slash,

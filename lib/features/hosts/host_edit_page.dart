@@ -9,6 +9,7 @@ import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
+import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/segmented.dart';
@@ -36,9 +37,13 @@ class HostEditController extends GetxController {
   final saving = false.obs;
   final importing = false.obs;
 
+  /// 当前选中的分组 id（RxnInt：null = 尚未初始化；0 = 未分组）。
+  final selectedGroupId = RxnInt();
+
   HostRow? original;
 
   CredentialsApi get _credsApi => Engine.instance.credentials;
+  HostsApi get _hostsApi => Engine.instance.hosts;
 
   @override
   void onInit() {
@@ -60,6 +65,11 @@ class HostEditController extends GetxController {
           : (o.authMethod == 'key' ? 'key' : 'password');
       savePassword.value = o.password.isNotEmpty;
       rememberPassphrase.value = o.keyPassphrase.isNotEmpty;
+      selectedGroupId.value = o.groupId;
+    } else {
+      // 新建：默认选中第一个分组（通常 Default）。
+      final groups = Get.find<HostsController>().groups;
+      selectedGroupId.value = groups.isEmpty ? 1 : groups.first.id;
     }
     loadCredentials();
   }
@@ -132,6 +142,30 @@ class HostEditController extends GetxController {
     }
   }
 
+  /// 新建分组并选中。由 UI 的「新建分组」入口调用，名称校验内联。
+  Future<void> createGroup(BuildContext context) async {
+    final name = await showAppTextDialog(
+      context,
+      title: 'edit.newGroup'.tr,
+      label: 'edit.groupName'.tr,
+      hint: 'edit.groupNameHint'.tr,
+      confirmLabel: 'common.create'.tr,
+      validate: (value) {
+        if (value.isEmpty) return 'edit.groupNameEmpty'.tr;
+        final groups = Get.find<HostsController>().groups;
+        if (groups.any((g) => g.name.toLowerCase() == value.toLowerCase())) {
+          return 'edit.groupNameExists'.tr;
+        }
+        return null;
+      },
+    );
+    if (name == null) return;
+    final group = await _hostsApi.createGroup(name);
+    // 刷新 HostsController 的分组列表，让选择器立即看到新分组。
+    await Get.find<HostsController>().load();
+    selectedGroupId.value = group.id;
+  }
+
   Future<void> save(BuildContext context) async {
     if (!validate()) return;
     // 先捕获页面所在嵌套栈的 Navigator，异步落库后原栈 pop（Get.back()
@@ -146,7 +180,7 @@ class HostEditController extends GetxController {
       }
       final row = HostRow(
         id: original?.id ?? '',
-        groupId: original?.groupId ?? 1,
+        groupId: selectedGroupId.value ?? original?.groupId ?? 1,
         name: nameCtrl.text.trim(),
         user: userCtrl.text.trim(),
         hostname: hostCtrl.text.trim(),
@@ -227,6 +261,40 @@ class HostEditPage extends StatelessWidget {
             label: 'edit.name'.tr,
             hint: 'edit.nameHint'.tr,
           ),
+          const SizedBox(height: AppSpacing.lg),
+          // 分组 / 目录选择（§5.2）：下拉选已有分组 + 旁边「新建」入口。
+          Obx(() {
+            final groups = Get.find<HostsController>().groups;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppSelect<int>(
+                    label: 'edit.group'.tr,
+                    hint: 'edit.groupHint'.tr,
+                    value: c.selectedGroupId.value,
+                    options: [
+                      for (final g in groups)
+                        AppSelectOption(
+                          value: g.id,
+                          label: g.name.isEmpty
+                              ? 'hosts.ungrouped'.tr
+                              : g.name,
+                          icon: AppIcons.folder,
+                        ),
+                    ],
+                    onChanged: (v) => c.selectedGroupId.value = v,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                AppIconButton(
+                  icon: AppIcons.folderPlus,
+                  tooltip: 'edit.newGroup'.tr,
+                  onPressed: () => c.createGroup(context),
+                ),
+              ],
+            );
+          }),
           const SizedBox(height: AppSpacing.lg),
           Obx(
             () => AppTextField(

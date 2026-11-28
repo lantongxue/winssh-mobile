@@ -164,6 +164,18 @@ class _DartHostsApi implements HostsApi {
     return groupRepo.list().map(HostGroup.fromRow).toList();
   }
 
+  @override
+  Future<HostGroup> createGroup(String name) async {
+    final groupRepo = HostGroupRepository(_dbService.db);
+    // sort_order 取当前最大值 + 1，新分组排在最后（与桌面端一致）。
+    final existing = groupRepo.list();
+    final maxSort = existing.isEmpty
+        ? 0
+        : existing.map((g) => g.sortOrder).reduce((a, b) => a > b ? a : b);
+    final id = groupRepo.insert(name, sortOrder: maxSort + 1);
+    return HostGroup.fromRow(groupRepo.getById(id)!);
+  }
+
   String _generateId() {
     final ts = DateTime.now().millisecondsSinceEpoch;
     return 'h$ts';
