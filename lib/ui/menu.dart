@@ -33,10 +33,14 @@ Future<void> showAppMenu(
 ) async {
   if (entries.isEmpty) return;
   // 经典体系：M3 底部菜单（surfaceContainerLow、28 顶圆角），点选收起并触发。
+  // isScrollControlled + 滚动内容（同 ui/Sheet）：默认 9/16 高度上限会截断
+  // 长菜单（SFTP [⋯] 8 项在矮窗口溢出，bug 截图 2026-11-28）；随内容增高、
+  // 超出可用高度时内部滚动。
   if (AppStyle.isClassic(context)) {
     final t = context.tokens;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: t.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -44,33 +48,35 @@ Future<void> showAppMenu(
         ),
       ),
       builder: (sc) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final e in entries)
-              ListTile(
-                leading: e.icon == null
-                    ? null
-                    : AppIcon(
-                        e.icon!,
-                        size: 18,
-                        color: e.danger ? t.destructive : t.mutedForeground,
-                      ),
-                title: Text(
-                  e.label,
-                  style: TextStyle(
-                    color: e.danger ? t.destructive : t.foreground,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final e in entries)
+                ListTile(
+                  leading: e.icon == null
+                      ? null
+                      : AppIcon(
+                          e.icon!,
+                          size: 18,
+                          color: e.danger ? t.destructive : t.mutedForeground,
+                        ),
+                  title: Text(
+                    e.label,
+                    style: TextStyle(
+                      color: e.danger ? t.destructive : t.foreground,
+                    ),
                   ),
+                  trailing: e.checked
+                      ? AppIcon(AppIcons.check, size: 16, color: t.primary)
+                      : null,
+                  onTap: () {
+                    Navigator.of(sc).pop();
+                    e.onTap?.call();
+                  },
                 ),
-                trailing: e.checked
-                    ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-                    : null,
-                onTap: () {
-                  Navigator.of(sc).pop();
-                  e.onTap?.call();
-                },
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
