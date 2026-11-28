@@ -77,6 +77,7 @@ SFTP、下载、`.wspbak` 导出导入）。该结果随 Rust 引擎移除而失
 2. hostkey 对话框 build 期间弹出崩溃 → 初始挑战延到 `addPostFrameCallback`（+ `isClosed` 守卫）。
 3. 认证失败无反馈（state auth→auth 不变）→ `_StateOverlay` 独立 Obx 订阅挑战值。
 
-`integration_test/device_walkthrough*.dart` 保留为 Dart 引擎 M0 自动走查入口（当前对内存占位
-引擎无法跑真实协议分支，待引擎接入复跑）。走查经验（live binding 有界 pump、终端
-`buffer.getText()`、懒列表 `scrollUntilVisible`、popup menu 入场 IgnorePointer 等）仍适用。
+`integration_test/device_walkthrough*.dart` 保留为 Dart 引擎 M0 自动走查入口。真实 Dart 引擎已接入，
+协议层已由 `test/ssh_integration_test.dart`（本地 Docker sshd 夹具）覆盖；真机走查待复跑。
+走查经验（live binding 有界 pump、终端 `buffer.getText()`、懒列表 `scrollUntilVisible`、
+popup menu 入场 IgnorePointer 等）仍适用。

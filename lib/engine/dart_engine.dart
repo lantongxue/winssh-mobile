@@ -1,11 +1,9 @@
-/// Dart 引擎聚合实现：基于 sqlite3 的真实数据层 + 已实现的
-/// `DartBackupApi` / `DartBackupSyncApi`（design §3.5 / §6.5）。
+/// Dart 引擎聚合实现：全真实实现（design §3.5 / §6.5）。
 ///
-/// hosts / credentials / trusted_hosts / settings 走磁盘 SQLite（与桌面端
-/// 同一 schema，§6.2），备份走真实的 `.wspbak` 导出/导入/恢复。
-///
-/// SSH / SFTP / Transfers 委托给占位实现（dartssh2 接入是独立里程碑），
-/// 数据持久化已先行落地——用户添加的主机会落盘、备份能导出/导入。
+/// - hosts / credentials / trusted_hosts / settings：磁盘 SQLite（与桌面端
+///   同一 schema，§6.2）；
+/// - SSH / SFTP / Transfers：dartssh2（§3.3–3.5）；
+/// - 备份：真实的 `.wspbak` 导出/导入/恢复；WebDAV/S3 同步。
 library;
 
 // ignore_for_file: prefer_initializing_formals
@@ -14,20 +12,24 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:dartssh2/dartssh2.dart' as ssh2;
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
 import 'backup_api.dart';
 import 'backup_sync_api.dart';
 import 'file_store_base.dart';
+import 'sftp/dart_sftp_api.dart';
+import 'ssh/dart_ssh_api.dart';
 import 'stub_engine.dart';
+import 'transfers/dart_transfers_api.dart';
 import '../db/database.dart';
 import '../db/host_repository.dart';
 import '../db/repositories.dart';
 import '../db/rows.dart';
 import '../domain/enums.dart';
 
-/// 真实 Dart 引擎：SQLite 数据层 + .wspbak 备份 + 占位 SSH/SFTP/传输。
+/// 真实 Dart 引擎：SQLite 数据层 + dartssh2 SSH/SFTP/传输 + .wspbak 备份。
 ///
 /// 创建时打开（或创建）磁盘库文件，初始化 schema 与默认分组；
 /// 备份能力通过 [DartBackupApi] / [DartBackupSyncApi] 提供真实实现。
@@ -35,17 +37,18 @@ class DartEngineApi implements EngineApi {
   DartEngineApi._({
     required DatabaseService dbService,
     required String dbPath,
-    required StubEngine stub,
+    required SshApi sshApi,
+    required SftpApi sftpApi,
+    required TransfersApi transfersApi,
   }) : _dbService = dbService,
-       _dbPath = dbPath,
-       _stub = stub {
+       _dbPath = dbPath {
     hosts = _DartHostsApi(_dbService);
     credentials = _DartCredentialsApi(_dbService);
     trustedHosts = _DartTrustedHostsApi(_dbService);
     settings = _DartSettingsApi(_dbService);
-    ssh = _stub.ssh;
-    sftp = _stub.sftp;
-    transfers = _stub.transfers;
+    ssh = sshApi;
+    sftp = sftpApi;
+    transfers = transfersApi;
     backup = DartBackupApi(_dbService, _dbPath);
     backupSync = DartBackupSyncApi(_dbService, _dbPath);
   }
@@ -65,19 +68,18 @@ class DartEngineApi implements EngineApi {
     final dbService = DatabaseService.openWithFallback(dbPath);
     dbService.ensureDefaultGroup();
 
-    // 占位引擎用于 SSH/SFTP/传输（dartssh2 接入后替换）
-    final stub = StubEngine();
-
+    final sshApi = DartSshApi(dbService);
     return DartEngineApi._(
       dbService: dbService,
       dbPath: dbService.persistent ? dbPath : '',
-      stub: stub,
+      sshApi: sshApi,
+      sftpApi: DartSftpApi(sshApi),
+      transfersApi: DartTransfersApi(sshApi),
     );
   }
 
   final DatabaseService _dbService;
   final String _dbPath;
-  final StubEngine _stub;
 
   @override
   late final HostsApi hosts;
@@ -101,12 +103,19 @@ class DartEngineApi implements EngineApi {
   /// 库文件是否持久化在磁盘上（内存库时为 false）。
   bool get persistent => _dbService.persistent;
 
-  /// 供测试注入：使用指定路径的库文件。
+  /// 供测试注入：使用指定路径的库文件；协议面保持内存占位实现
+  /// （widget/单元测试不触网）。真实协议面由 [create] 提供。
   static DartEngineApi forTest({required String dbPath}) {
     final dbService = DatabaseService.openOnDisk(dbPath);
     dbService.ensureDefaultGroup();
     final stub = StubEngine(fileStore: MemoryFileStore());
-    return DartEngineApi._(dbService: dbService, dbPath: dbPath, stub: stub);
+    return DartEngineApi._(
+      dbService: dbService,
+      dbPath: dbPath,
+      sshApi: stub.ssh,
+      sftpApi: stub.sftp,
+      transfersApi: stub.transfers,
+    );
   }
 }
 
@@ -187,11 +196,34 @@ class _DartCredentialsApi implements CredentialsApi {
       throw const FormatException('不是有效的私钥文件');
     }
 
-    final algorithm = _detectAlgorithm(pem);
-    final encrypted =
-        pem.contains('ENCRYPTED') ||
-        (passphrase != null && passphrase.isNotEmpty);
-    final fingerprint = _computeFingerprint(pem);
+    final List<ssh2.SSHKeyPair> pairs;
+    try {
+      pairs = ssh2.SSHKeyPair.fromPem(
+        pem,
+        (passphrase == null || passphrase.isEmpty) ? null : passphrase,
+      );
+    } on ssh2.SSHKeyDecryptError catch (e) {
+      throw FormatException(
+        e.message.toLowerCase().contains('encrypted')
+            ? '私钥已加密，需要口令'
+            : '私钥口令错误',
+      );
+    } on ssh2.SSHKeyDecodeError {
+      throw const FormatException('不是有效的私钥文件');
+    } on FormatException {
+      throw const FormatException('不是有效的私钥文件');
+    } on UnsupportedError {
+      throw const FormatException('不支持的私钥格式');
+    }
+    if (pairs.isEmpty) throw const FormatException('不是有效的私钥文件');
+
+    final key = pairs.first;
+    final algorithm = _algorithmOf(key.name);
+    final encrypted = ssh2.SSHKeyPair.isEncryptedPem(pem);
+    // 与桌面端 `key.fingerprint(Sha256)` / `ssh-keygen -lf` 同口径：
+    // 公钥 wire 字节的 SHA256，标准 base64 去 padding（不是私钥文本的哈希）。
+    final digest = sha256.convert(key.toPublicKey().encode());
+    final fingerprint = 'SHA256:${base64.encode(digest.bytes).replaceAll('=', '')}';
     final id = _generateId();
 
     final row = CredentialRow(
@@ -245,18 +277,13 @@ class _DartCredentialsApi implements CredentialsApi {
     return 'c$ts';
   }
 
-  KeyAlgorithm _detectAlgorithm(String pem) {
-    if (pem.contains('RSA')) return KeyAlgorithm.rsa4096;
-    if (pem.contains('EC PRIVATE')) return KeyAlgorithm.ecdsaP384;
-    return KeyAlgorithm.ed25519;
-  }
-
-  /// SHA256 指纹（与桌面端口径一致：Base64URL 无 padding）。
-  String _computeFingerprint(String pem) {
-    final digest = sha256.convert(utf8.encode(pem));
-    final b64 = base64Url.encode(digest.bytes).replaceAll('=', '');
-    return 'SHA256:$b64';
-  }
+  /// 私钥算法 → 界面三档（P-256/P-521 等界面外档位按 Ed25519 展示，
+  /// 与导入前默认档一致；连接仍按真实算法工作）。
+  static KeyAlgorithm _algorithmOf(String keyType) => switch (keyType) {
+    'ssh-rsa' => KeyAlgorithm.rsa4096,
+    'ecdsa-sha2-nistp384' => KeyAlgorithm.ecdsaP384,
+    _ => KeyAlgorithm.ed25519,
+  };
 
   String _nowStr() {
     final now = DateTime.now();

@@ -23,7 +23,10 @@ class SessionEntry {
   final terminalTitle = RxnString();
 
   String get id => session.id;
-  bool autoAuthTried = false;
+
+  /// 终端页是否正挂着该会话：主机密钥/认证交互由终端页内联呈现；
+  /// 仅 SFTP 直连时由 SFTP 页负责弹确认/认证对话框。
+  bool terminalAttached = false;
   bool shellOpened = false;
   final List<StreamSubscription<dynamic>> subscriptions = [];
 
@@ -86,12 +89,18 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   Future<SessionEntry> connect(HostRow host) async {
     final settings = Get.find<SettingsController>();
+    // 已保存凭据随连接快照进引擎（§6.3：「每次询问」= 不传任何凭据）。
+    final prompt = host.promptEveryTime;
+    final useKey = host.authMethod == 'key';
     final session = await Engine.instance.ssh.connect(
       ConnectOptions(
         host: host.hostname,
         port: host.port,
         username: host.user,
         keepaliveSecs: settings.keepaliveSecs.value,
+        password: !prompt && !useKey ? host.password : '',
+        privateKeyPem: !prompt && useKey ? host.keyContent : '',
+        privateKeyPassphrase: !prompt && useKey ? host.keyPassphrase : '',
       ),
     );
     final entry = SessionEntry(host: host, session: session);
@@ -112,37 +121,16 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
           Get.find<HostsController>().recordConnect(entry.host.id);
         }
         if (change.state == SessionState.connecting) {
-          entry.autoAuthTried = false;
           entry.shellOpened = false;
         }
       }),
       s.onHostKey.listen((e) => entry.hostKeyChallenge.value = e),
-      s.onAuth.listen((e) {
-        entry.authChallenge.value = e;
-        _maybeAutoAuth(entry, e);
-      }),
+      s.onAuth.listen((e) => entry.authChallenge.value = e),
       s.onExit.listen((_) {
         entry.state.value = SessionState.disconnected;
         entry.reason.value = 'exit';
       }),
     ]);
-  }
-
-  /// profile 有保存凭据 → 自动尝试；失败后不再自动重试（§5.3）。
-  void _maybeAutoAuth(SessionEntry entry, AuthEvent event) {
-    if (entry.autoAuthTried || event.failure != null) return;
-    final host = entry.host;
-    if (host.promptEveryTime) return;
-    if (host.authMethod == 'password' && host.password.isNotEmpty) {
-      entry.autoAuthTried = true;
-      entry.session.authPassword(host.password);
-    } else if (host.authMethod == 'key' && host.keyContent.isNotEmpty) {
-      entry.autoAuthTried = true;
-      entry.session.authKey(
-        host.keyContent,
-        passphrase: host.keyPassphrase.isEmpty ? null : host.keyPassphrase,
-      );
-    }
   }
 
   Future<void> respondHostKey(SessionEntry entry, bool trust) {
@@ -166,10 +154,23 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     await entry.session.authPassword(password);
   }
 
-  Future<void> reconnect(SessionEntry entry) {
-    entry.autoAuthTried = false;
-    return entry.session.reconnect();
+  /// 私钥口令重试（认证卡片在 key 主机上输入的是口令而非密码）。
+  Future<void> submitPassphrase(
+    SessionEntry entry,
+    String passphrase, {
+    bool save = false,
+  }) async {
+    if (save) {
+      final updated = entry.host.copyWith(keyPassphrase: passphrase);
+      await Get.find<HostsController>().updateHost(updated);
+    }
+    await entry.session.authKey(
+      entry.host.keyContent,
+      passphrase: passphrase.isEmpty ? null : passphrase,
+    );
   }
+
+  Future<void> reconnect(SessionEntry entry) => entry.session.reconnect();
 
   void disconnect(SessionEntry entry) => entry.session.disconnect();
 

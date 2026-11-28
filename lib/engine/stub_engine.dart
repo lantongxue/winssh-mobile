@@ -4,11 +4,11 @@ import 'stub/stub_session.dart';
 import 'stub/stub_sftp.dart';
 import 'stub/stub_transfers.dart';
 
-/// SSH/SFTP/传输占位引擎聚合。
+/// SSH/SFTP/传输占位引擎聚合（仅测试/离线预览）。
 ///
-/// 数据层（hosts/credentials/trusted_hosts/settings/backup）已由 DartEngineApi
-/// 提供真实 SQLite 实现；本类仅提供 SSH/SFTP/传输的占位实现，
-/// dartssh2 接入后同接口替换。
+/// 本类提供不触网的 SSH/SFTP/传输占位实现，供 widget/单元测试经
+/// `DartEngineApi.forTest()` 注入；应用入口使用真实 dartssh2 协议面
+/// （`DartEngineApi.create()`，见 `engine/ssh|sftp|transfers/`）。
 class StubEngine {
   StubEngine({FileStore? fileStore})
     : fileStore = fileStore ?? createFileStore() {

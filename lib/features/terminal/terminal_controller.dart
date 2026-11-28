@@ -9,16 +9,12 @@ import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';
-import '../../ui/button.dart';
-import '../../ui/dialog.dart';
-import '../../ui/icon.dart';
-import '../../ui/icon_button.dart';
-import '../../ui/icons.dart';
 import '../../ui/key_bar.dart';
 import '../../ui/sheet.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
+import '../sessions/hostkey_dialog.dart';
 
 /// 终端页控制器：会话状态机的视图侧（§5.3 / §5.4）。
 /// 会话全局存活，页面只是视图；重开页面回放 backlog（§4.3）。
@@ -59,6 +55,7 @@ class TerminalController extends GetxController {
     super.onInit();
     final id = Get.arguments as String;
     entry = sessions.byId(id)!;
+    entry.terminalAttached = true;
     terminal = Terminal(
       maxLines: settings.scrollback.value,
       onOutput: _onTerminalOutput,
@@ -87,7 +84,7 @@ class TerminalController extends GetxController {
     });
     _workers.addAll([
       ever(entry.hostKeyChallenge, (e) {
-        if (e != null) _showHostKeyDialog(e);
+        if (e != null) showHostKeyDialog(entry);
       }),
       ever(entry.state, _onState),
     ]);
@@ -98,8 +95,7 @@ class TerminalController extends GetxController {
     if (entry.hostKeyChallenge.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (isClosed) return;
-        final e = entry.hostKeyChallenge.value;
-        if (e != null) _showHostKeyDialog(e);
+        if (entry.hostKeyChallenge.value != null) showHostKeyDialog(entry);
       });
     }
   }
@@ -164,99 +160,23 @@ class TerminalController extends GetxController {
   Future<void> submitAuth() async {
     authBusy.value = true;
     try {
-      await sessions.submitPassword(
-        entry,
-        authPasswordCtrl.text,
-        save: savePassword.value,
-      );
+      if (entry.host.authMethod == 'key' && entry.host.keyContent.isNotEmpty) {
+        // 私钥主机的认证卡片输入的是口令（§5.3）。
+        await sessions.submitPassphrase(
+          entry,
+          authPasswordCtrl.text,
+          save: savePassword.value,
+        );
+      } else {
+        await sessions.submitPassword(
+          entry,
+          authPasswordCtrl.text,
+          save: savePassword.value,
+        );
+      }
     } finally {
       authBusy.value = false;
     }
-  }
-
-  void _showHostKeyDialog(HostKeyEvent e) {
-    final ctx = Get.context;
-    if (ctx == null) return;
-    final t = ctx.tokens;
-    final changed = e.status == HostKeyStatus.changed;
-    showAppDialog(
-      ctx,
-      title: changed
-          ? 'session.hostkeyChangedTitle'.tr
-          : 'session.hostkeyUnknownTitle'.tr,
-      barrierDismissible: false,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (changed) ...[
-            AppIcon(AppIcons.triangleAlert, size: 28, color: t.destructive),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'session.hostkeyChangedMessage'.tr,
-              style: TextStyle(
-                fontSize: AppFontSize.secondary,
-                color: t.destructive,
-              ),
-            ),
-          ] else
-            Text(
-              'session.hostkeyUnknownMessage'.trParams({
-                'endpoint': '${entry.host.hostname}:${entry.host.port}',
-              }),
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(e.keyType, style: Theme.of(ctx).textTheme.labelMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                child: SelectableText(
-                  e.fingerprintSha256,
-                  style: const TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: AppFontSize.secondary,
-                  ),
-                ),
-              ),
-              AppIconButton(
-                icon: AppIcons.copy,
-                size: 36,
-                iconSize: AppIconSize.sm,
-                tooltip: 'common.copy'.tr,
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: e.fingerprintSha256));
-                  AppToast.success('common.copied'.tr);
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        AppButton(
-          label: 'common.cancel'.tr,
-          variant: AppButtonVariant.ghost,
-          size: AppButtonSize.sm,
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            sessions.respondHostKey(entry, false);
-          },
-        ),
-        AppButton(
-          label: changed
-              ? 'session.hostkeyConnectAnyway'.tr
-              : 'session.hostkeyTrust'.tr,
-          variant: changed ? AppButtonVariant.danger : AppButtonVariant.primary,
-          size: AppButtonSize.sm,
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            sessions.respondHostKey(entry, true);
-          },
-        ),
-      ],
-    );
   }
 
   void copyAll() {
@@ -343,6 +263,7 @@ class TerminalController extends GetxController {
 
   @override
   void onClose() {
+    entry.terminalAttached = false;
     for (final s in _subs) {
       s.cancel();
     }

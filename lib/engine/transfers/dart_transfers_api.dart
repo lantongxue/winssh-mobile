@@ -1,0 +1,575 @@
+/// 真实传输引擎（design §5.6 / §8.2 / §8.3）。
+///
+/// - 下载：独立 SFTP channel 流式写盘，不经内存缓冲；
+/// - 上传：UI 分块暂存到磁盘 → commit 后独立 channel 流式上传；
+/// - 同一连接最多 2 个并行，其余排队；进度节流 ≤4 次/秒/任务；
+/// - 取消立即生效（关闭/中止底层 SFTP 操作），下载残file即删。
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dartssh2/dartssh2.dart' as ssh2;
+import 'package:path_provider/path_provider.dart';
+
+import '../api.dart';
+import '../ssh/dart_ssh_api.dart';
+import '../ssh/dart_ssh_session.dart';
+
+class DartTransfersApi implements TransfersApi {
+  DartTransfersApi(
+    this._ssh, {
+    Future<Directory> Function()? stagingDir,
+  }) : _stagingDirProvider = stagingDir;
+
+  static const int maxParallelPerSession = 2;
+  static const Duration _progressInterval = Duration(milliseconds: 250);
+
+  final DartSshApi _ssh;
+  final Future<Directory> Function()? _stagingDirProvider;
+
+  final Map<String, _Task> _tasks = {};
+  final Map<String, _Stage> _stages = {};
+  final _progressCtrl = StreamController<TransferProgress>.broadcast();
+  int _seq = 0;
+  Future<Directory>? _stagingDirFuture;
+
+  @override
+  Stream<TransferProgress> get onProgress => _progressCtrl.stream;
+
+  // ── 上传暂存（§8.2）────────────────────────────────────────
+
+  Future<Directory> _stagingDir() =>
+      _stagingDirFuture ??= _createStagingDir();
+
+  Future<Directory> _createStagingDir() async {
+    if (_stagingDirProvider != null) return _stagingDirProvider();
+    final base = await getTemporaryDirectory();
+    final dir = Directory('${base.path}/winssh_staging');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  @override
+  Future<String> uploadStage(
+    String sessionId,
+    String remotePath,
+    int totalSize,
+  ) async {
+    final id = 'st${++_seq}';
+    _stages[id] = _Stage(
+      sessionId: sessionId,
+      remotePath: remotePath,
+      totalSize: totalSize,
+    );
+    return id;
+  }
+
+  @override
+  Future<void> uploadChunk(String stageId, String dataBase64) async {
+    final stage = _stages[stageId];
+    if (stage == null) throw StateError('unknown stage');
+    final bytes = base64Decode(dataBase64);
+    final dir = await _stagingDir();
+    stage.path ??= '${dir.path}/$stageId.part';
+    stage.file ??= await File(stage.path!).open(mode: FileMode.write);
+    await stage.file!.writeFrom(bytes);
+  }
+
+  @override
+  Future<String> uploadCommit(String stageId) async {
+    final stage = _stages.remove(stageId);
+    if (stage == null) throw StateError('unknown stage');
+    await stage.file?.close();
+    stage.file = null;
+    // 空文件也落一个 0 字节暂存文件，上传路径统一。
+    if (stage.path == null) {
+      final dir = await _stagingDir();
+      stage.path = '${dir.path}/$stageId.part';
+      await File(stage.path!).writeAsBytes(const []);
+    }
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.up,
+        sessionId: stage.sessionId,
+        remotePath: stage.remotePath,
+        localPath: '',
+        done: 0,
+        total: stage.totalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: _ssh.hostLabel(stage.sessionId),
+        createdAt: DateTime.now(),
+      ),
+    )..stagingPath = stage.path;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  @override
+  void uploadAbort(String stageId) {
+    final stage = _stages.remove(stageId);
+    if (stage == null) return;
+    unawaited(_closeStage(stage));
+  }
+
+  Future<void> _closeStage(_Stage stage) async {
+    try {
+      await stage.file?.close();
+    } catch (_) {}
+    stage.file = null;
+    final path = stage.path;
+    if (path != null) {
+      try {
+        await File(path).delete();
+      } catch (_) {}
+    }
+  }
+
+  // ── 下载 / 上传任务 ────────────────────────────────────────
+
+  @override
+  Future<String> download(
+    String sessionId,
+    String remotePath,
+    String localPath,
+  ) async {
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.down,
+        sessionId: sessionId,
+        remotePath: remotePath,
+        localPath: localPath,
+        done: 0,
+        total: 0,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: _ssh.hostLabel(sessionId),
+        createdAt: DateTime.now(),
+      ),
+    );
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  int _runningCount(String sessionId) => _tasks.values
+      .where(
+        (t) =>
+            t.progress.sessionId == sessionId &&
+            t.progress.state == TransferState.running,
+      )
+      .length;
+
+  void _pump() {
+    for (final task in _tasks.values.toList()) {
+      if (task.progress.state != TransferState.queued) continue;
+      if (_runningCount(task.progress.sessionId) >= maxParallelPerSession) {
+        continue;
+      }
+      _start(task);
+    }
+  }
+
+  void _start(_Task task) {
+    _setState(task, TransferState.running);
+    task.lastTickMs = DateTime.now().millisecondsSinceEpoch;
+    task.lastBytes = 0;
+    final run = task.progress.direction == TransferDirection.up
+        ? _runUpload(task)
+        : _runDownload(task);
+    unawaited(run.whenComplete(_pump));
+  }
+
+  Future<void> _runDownload(_Task task) async {
+    final session = _ssh.session(task.progress.sessionId);
+    if (session == null) {
+      _fail(task, '连接中断');
+      return;
+    }
+    ssh2.SftpClient? sftp;
+    IOSink? sink;
+    try {
+      sftp = await session.openSftpClient();
+      if (task.cancelled) {
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final attrs = await sftp.stat(task.progress.remotePath);
+      if (attrs.isDirectory) {
+        _fail(task, '这是一个目录');
+        return;
+      }
+      final total = attrs.size ?? 0;
+      _setTotal(task, total);
+
+      final local = File(task.progress.localPath);
+      await local.parent.create(recursive: true);
+      final target = sink = local.openWrite();
+      final channel = sftp;
+      task.abort = () async {
+        // 关 channel 让挂起的读立刻失败；关 sink 让写端收口。
+        try {
+          await channel.close();
+        } catch (_) {}
+        try {
+          await target.close();
+        } catch (_) {}
+      };
+
+      await sftp.download(
+        task.progress.remotePath,
+        sink,
+        length: total,
+        onProgress: (bytes) => _progress(task, bytes),
+      );
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      _progress(task, total, force: true);
+      _setState(task, TransferState.done);
+    } catch (e) {
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+      } else {
+        await _deleteLocal(task.progress.localPath);
+        _fail(task, _mapError(e, session, download: true));
+      }
+    } finally {
+      task.abort = null;
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        await sftp?.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _runUpload(_Task task) async {
+    final session = _ssh.session(task.progress.sessionId);
+    if (session == null) {
+      _fail(task, '连接中断');
+      return;
+    }
+    final stagingPath = task.stagingPath;
+    if (stagingPath == null || !await File(stagingPath).exists()) {
+      _fail(task, '暂存文件已丢失');
+      return;
+    }
+    ssh2.SftpClient? sftp;
+    ssh2.SftpFile? remote;
+    try {
+      sftp = await session.openSftpClient();
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      remote = await sftp.open(
+        task.progress.remotePath,
+        mode: ssh2.SftpFileOpenMode.write |
+            ssh2.SftpFileOpenMode.create |
+            ssh2.SftpFileOpenMode.truncate,
+      );
+      final stream = File(stagingPath).openRead().map(
+        (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
+      );
+      final writer = remote.write(
+        stream,
+        onProgress: (bytes) => _progress(task, bytes),
+      );
+      final openRemote = remote;
+      task.abort = () async {
+        await writer.abort();
+        try {
+          await openRemote.close();
+        } catch (_) {}
+      };
+
+      await writer.done;
+      await remote.close();
+      remote = null;
+
+      if (task.cancelled) {
+        await _removeRemote(sftp, task.progress.remotePath);
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      _progress(task, task.progress.total, force: true);
+      _setState(task, TransferState.done);
+      await _deleteStaging(task);
+    } catch (e) {
+      if (task.cancelled) {
+        await _removeRemote(sftp, task.progress.remotePath);
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+      } else {
+        await _removeRemote(sftp, task.progress.remotePath);
+        _fail(task, _mapError(e, session, download: false));
+      }
+    } finally {
+      task.abort = null;
+      try {
+        await remote?.close();
+      } catch (_) {}
+      try {
+        await sftp?.close();
+      } catch (_) {}
+    }
+  }
+
+  @override
+  void cancel(String transferId) {
+    final task = _tasks[transferId];
+    if (task == null) return;
+    final state = task.progress.state;
+    if (state != TransferState.queued && state != TransferState.running) return;
+    task.cancelled = true;
+    final abort = task.abort;
+    task.abort = null;
+    if (abort != null) unawaited(abort());
+    if (state == TransferState.queued) {
+      if (task.progress.direction == TransferDirection.up) {
+        unawaited(_deleteStaging(task));
+      }
+      _setState(task, TransferState.cancelled);
+      _pump();
+    } else {
+      _setState(task, TransferState.cancelled);
+    }
+  }
+
+  @override
+  Future<String> retry(String transferId) async {
+    final task = _tasks[transferId];
+    if (task == null) throw StateError('unknown transfer');
+    if (task.progress.direction == TransferDirection.up) {
+      final path = task.stagingPath;
+      if (path == null || !await File(path).exists()) {
+        _fail(task, '暂存文件已丢失');
+        return transferId;
+      }
+    }
+    task.cancelled = false;
+    task.abort = null;
+    task.lastBytes = 0;
+    task.lastTickMs = DateTime.now().millisecondsSinceEpoch;
+    task.progress = _rebuild(
+      task.progress,
+      done: 0,
+      bytesPerSec: 0,
+      state: TransferState.queued,
+      error: '',
+    );
+    _publish(task);
+    _pump();
+    return transferId;
+  }
+
+  @override
+  Future<List<TransferProgress>> list() async {
+    final values = _tasks.values.map((t) => t.progress).toList()
+      ..sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+      );
+    return values;
+  }
+
+  @override
+  void clearFinished() {
+    final removed = _tasks.values
+        .where(
+          (t) =>
+              t.progress.state == TransferState.done ||
+              t.progress.state == TransferState.failed ||
+              t.progress.state == TransferState.cancelled,
+        )
+        .toList();
+    for (final task in removed) {
+      _tasks.remove(task.progress.id);
+      if (task.progress.direction == TransferDirection.up) {
+        unawaited(_deleteStaging(task));
+      }
+    }
+  }
+
+  // ── 进度 / 状态 ───────────────────────────────────────────
+
+  void _progress(_Task task, int bytes, {bool force = false}) {
+    final total = task.progress.total;
+    final done = total > 0 ? (bytes > total ? total : bytes) : bytes;
+    task.progress = task.progress.copyWith(done: done);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force && now - task.lastTickMs < _progressInterval.inMilliseconds) {
+      return;
+    }
+    final elapsed = now - task.lastTickMs;
+    final bps = elapsed > 0
+        ? ((done - task.lastBytes) * 1000 / elapsed).round()
+        : 0;
+    task.lastBytes = done;
+    task.lastTickMs = now;
+    task.progress = task.progress.copyWith(bytesPerSec: bps < 0 ? 0 : bps);
+    _publish(task);
+  }
+
+  void _setTotal(_Task task, int total) {
+    if (task.progress.total == total) return;
+    task.progress = _rebuild(task.progress, total: total);
+    _publish(task);
+  }
+
+  void _setState(
+    _Task task,
+    TransferState state, {
+    String? error,
+  }) {
+    task.progress = _rebuild(
+      task.progress,
+      state: state,
+      bytesPerSec: 0,
+      error: error ?? (state == TransferState.failed ? task.progress.error : ''),
+    );
+    _publish(task);
+  }
+
+  void _fail(_Task task, String error) {
+    if (task.cancelled) {
+      _setState(task, TransferState.cancelled);
+      return;
+    }
+    task.progress = _rebuild(task.progress, error: error);
+    _setState(task, TransferState.failed);
+  }
+
+  void _publish(_Task task) {
+    if (_progressCtrl.isClosed) return;
+    _progressCtrl.add(task.progress);
+  }
+
+  static TransferProgress _rebuild(
+    TransferProgress p, {
+    int? total,
+    int? done,
+    int? bytesPerSec,
+    TransferState? state,
+    String? error,
+  }) {
+    return TransferProgress(
+      id: p.id,
+      direction: p.direction,
+      sessionId: p.sessionId,
+      remotePath: p.remotePath,
+      localPath: p.localPath,
+      done: done ?? p.done,
+      total: total ?? p.total,
+      bytesPerSec: bytesPerSec ?? p.bytesPerSec,
+      state: state ?? p.state,
+      error: error ?? p.error,
+      hostLabel: p.hostLabel,
+      createdAt: p.createdAt,
+    );
+  }
+
+  // ── 本地/远端清理 ─────────────────────────────────────────
+
+  Future<void> _deleteLocal(String path) async {
+    if (path.isEmpty) return;
+    try {
+      await File(path).delete();
+    } catch (_) {}
+  }
+
+  Future<void> _deleteStaging(_Task task) async {
+    final path = task.stagingPath;
+    task.stagingPath = null;
+    if (path == null) return;
+    try {
+      await File(path).delete();
+    } catch (_) {}
+  }
+
+  Future<void> _removeRemote(ssh2.SftpClient? sftp, String path) async {
+    if (sftp == null) return;
+    try {
+      await sftp.remove(path);
+    } catch (_) {}
+  }
+
+  String _mapError(
+    Object e,
+    DartSshSession session, {
+    required bool download,
+  }) {
+    if (e is ssh2.SftpStatusError) {
+      return switch (e.code) {
+        2 => '文件不存在',
+        3 => '无权限',
+        _ => 'SFTP 失败',
+      };
+    }
+    if (e is ssh2.SftpAbortError) return '连接中断';
+    if (e is ssh2.SSHError) return '连接中断';
+    if (e is FileSystemException) return download ? '写盘失败' : '读盘失败';
+    if (e is EngineException) return e.message;
+    if (session.state != SessionState.ready) return '连接中断';
+    return '传输失败';
+  }
+
+  void dispose() {
+    for (final task in _tasks.values) {
+      task.cancelled = true;
+      final abort = task.abort;
+      task.abort = null;
+      if (abort != null) unawaited(abort());
+    }
+    for (final stage in _stages.values) {
+      unawaited(_closeStage(stage));
+    }
+    _stages.clear();
+    _progressCtrl.close();
+  }
+}
+
+class _Task {
+  _Task(this.progress);
+
+  TransferProgress progress;
+  bool cancelled = false;
+  Future<void> Function()? abort;
+  String? stagingPath;
+  int lastTickMs = 0;
+  int lastBytes = 0;
+}
+
+class _Stage {
+  _Stage({
+    required this.sessionId,
+    required this.remotePath,
+    required this.totalSize,
+  });
+
+  final String sessionId;
+  final String remotePath;
+  final int totalSize;
+  String? path;
+  RandomAccessFile? file;
+}

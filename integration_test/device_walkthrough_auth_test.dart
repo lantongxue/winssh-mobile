@@ -5,7 +5,8 @@
 /// 仅密码/私钥），本走查不再覆盖 k-i。
 ///
 /// 夹具（走查前启动）：本机 OpenSSH 127.0.0.1:2223 仅 password=secret。
-/// 待 Dart 引擎（dartssh2）接入后复跑——当前内存占位引擎无法跑真实协议分支。
+/// 真实 Dart 引擎（dartssh2）已接入，待真机/模拟器复跑；协议层由
+/// test/ssh_integration_test.dart 覆盖（含错口令重试分支）。
 ///
 /// 运行（仓库根目录，模拟器已 boot）：
 ///   flutter drive --driver=test_driver/integration_test.dart

@@ -95,7 +95,8 @@ Future<bool> showAppConfirm(
 }
 
 /// 文本输入对话框（新建目录 / 重命名 / 解密密码等），校验内联。返回输入值或 null。
-/// [secure] 掩码输入；[initialError] 重试场景下先展示上一轮的错误。
+/// [secure] 掩码输入；[initialError] 重试场景下先展示上一轮的错误；
+/// [trim] 关掉首尾空白裁剪（密码/口令等秘密必须逐字保留）。
 Future<String?> showAppTextDialog(
   BuildContext context, {
   required String title,
@@ -106,6 +107,7 @@ Future<String?> showAppTextDialog(
   String? Function(String value)? validate,
   bool secure = false,
   String? initialError,
+  bool trim = true,
 }) {
   return showAppDialog<String>(
     context,
@@ -118,6 +120,7 @@ Future<String?> showAppTextDialog(
       confirmLabel: confirmLabel,
       secure: secure,
       initialError: initialError,
+      trim: trim,
     ),
   );
 }
@@ -131,6 +134,7 @@ class _TextDialogContent extends StatefulWidget {
     required this.confirmLabel,
     this.secure = false,
     this.initialError,
+    this.trim = true,
   });
 
   final String? label;
@@ -140,6 +144,7 @@ class _TextDialogContent extends StatefulWidget {
   final String confirmLabel;
   final bool secure;
   final String? initialError;
+  final bool trim;
 
   @override
   State<_TextDialogContent> createState() => _TextDialogContentState();
@@ -158,7 +163,7 @@ class _TextDialogContentState extends State<_TextDialogContent> {
   }
 
   void _submit() {
-    final value = _controller.text.trim();
+    final value = widget.trim ? _controller.text.trim() : _controller.text;
     final error = widget.validate?.call(value);
     if (error != null) {
       setState(() => _error = error);

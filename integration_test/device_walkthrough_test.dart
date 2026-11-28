@@ -1,5 +1,6 @@
-/// M0 真机（模拟器）走查：Dart 引擎（dartssh2，待接入）+ 本机 OpenSSH（127.0.0.1:2222）。
-/// 当前内存占位引擎无法跑真实协议分支，待引擎落地复跑（见 m0-device-walkthrough.md §7）。
+/// M0 真机（模拟器）走查：真实 Dart 引擎（dartssh2）+ 本机 OpenSSH（127.0.0.1:2222）。
+/// 引擎已落地；协议层由 test/ssh_integration_test.dart 覆盖，本条真机走查待复跑
+/// （见 docs/m0-device-walkthrough.md §7）。
 ///
 /// 运行（仓库根目录，先起本机 sshd，见 docs/m0-device-walkthrough.md）：
 ///   `flutter drive --driver=test_driver/integration_test.dart`

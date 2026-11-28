@@ -1,8 +1,8 @@
 /// 引擎边界契约（design-v1.md §3.5，纯 Dart）。
 ///
-/// 唯一引擎入口：Dart 引擎（sqlite3 + pointycastle）已落地数据持久化与备份，
-/// SSH/SFTP/传输暂用占位实现（dartssh2 接入后同接口替换）。
-/// 列名/枚举口径与桌面端 winssh-db 逐字一致（§6.2）。
+/// 唯一引擎入口：Dart 引擎（dartssh2 + sqlite3 + pointycastle）提供真实的
+/// SSH / SFTP / 传输 / 数据持久化 / 备份能力。列名/枚举口径与桌面端
+/// winssh-db 逐字一致（§6.2）。
 library;
 
 import '../domain/enums.dart';
@@ -309,6 +309,9 @@ class ConnectOptions {
     required this.username,
     this.keepaliveSecs = 30,
     this.connectTimeoutMs = 15000,
+    this.password = '',
+    this.privateKeyPem = '',
+    this.privateKeyPassphrase = '',
   });
 
   final String host;
@@ -316,6 +319,14 @@ class ConnectOptions {
   final String username;
   final int keepaliveSecs;
   final int connectTimeoutMs;
+
+  /// 已保存凭据（随 hosts 行，§6.3）。空串 = 没有保存，认证时由 UI 现场输入。
+  ///
+  /// 「每次询问」的主机三项均为空。凭据随连接建立时快照，会话内不因
+  /// 编辑主机而变；重连沿用最近一次成功/提交的凭据。
+  final String password;
+  final String privateKeyPem;
+  final String privateKeyPassphrase;
 }
 
 abstract interface class SshSessionApi {
@@ -770,7 +781,7 @@ class EngineException implements Exception {
   String toString() => message;
 }
 
-/// 引擎未接入（SSH/SFTP/传输占位阶段无法提供的能力，UI 明确提示而非伪造结果）。
+/// 引擎未接入（占位引擎无法提供的能力，UI 明确提示而非伪造结果）。
 class EngineUnavailableException implements Exception {
   const EngineUnavailableException(this.capability);
 

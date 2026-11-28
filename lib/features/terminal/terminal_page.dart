@@ -320,6 +320,9 @@ class _AuthCard extends StatelessWidget {
     final c = controller;
     final t = context.tokens;
     final failure = c.entry.authChallenge.value?.failure;
+    final keyAuth =
+        c.entry.host.authMethod == 'key' &&
+        c.entry.host.keyContent.isNotEmpty;
     return _CenterMessage(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -343,7 +346,7 @@ class _AuthCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.lg),
                 AppTextField(
                   controller: c.authPasswordCtrl,
-                  label: 'edit.password'.tr,
+                  label: keyAuth ? 'edit.passphrase'.tr : 'edit.password'.tr,
                   secure: true,
                   autofocus: true,
                   onSubmitted: (_) => c.submitAuth(),
@@ -351,7 +354,9 @@ class _AuthCard extends StatelessWidget {
                 Obx(
                   () => AppCheckboxLabel(
                     value: c.savePassword.value,
-                    label: 'edit.savePassword'.tr,
+                    label: keyAuth
+                        ? 'edit.rememberPassphrase'.tr
+                        : 'edit.savePassword'.tr,
                     onChanged: (v) => c.savePassword.value = v,
                   ),
                 ),

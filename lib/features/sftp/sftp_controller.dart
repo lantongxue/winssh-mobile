@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../../engine/api.dart';
@@ -9,6 +10,7 @@ import '../../state/downloads_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../ui/dialog.dart';
 import '../../ui/toast.dart';
+import '../sessions/hostkey_dialog.dart';
 
 /// SFTP 排序键（§5.5 P1）：目录恒在前，组内按此键排序。
 enum SftpSort { name, size, time }
@@ -39,7 +41,21 @@ class SftpController extends GetxController {
   static const int maxUploadBytes = 256 * 1024 * 1024;
   static const int chunkBytes = 768 * 1024;
 
+  late final Worker _hostKeyWorker;
+  late final Worker _authWorker;
+  late final Worker _stateWorker;
+  bool _hostKeyPromptOpen = false;
+  bool _authPromptOpen = false;
+
+  /// 首个 SFTP 通道是否已建立过（重连后按当前目录重新打开）。
+  bool _openedOnce = false;
+  bool _opening = false;
+  bool _wasReady = false;
+
   SessionsController get sessions => Get.find<SessionsController>();
+
+  /// 终端页未挂载时（「仅 SFTP」直连），主机密钥/认证交互由本页负责。
+  bool get _ownsSessionPrompts => !entry.terminalAttached;
 
   @override
   void onInit() {
@@ -47,24 +63,130 @@ class SftpController extends GetxController {
     final args = Get.arguments as Map;
     sessionId = args['sessionId'] as String;
     entry = sessions.byId(sessionId)!;
+    _hostKeyWorker = ever(entry.hostKeyChallenge, (e) {
+      if (e == null) {
+        _hostKeyPromptOpen = false;
+        return;
+      }
+      if (_ownsSessionPrompts) _promptHostKey();
+    });
+    _authWorker = ever(entry.authChallenge, (e) {
+      if (e == null) return;
+      if (_ownsSessionPrompts) _promptAuth(e);
+    });
+    // 认证/断线重连完成后（重新）打开 SFTP 通道：首连时 UI 刚提交的凭据
+    // 会触发内部重连，旧连接上的 open 必然失败，必须等 ready 再开。
+    _wasReady = entry.state.value == SessionState.ready;
+    _stateWorker = ever(entry.state, (state) {
+      final wasReady = _wasReady;
+      _wasReady = state == SessionState.ready;
+      if (state == SessionState.ready && !wasReady && !_opening) {
+        _open(null, keepPath: _openedOnce);
+      }
+    });
+    // 挑战可能早于本页首帧到达（本地服务器握手快），延到帧后补弹。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isClosed) return;
+      if (!_ownsSessionPrompts) return;
+      if (entry.hostKeyChallenge.value != null) _promptHostKey();
+      final auth = entry.authChallenge.value;
+      if (auth != null) _promptAuth(auth);
+    });
     _open(args['path'] as String?);
   }
 
-  Future<void> _open(String? initialPath) async {
+  void _promptHostKey() {
+    if (_hostKeyPromptOpen || !_ownsSessionPrompts) return;
+    if (entry.hostKeyChallenge.value == null) return;
+    _hostKeyPromptOpen = true;
+    showHostKeyDialog(entry);
+  }
+
+  bool get _hasSavedCreds =>
+      !entry.host.promptEveryTime &&
+      ((entry.host.authMethod == 'password' &&
+              entry.host.password.isNotEmpty) ||
+          (entry.host.authMethod == 'key' &&
+              entry.host.keyContent.isNotEmpty));
+
+  void _promptAuth(AuthEvent event) {
+    if (_authPromptOpen || !_ownsSessionPrompts) return;
+    // 已存凭据的首轮认证由引擎自动完成，失败后才弹卡片（§5.3）。
+    if (event.failure == null && _hasSavedCreds) return;
+    _authPromptOpen = true;
+    _askAuth(event);
+  }
+
+  Future<void> _askAuth(AuthEvent event) async {
+    final keyAuth =
+        entry.host.authMethod == 'key' && entry.host.keyContent.isNotEmpty;
+    final ctx = Get.context;
+    if (ctx == null) {
+      _authPromptOpen = false;
+      return;
+    }
+    final value = await showAppTextDialog(
+      ctx,
+      title: 'session.authRequired'.tr,
+      label: keyAuth ? 'edit.passphrase'.tr : 'edit.password'.tr,
+      hint: keyAuth ? 'edit.passphraseHint'.tr : null,
+      confirmLabel: 'session.connect'.tr,
+      secure: true,
+      initialError: event.failure,
+      trim: false,
+    );
+    _authPromptOpen = false;
+    if (isClosed) return;
+    if (value == null) {
+      // 取消：断开连接，让等待中的 SFTP 打开尽早失败退出。
+      sessions.disconnect(entry);
+      return;
+    }
+    if (keyAuth) {
+      await sessions.submitPassphrase(entry, value);
+    } else {
+      await sessions.submitPassword(entry, value);
+    }
+  }
+
+  Future<void> _open(String? initialPath, {bool keepPath = false}) async {
+    if (_opening) return;
+    _opening = true;
     loading.value = true;
+    error.value = null;
     try {
-      _channel = await Engine.instance.sftp.open(sessionId);
-      path.value = initialPath ?? await _channel!.realPath('.');
+      final old = _channel;
+      _channel = null;
+      old?.close();
+      final channel = await Engine.instance.sftp.open(sessionId);
+      if (isClosed) {
+        channel.close();
+        return;
+      }
+      _channel = channel;
+      var target = initialPath;
+      if (target == null && keepPath) {
+        // 重连后尽量留在原目录；目录已不存在则回到 home。
+        try {
+          target = await channel.realPath(path.value);
+        } on SftpError {
+          target = null;
+        }
+      }
+      path.value = target ?? await channel.realPath('.');
+      _openedOnce = true;
       await load();
     } catch (_) {
       error.value = 'UNKNOWN';
       loading.value = false;
+    } finally {
+      _opening = false;
     }
   }
 
   Future<void> load() async {
     final channel = _channel;
-    if (channel == null) return;
+    if (channel == null || isClosed) return;
     loading.value = true;
     error.value = null;
     try {
@@ -341,6 +463,9 @@ class SftpController extends GetxController {
 
   @override
   void onClose() {
+    _hostKeyWorker.dispose();
+    _authWorker.dispose();
+    _stateWorker.dispose();
     _channel?.close();
     super.onClose();
   }

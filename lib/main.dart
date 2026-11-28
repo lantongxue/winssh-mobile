@@ -12,7 +12,7 @@ Future<void> main() async {
   // Liquid Glass 设计语言（§7.0）：预热着色器后再启动，避免首帧白闪。
   // 玻璃主题 wrap 在 WinSshApp.build 内（测试入口共享）。
   await LiquidGlassWidgets.initialize();
-  // 当前返回内存占位引擎；Dart 引擎落地后同接口替换（§3.5）。
+  // 真实 Dart 引擎：dartssh2 + sqlite3 + pointycastle（§3.5）。
   Engine.register(await createEngineApi());
   _registerAssetLicenses();
   runApp(const WinSshApp());

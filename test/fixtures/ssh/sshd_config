@@ -1,0 +1,12 @@
+# 集成测试专用配置（暴露到宿主 127.0.0.1 的高位端口，勿用于生产）。
+Port 22
+ListenAddress 0.0.0.0
+PermitRootLogin no
+AllowUsers tester
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitEmptyPasswords no
+Subsystem sftp internal-sftp
+UsePAM no
+PidFile /run/sshd.pid

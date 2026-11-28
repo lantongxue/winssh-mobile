@@ -11,7 +11,7 @@
 | 一致性 | **iOS/Android 视觉与操作完全一致，平板同理**（硬规则，见 [CLAUDE.md](../CLAUDE.md) 与 7.0） |
 | 技术 | **Flutter（纯 Dart）**：Dart UI + Impeller 自绘 · Dart 协议引擎（dartssh2 + sqlite3 + pointycastle）；与桌面端兼容靠格式契约，不复用 Rust 代码 |
 | 视觉稿 | [visual-v1.html](visual-v1.html)（手机 + 平板，深/浅双外观，悬浮圆角 dock） |
-| 状态 | Flutter + 纯 Dart 定案（选型依据 [tech-selection-v1.md](tech-selection-v1.md)）；Rust 引擎已移除，Dart 引擎待评审后实现；UI 层与内存占位引擎已就绪 |
+| 状态 | Flutter + 纯 Dart 定案（选型依据 [tech-selection-v1.md](tech-selection-v1.md)）；Rust 引擎已移除，Dart 引擎已实现（dartssh2 SSH/SFTP/传输 + sqlite3 + `.wspbak`），本地 sshd 集成测试通过；UI 层测试仍注入内存占位引擎 |
 
 > **一句话方案**：全部界面用 Flutter（Dart + Impeller 自绘）按第 7 章设计系统实现（仅 iOS/Android，
 > 手机优先、平板自适应），SSH/SFTP 协议引擎用**纯 Dart**（dartssh2），终端用 xterm.dart
@@ -206,6 +206,10 @@ dartssh2 的 socket 回调与加解密跑在引擎后台 isolate，而 UI 回调
 M0 真机验证（背压传回 TCP、合帧、xterm fork）。isolate 划分（每会话 vs 共享引擎 isolate）
 M0 定，接口不变。
 
+> 实现状态：当前 dartssh2 协议层与 UI 同 isolate（接口与事件语义已按本节落地，含 socket
+> pause/resume 背压与 12ms 合帧）；独立引擎 isolate 的划分待 M0 真机性能验证后接入，
+> 对外 `EngineApi` 契约不变。
+
 ### 3.4 终端数据流（性能关键路径）
 
 ```
@@ -227,6 +231,10 @@ SSH 服务器字节流
 设计约束：
 - **批处理是硬要求**：`data` 事件频率上限约 60–120 次/秒，单次 payload 无上限
   （引擎侧合并），保证 UI isolate 不被事件风暴打满。
+- **密码套件偏好**：dartssh2 纯 Dart 的 AES-GCM 实测约 1.4MB/s，ChaCha20-Poly1305 /
+  AES-CTR 约 32MB/s。客户端把 ChaCha20-Poly1305 置顶（AEAD），其次 AES-CTR（EtM），
+  AES-GCM 仅作兼容兜底——否则与 OpenSSH 协商到 GCM 会把终端输出和大文件传输拖慢
+  一个数量级（实现见 `dart_ssh_session.dart` 的 `_algorithms`）。
 - 会话在引擎侧保留**最近 256KB 输出环形缓冲**：页面被弹出后重新进入时回放，
   解决「切走再切回丢屏」问题（页面在导航栈内保持挂载，但跨 tab 重开会话页
   是新实例）。
@@ -237,8 +245,9 @@ SSH 服务器字节流
 
 > **事实来源是 `lib/engine/api.dart`（纯 Dart 接口，唯一边界）**，UI/state 层只依赖它。
 > 以下 TS 记法为评审示意，与 api.dart 同构：异步调用 → `Future`；事件流 → `Stream`。
-> 当前实现为内存占位引擎（`lib/engine/mock/`，web 预览与测试同源）；dartssh2/sqlite3
-> 真实引擎按 §12 里程碑落地，同接口替换，UI 层零改动。
+> 当前实现：`lib/engine/ssh|sftp|transfers/` 为真实 dartssh2 引擎（应用入口）；
+> `lib/engine/stub/` 仅在 UI 测试/离线预览中经 `DartEngineApi.forTest()` 注入，
+> 与真实引擎同接口，UI 层零改动。
 
 ```ts
 // ── SSH 会话 ──────────────────────────────────────────────
@@ -404,17 +413,17 @@ winssh-app/
 │   ├── ui/                  设计系统层（第 7 章组件清单，全 App 唯一控件来源）
 │   ├── state/               hosts / sessions / transfers / settings
 │   ├── features/            hosts / terminal / sftp / transfers / settings
+│   ├── db/                  sqlite3 数据层（与桌面端同 schema）
 │   ├── shell/               compact/regular 两套壳与路由（Navigator / Router）
 │   ├── l10n/                zh-Hans / en 文案
 │   └── engine/              引擎边界（纯 Dart，唯一入口）
 │       ├── api.dart         接口契约 + 数据模型（§3.5）
-│       ├── registry.dart    入口注册（当前返回内存占位实现）
-│       ├── mock/            内存占位引擎（web 预览 / 测试 / 真实引擎落地前占位）
-│       ├── ssh/             dartssh2 会话（M2）
-│       ├── sftp/            dartssh2 SFTP（M3）
-│       ├── transfers/       传输引擎（M3）
-│       ├── store/           sqlite3 数据层（M1）
-│       └── backup/          .wspbak 容器 + WebDAV/S3 同步（M1 / P1）
+│       ├── registry.dart    入口注册（返回真实 Dart 引擎）
+│       ├── ssh/             dartssh2 会话：TOFU / 认证 / shell / 背压
+│       ├── sftp/            dartssh2 SFTP 通道
+│       ├── transfers/       传输引擎（上传暂存 + 下载流式）
+│       ├── stub/            内存占位实现（仅 UI 测试经 forTest 注入）
+│       └── *.dart           dart_engine 聚合入口 / .wspbak 备份 / WebDAV/S3 同步
 ├── third_party/xterm/       xterm.dart 自维护 fork（ServerBox 式 vendored，见 R12）
 └── test/                    flutter test（widget/单元/引擎，全部 Dart）
 ```
@@ -1193,7 +1202,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 | 层 | 工具 | 覆盖 |
 |---|---|---|
 | UI 单元/交互 | `flutter test`（widget/单元） | 路由、主机 CRUD、表单校验、认证状态机、传输列表；**在 engine 边界注入内存占位引擎（MockEngineApi）**，无需真服务器 |
-| Dart 引擎 | `flutter test`（引擎 isolate 内） | 协议层对本地 sshd（Docker openssh-server）集成测试：两种认证、TOFU、channel 复用、大文件传输、断线；**备份互操作：用桌面端生成的 `.wspbak`（明文/加密）做导入夹具，App 导出物回灌桌面端测试** |
+| Dart 引擎 | `flutter test`（引擎 isolate 内） | `test/ssh_integration_test.dart` 对本地 sshd（Docker 夹具，`test/fixtures/ssh/`）跑协议层：两种认证、TOFU（未知/变更/拒绝）、channel 复用、大文件上传下载与取消、断线；**备份互操作：用桌面端生成的 `.wspbak`（明文/加密）做导入夹具，App 导出物回灌桌面端测试** |
 | 桥接压力 | 手动 + 脚本 | `yes` 洪水、100MB 上传/下载、弱网（Network Link Conditioner） |
 | 设备矩阵 | 手动 | iPhone（小屏+灵动岛）、Android（中端+低端）、iPad / Android 平板分栏；深浅色 × 中英文 |
 | **双端一致性走查** | 手动 + 截图比对 | 同页面 iOS/Android 逐屏对照（7.0）：组件观感、间距、导航手势、双栏行为；差异只允许出现在 OS 层清单内 |

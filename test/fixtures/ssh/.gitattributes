@@ -1,0 +1,5 @@
+# OpenSSH 私钥/公钥对行尾敏感：禁止任何 EOL 转换，保证跨平台字节一致。
+id_ed25519 -text
+id_ed25519_enc -text
+authorized_keys text eol=lf
+*.pub text eol=lf

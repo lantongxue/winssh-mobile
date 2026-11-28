@@ -289,7 +289,7 @@ class StubSshSession implements SshSessionApi {
   }
 }
 
-/// TOFU 信任记录内存仓（占位实现用，dartssh2 接入后走 trusted_hosts 表）。
+/// TOFU 信任记录内存仓（仅占位实现用；真实引擎落 trusted_hosts 表）。
 class TrustedHostStore {
   final List<TrustedHostEntry> trusted = [];
 
