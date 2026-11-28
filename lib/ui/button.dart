@@ -11,8 +11,10 @@ enum AppButtonSize { sm, md }
 
 /// ui/Button：liquid glass 原生按钮（GlassButton.custom）。variant→库 style：
 /// primary/danger=prominent、secondary=filled、ghost/outline=transparent；
-/// danger 以 tintColor 着系统红。配色/字体/形状交库默认，surfaceStyle 随祖先
+/// danger 以 tintColor 着系统红。配色/字体交库默认，surfaceStyle 随祖先
 /// （实色卡/分组/弹层内自动 solid，页面上为原生玻璃），双端同一观感。
+/// 形状显式用药丸形（库 GlassToggle.button 同款默认 LiquidRoundedSuperellipse）：
+/// GlassButton.custom 默认 LiquidOval 只对方形图标钮成立，宽文本钮会渲染成椭圆。
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -77,6 +79,8 @@ class AppButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       style: style,
+      // 大半径经 RRect 钳制到 height/2 → 完美药丸；100 与库胶囊控件默认一致。
+      shape: const LiquidRoundedSuperellipse(borderRadius: 100),
       tintColor: variant == AppButtonVariant.danger ? t.destructive : null,
       width: expanded ? double.infinity : null,
       height: height,
