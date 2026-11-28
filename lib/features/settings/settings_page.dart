@@ -61,12 +61,8 @@ class SettingsPage extends StatelessWidget {
       title: 'settings.title'.tr,
       large: true,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          0,
-          AppSpacing.lg,
-          AppSpacing.xxl,
-        ),
+        // 横向留白由 AppGroup 的库默认 margin(16) 提供，页面不再叠加。
+        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
         children: [
           AppGroup(
             title: 'settings.appearance'.tr,
@@ -101,7 +97,6 @@ class SettingsPage extends StatelessWidget {
             children: [
               Obx(
                 () => AppListItem(
-                  height: 52,
                   leading: const AppIcon(AppIcons.type),
                   title: 'settings.fontSize'.tr,
                   trailing: Text(
@@ -128,7 +123,6 @@ class SettingsPage extends StatelessWidget {
               ),
               Obx(
                 () => AppListItem(
-                  height: 52,
                   leading: const AppIcon(AppIcons.bell),
                   title: 'settings.bellHaptics'.tr,
                   trailing: AppSwitch(
@@ -167,7 +161,6 @@ class SettingsPage extends StatelessWidget {
             title: 'settings.security'.tr,
             children: [
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.shieldCheck),
                 title: 'settings.knownHosts'.tr,
                 trailing: AppIcon(
@@ -178,7 +171,6 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => shell.push(Routes.knownHosts),
               ),
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.key),
                 title: 'settings.keys'.tr,
                 trailing: AppIcon(
@@ -194,7 +186,6 @@ class SettingsPage extends StatelessWidget {
             title: 'settings.backup'.tr,
             children: [
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.archive),
                 title: 'settings.backupManage'.tr,
                 subtitle: 'settings.backupDesc'.tr,
@@ -206,7 +197,6 @@ class SettingsPage extends StatelessWidget {
                 onTap: () => shell.push(Routes.backup),
               ),
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.globe),
                 title: 'settings.backupSync'.tr,
                 subtitle: 'settings.backupSyncDesc'.tr,
@@ -223,7 +213,6 @@ class SettingsPage extends StatelessWidget {
             title: 'settings.storage'.tr,
             children: [
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.hardDrive),
                 title: 'settings.downloads'.tr,
                 trailing: AppIcon(
@@ -239,7 +228,6 @@ class SettingsPage extends StatelessWidget {
             title: 'settings.about'.tr,
             children: [
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.info),
                 title: 'settings.aboutWinSSH'.tr,
                 trailing: AppIcon(
@@ -251,7 +239,6 @@ class SettingsPage extends StatelessWidget {
               ),
               if (kDebugMode)
                 AppListItem(
-                  height: 52,
                   leading: const AppIcon(AppIcons.grid),
                   title: 'ui Gallery',
                   subtitle: 'debug',

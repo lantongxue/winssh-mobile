@@ -25,7 +25,8 @@ class AboutPage extends StatelessWidget {
       title: 'about.title'.tr,
       showBack: true,
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        // 横向留白由 AppGroup 的库默认 margin(16) 提供。
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
         children: [
           const SizedBox(height: AppSpacing.xl),
           Center(
@@ -49,7 +50,6 @@ class AboutPage extends StatelessWidget {
           AppGroup(
             children: [
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.fileText),
                 title: 'about.licenses'.tr,
                 trailing: AppIcon(
@@ -65,7 +65,6 @@ class AboutPage extends StatelessWidget {
                 ),
               ),
               AppListItem(
-                height: 52,
                 leading: const AppIcon(AppIcons.externalLink),
                 title: 'about.feedback'.tr,
                 subtitle: feedbackUrl,

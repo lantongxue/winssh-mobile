@@ -60,7 +60,6 @@ class AppSelect<T> extends StatelessWidget {
         children: [
           for (final o in options)
             AppListItem(
-              height: 52,
               leading: o.icon == null
                   ? null
                   : AppIcon(o.icon!, size: AppIconSize.md),

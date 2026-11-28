@@ -75,7 +75,6 @@ class SessionsPage extends StatelessWidget {
             final minutes = DateTime.now().difference(e.createdAt).inMinutes;
             return Obx(
               () => AppListItem(
-                height: 64,
                 leading: AppStatusDot(
                   color: stateColor(context, e.state.value),
                   size: 10,

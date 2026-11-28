@@ -179,7 +179,6 @@ class HostsPage extends StatelessWidget {
                   final lastMs = hosts.lastConnectedMs(h.id);
                   return Builder(
                     builder: (itemContext) => AppListItem(
-                      height: 64,
                       title: h.displayName,
                       titleWidget: Row(
                         children: [

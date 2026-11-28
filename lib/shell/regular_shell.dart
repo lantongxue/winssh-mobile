@@ -132,7 +132,6 @@ class _Sidebar extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final h = list[i];
                   return AppListItem(
-                    height: 52,
                     title: h.displayName,
                     subtitle: h.endpoint,
                     onTap: () => shell.connectHost(h),

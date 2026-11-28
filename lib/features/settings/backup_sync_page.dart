@@ -698,7 +698,6 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
           else
             for (final file in files)
               AppListItem(
-                height: 60,
                 leading: const AppIcon(AppIcons.archive),
                 title: file.updatedAt ?? file.name,
                 subtitle: file.name,

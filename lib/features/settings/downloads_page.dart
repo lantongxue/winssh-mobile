@@ -62,7 +62,6 @@ class DownloadsPage extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final f = c.files[i];
                   return AppListItem(
-                    height: 64,
                     title: f.name,
                     subtitle:
                         '${Fmt.bytes(f.size)} · ${Fmt.relativeTime(f.modified)}',

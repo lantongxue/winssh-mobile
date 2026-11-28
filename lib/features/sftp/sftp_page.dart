@@ -353,7 +353,6 @@ class SftpPage extends StatelessWidget {
                       itemBuilder: (context, i) {
                         if (showUp && i == 0) {
                           return AppListItem(
-                            height: 52,
                             leading: AppIcon(
                               AppIcons.arrowUp,
                               size: AppIconSize.md,
@@ -423,7 +422,6 @@ class _EntryRow extends StatelessWidget {
     };
     return Builder(
       builder: (itemContext) => AppListItem(
-        height: 56,
         leading: AppIcon(icon, size: AppIconSize.md, color: color),
         title: e.name,
         subtitle: subtitle.isEmpty ? null : subtitle,

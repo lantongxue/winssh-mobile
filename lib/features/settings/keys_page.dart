@@ -138,7 +138,6 @@ class _KeysPageState extends State<KeysPage> {
                 final e = _entries[i];
                 return Builder(
                   builder: (itemContext) => AppListItem(
-                    height: 64,
                     leading: AppIcon(AppIcons.key, color: t.mutedForeground),
                     title: e.name,
                     subtitleWidget: Column(

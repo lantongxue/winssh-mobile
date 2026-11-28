@@ -74,7 +74,6 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
               itemBuilder: (context, i) {
                 final e = _entries[i];
                 return AppListItem(
-                  height: 64,
                   title: '${e.hostname}:${e.port}',
                   subtitleWidget: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

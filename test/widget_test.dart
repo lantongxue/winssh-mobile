@@ -351,4 +351,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2200));
     await tester.pump(const Duration(milliseconds: 300));
   });
+
+  // 设置页分组（§5.8）：行高/内边距/分隔线缩进走库默认。回归 AppListItem
+  // 曾横向-only 覆盖 contentPadding，导致行无纵向内边距、文本溢出分组卡面。
+  testWidgets('compact: settings rows keep GlassListTile library defaults', (
+    tester,
+  ) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(GlassTabBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final tileFinder = find.byType(GlassListTile).first;
+    final tile = tester.widget<GlassListTile>(tileFinder);
+    expect(
+      tile.contentPadding,
+      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    );
+    // 20pt 图标行 + 上下各 12pt（库默认）→ 行高 44；旧实现纵向 0 时仅 20。
+    expect(tester.getSize(tileFinder).height, greaterThanOrEqualTo(44));
+
+    // 带 leading 的行之后，分隔线按库默认缩进到文字起点（56）。
+    final dividers = tester.widgetList<GlassDivider>(
+      find.byType(GlassDivider),
+    );
+    expect(dividers.any((d) => d.indent == 56), isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

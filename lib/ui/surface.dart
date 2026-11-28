@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'list_item.dart';
 import 'tokens.dart';
 
 /// ui/Surface / Card：liquid glass 设计语言下的内容卡（§7.5）。
@@ -36,34 +37,48 @@ class AppSurface extends StatelessWidget {
   }
 }
 
-/// 设置页分组面：liquid glass 分组（§5.8），实色面 + 自动内缩分隔线。
+/// 设置页分组面：liquid glass 分组（§5.8），实色面 + 内缩分隔线（库默认）。
 class AppGroup extends StatelessWidget {
   const AppGroup({super.key, required this.children, this.title});
 
   final List<Widget> children;
   final String? title;
 
+  /// 库默认为带 leading 的行插入的分隔线缩进
+  /// （32 leading 槽 + 12 间隔 + 12 内容内缩）。
+  static const double _leadingDividerIndent = 56;
+
+  /// GlassGroupedSection 只在子级直接是 [GlassListTile] 时识别 leading，
+  /// 并按库默认缩进（有 leading=56、无 leading=16）插入分隔线。
+  /// [AppListItem] 包了一层，库看不到 leading，这里按同一默认规则自行插入。
+  List<Widget> _withDividers() {
+    if (children.length < 2) return children;
+    final out = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      final child = children[i];
+      out.add(child);
+      if (i == children.length - 1) continue;
+      if (child is GlassDivider || children[i + 1] is GlassDivider) continue;
+      final hasLeading = child is AppListItem && child.leading != null;
+      out.add(
+        GlassDivider(
+          indent: hasLeading ? _leadingDividerIndent : AppSpacing.lg,
+          endIndent: AppSpacing.lg,
+        ),
+      );
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
+    // 分组内外距、分隔线缩进、标题字体全部用库默认：
+    // margin 16/6（iOS inset-grouped）、header secondaryLabel 13。
+    // 页面不再叠加横向 padding（否则双倍内缩）。
     return GlassGroupedSection(
       surfaceStyle: GlassSurfaceStyle.solid,
-      dividerIndent: AppSpacing.lg,
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      header: title == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.xs,
-                bottom: AppSpacing.sm,
-              ),
-              child: Text(
-                title!.toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.tokens.mutedForeground,
-                ),
-              ),
-            ),
-      children: children,
+      header: title == null ? null : Text(title!),
+      children: _withDividers(),
     );
   }
 }
