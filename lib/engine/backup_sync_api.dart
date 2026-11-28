@@ -14,11 +14,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:webdav_client_plus/webdav_client_plus.dart';
 
 import 'api.dart';
 import '../db/database.dart';
+import '../utils/temp_dir.dart';
 import 'backup_api.dart';
 import 's3_store.dart';
 import 'webdav_store.dart';
@@ -141,7 +141,7 @@ class DartBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<String> backupNow(BackupConfig config) async {
-    final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    final tempDir = (await _tempDir()).path;
 
     // 1. 导出 .wspbak 到临时文件
     final backupApi = DartBackupApi(_dbService, _dbPath, tempDir: tempDir);
@@ -228,7 +228,7 @@ class DartBackupSyncApi implements BackupSyncApi {
     String? password,
   }) async {
     final store = _openStore(config);
-    final tempDir = _tempDirOverride ?? (await getTemporaryDirectory()).path;
+    final tempDir = (await _tempDir()).path;
     // 临时文件名自己生成，不拿远端文件名拼本地路径：远端名可能带 `../`
     // 或撞上导出中的同名临时文件。
     final tmpPath =
@@ -304,6 +304,10 @@ class DartBackupSyncApi implements BackupSyncApi {
   }
 
   // ── 内部 ──────────────────────────────────────────────────
+
+  /// 已存在的临时目录（测试可注入；macOS 沙盒下 path_provider 给的
+  /// `Caches/<bundle>` 首次运行不存在，由 `appTempDir` 兜底建出来）。
+  Future<Directory> _tempDir() => appTempDir(override: _tempDirOverride);
 
   /// 远端动作的错误统一成 [EngineException]：UI 的密码重试/内联提示只认
   /// 引擎文案，原始 `WebdavException` / `DioException` / `S3Exception` 漏出去
