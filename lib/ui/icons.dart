@@ -12,6 +12,8 @@ abstract final class AppIcons {
   static const String chevronUp = 'chevron-up';
   static const String ellipsisVertical = 'ellipsis-vertical';
   static const String arrowUpDown = 'arrow-up-down';
+  static const String sidebarLeft = 'sidebar-left';
+  static const String sidebarRight = 'sidebar-right';
 
   // 动作
   static const String plus = 'plus';

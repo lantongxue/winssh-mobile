@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -5,6 +7,7 @@ import '../features/hosts/host_browser.dart';
 import '../routes.dart';
 import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
+import '../state/settings_controller.dart';
 import '../state/transfers_controller.dart';
 import '../ui/badge.dart';
 import '../ui/field.dart';
@@ -18,17 +21,40 @@ import 'shell_controller.dart';
 
 /// 常规壳（iPad / Android 平板横屏）：固定侧栏 + 内容栏导航栈。
 /// FloatingDock 隐藏，侧栏入口用 SidebarItem（§4.1）。
+///
+/// 侧栏收起（FlClash `NavigationSidebar` 同几何/交互）：顶部收起按钮把侧栏
+/// 收为 48pt icon rail、再点展开回 320pt；250ms 宽度过渡，标签淡出 + 裁切
+/// （图标位置不动），rail 态入口带 tooltip；状态持久化 `app.sidebar_collapsed`。
 class RegularShell extends StatelessWidget {
   const RegularShell({super.key});
+
+  /// FlClash _compactWidth / 本仓侧栏展开宽。
+  static const double _railWidth = 48;
+  static const double _expandedWidth = 320;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final s = Get.find<SettingsController>();
     return Scaffold(
       backgroundColor: t.background,
       body: Row(
         children: [
-          SizedBox(width: 320, child: const _Sidebar()),
+          Obx(
+            () => TweenAnimationBuilder<double>(
+              tween: Tween(end: s.sidebarCollapsed.value ? 0.0 : 1.0),
+              duration: AppMotion.of(
+                context,
+                const Duration(milliseconds: 250),
+              ),
+              curve: AppMotion.curve,
+              builder: (context, progress, _) => SizedBox(
+                key: const ValueKey('regular-sidebar'),
+                width: lerpDouble(_railWidth, _expandedWidth, progress),
+                child: _Sidebar(progress: progress),
+              ),
+            ),
+          ),
           VerticalDivider(width: 1, color: t.border),
           Expanded(
             child: Navigator(
@@ -61,7 +87,14 @@ class RegularShell extends StatelessWidget {
 }
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar();
+  const _Sidebar({required this.progress});
+
+  /// 0 = rail，1 = 展开；过渡期间行按展开宽排布并裁切（FlClash 同手法）。
+  final double progress;
+
+  double get _labelOpacity => ((progress - 0.4) / 0.6).clamp(0.0, 1.0);
+
+  bool get _rail => progress < 0.5;
 
   @override
   Widget build(BuildContext context) {
@@ -70,93 +103,181 @@ class _Sidebar extends StatelessWidget {
     final shell = Get.find<ShellController>();
     final sessions = Get.find<SessionsController>();
     final transfers = Get.find<TransfersController>();
+    final s = Get.find<SettingsController>();
     return SafeArea(
       right: false,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
+              AppSpacing.xs,
               AppSpacing.md,
-              AppSpacing.md,
+              AppSpacing.xs,
               AppSpacing.sm,
             ),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    'dock.hosts'.tr,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
                 AppIconButton(
-                  icon: AppIcons.plus,
-                  tooltip: 'hosts.add'.tr,
-                  onPressed: () => shell.openHostEdit(),
+                  size: 40,
+                  icon: s.sidebarCollapsed.value
+                      ? AppIcons.sidebarRight
+                      : AppIcons.sidebarLeft,
+                  tooltip:
+                      (s.sidebarCollapsed.value
+                              ? 'sidebar.expand'
+                              : 'sidebar.collapse')
+                          .tr,
+                  onPressed: () =>
+                      s.setSidebarCollapsed(!s.sidebarCollapsed.value),
+                ),
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: AlignmentDirectional.centerStart,
+                        minWidth: 272,
+                        maxWidth: 272,
+                        child: Opacity(
+                          opacity: _labelOpacity,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'dock.hosts'.tr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              AppIconButton(
+                                size: 40,
+                                icon: AppIcons.plus,
+                                tooltip: 'hosts.add'.tr,
+                                onPressed: () => shell.openHostEdit(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: AppTextField(
-              hint: 'hosts.searchHint'.tr,
-              onChanged: (v) => hosts.query.value = v,
-              suffix: Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: AppIcon(
-                  AppIcons.search,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
+          Expanded(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: AlignmentDirectional.centerStart,
+                minWidth: 312,
+                maxWidth: 312,
+                child: Opacity(
+                  opacity: _labelOpacity,
+                  child: IgnorePointer(
+                    ignoring: _rail,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: AppTextField(
+                            hint: 'hosts.searchHint'.tr,
+                            onChanged: (v) => hosts.query.value = v,
+                            suffix: Padding(
+                              padding: const EdgeInsets.only(
+                                right: AppSpacing.sm,
+                              ),
+                              child: AppIcon(
+                                AppIcons.search,
+                                size: AppIconSize.sm,
+                                color: t.mutedForeground,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        const Expanded(child: HostBrowser(dense: true)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          const Expanded(child: HostBrowser(dense: true)),
           Divider(height: 1, color: t.border),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              children: [
-                Obx(
-                  () => SidebarItem(
-                    icon: AppIcons.terminal,
-                    label: 'dock.sessions'.tr,
-                    badge: sessions.activeCount > 0
-                        ? AppBadge(
-                            label: '${sessions.activeCount}',
-                            tone: AppBadgeTone.success,
-                          )
-                        : null,
-                    onTap: () =>
-                        Get.toNamed(Routes.sessions, id: NavIds.content),
+            child: SizedBox(
+              height: 132,
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  minWidth: 304,
+                  maxWidth: 304,
+                  child: Column(
+                    children: [
+                      Obx(
+                        () => _entry(
+                          icon: AppIcons.terminal,
+                          label: 'dock.sessions'.tr,
+                          badge: sessions.activeCount > 0
+                              ? AppBadge(
+                                  label: '${sessions.activeCount}',
+                                  tone: AppBadgeTone.success,
+                                )
+                              : null,
+                          onTap: () =>
+                              Get.toNamed(Routes.sessions, id: NavIds.content),
+                        ),
+                      ),
+                      Obx(
+                        () => _entry(
+                          icon: AppIcons.arrowUpDown,
+                          label: 'transfers.title'.tr,
+                          badge: transfers.activeCount > 0
+                              ? AppBadge(
+                                  label: '${transfers.activeCount}',
+                                  tone: AppBadgeTone.warning,
+                                )
+                              : null,
+                          onTap: () =>
+                              Get.toNamed(Routes.transfers, id: NavIds.content),
+                        ),
+                      ),
+                      _entry(
+                        icon: AppIcons.settings,
+                        label: 'dock.settings'.tr,
+                        onTap: () =>
+                            Get.toNamed(Routes.settings, id: NavIds.content),
+                      ),
+                    ],
                   ),
                 ),
-                Obx(
-                  () => SidebarItem(
-                    icon: AppIcons.arrowUpDown,
-                    label: 'transfers.title'.tr,
-                    badge: transfers.activeCount > 0
-                        ? AppBadge(
-                            label: '${transfers.activeCount}',
-                            tone: AppBadgeTone.warning,
-                          )
-                        : null,
-                    onTap: () =>
-                        Get.toNamed(Routes.transfers, id: NavIds.content),
-                  ),
-                ),
-                SidebarItem(
-                  icon: AppIcons.settings,
-                  label: 'dock.settings'.tr,
-                  onTap: () => Get.toNamed(Routes.settings, id: NavIds.content),
-                ),
-              ],
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// rail 态入口只余图标，标签改 tooltip（FlClash rowTooltip 同语义）。
+  Widget _entry({
+    required String icon,
+    required String label,
+    Widget? badge,
+    required VoidCallback onTap,
+  }) {
+    final item = SidebarItem(
+      icon: icon,
+      label: label,
+      badge: badge,
+      labelOpacity: _labelOpacity,
+      onTap: onTap,
+    );
+    return _rail ? Tooltip(message: label, child: item) : item;
   }
 }

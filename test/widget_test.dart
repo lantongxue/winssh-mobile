@@ -137,6 +137,42 @@ void main() {
     expect(Get.find<ShellController>().regular, isTrue);
   });
 
+  testWidgets('regular: sidebar collapse toggle rails to 48 and persists', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final sidebar = find.byKey(const ValueKey('regular-sidebar'));
+    expect(tester.getSize(sidebar).width, 320);
+
+    // 收起：250ms 宽度过渡到 48 rail，落库 app.sidebar_collapsed=1。
+    await tester.tap(find.byTooltip('Collapse sidebar'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sidebar).width, 48);
+    expect(
+      await native.settings.get(SettingsController.kSidebarCollapsed),
+      '1',
+    );
+
+    // 展开：回 320，落库 0。
+    await tester.tap(find.byTooltip('Expand sidebar'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sidebar).width, 320);
+    expect(
+      await native.settings.get(SettingsController.kSidebarCollapsed),
+      '0',
+    );
+  });
+
   testWidgets('compact: host list shows group header and protocol chips', (
     tester,
   ) async {

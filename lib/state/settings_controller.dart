@@ -19,12 +19,14 @@ class SettingsController extends GetxController {
   static const String kKeepaliveSecs = 'app.keepalive_secs';
   static const String kPromptHosts = 'app.prompt_hosts';
   static const String kStarredHosts = 'app.starred_hosts';
+  static const String kSidebarCollapsed = 'app.sidebar_collapsed';
 
   final themeMode = ThemeMode.system.obs;
   final terminalFontSize = 13.0.obs;
   final scrollback = 1000.obs;
   final bellHaptics = true.obs;
   final keepaliveSecs = 30.obs;
+  final sidebarCollapsed = false.obs;
   final loaded = false.obs;
 
   SettingsApi get _api => Engine.instance.settings;
@@ -55,6 +57,7 @@ class SettingsController extends GetxController {
     bellHaptics.value = (await _api.get(kBellHaptics)) != '0';
     keepaliveSecs.value =
         int.tryParse(await _api.get(kKeepaliveSecs) ?? '') ?? 30;
+    sidebarCollapsed.value = (await _api.get(kSidebarCollapsed)) == '1';
     loaded.value = true;
     Get.changeThemeMode(themeMode.value);
   }
@@ -89,5 +92,11 @@ class SettingsController extends GetxController {
   void setKeepaliveSecs(int value) {
     keepaliveSecs.value = value;
     _api.set(kKeepaliveSecs, '$value');
+  }
+
+  /// 常规壳侧栏收起（§4.1，FlClash NavigationSidebar 同交互）：即时 + 持久化。
+  void setSidebarCollapsed(bool value) {
+    sidebarCollapsed.value = value;
+    _api.set(kSidebarCollapsed, value ? '1' : '0');
   }
 }

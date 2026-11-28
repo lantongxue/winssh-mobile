@@ -27,6 +27,8 @@ class AppTranslations extends Translations {
     'dock.hosts': '主机',
     'dock.sessions': '会话',
     'dock.settings': '设置',
+    'sidebar.collapse': '收起侧栏',
+    'sidebar.expand': '展开侧栏',
 
     'welcome.title': '选择一台主机开始',
     'welcome.message': '从左侧列表连接服务器，或点 + 添加新主机',
@@ -353,6 +355,8 @@ class AppTranslations extends Translations {
     'dock.hosts': 'Hosts',
     'dock.sessions': 'Sessions',
     'dock.settings': 'Settings',
+    'sidebar.collapse': 'Collapse sidebar',
+    'sidebar.expand': 'Expand sidebar',
 
     'welcome.title': 'Pick a host to start',
     'welcome.message': 'Connect from the sidebar, or tap + to add a host',

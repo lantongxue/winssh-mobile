@@ -461,6 +461,13 @@ SplitView
 
 - 常规壳下 FloatingDock 隐藏，侧栏入口用 `ui/SidebarItem` 呈现；
   平板终端多会话标签（P1）。
+- **侧栏收起（2026-11-28，FlClash `NavigationSidebar` 同交互）**：侧栏顶部收起按钮
+  （`AppIcons.sidebarLeft / sidebarRight` → Cupertino `sidebar_left / sidebar_right`）
+  在 320pt 展开 ↔ 48pt icon rail 间切换（FlClash `_expandedWidth / _compactWidth`
+  同值）；250ms easeOutCubic 宽度过渡，标签/徽章淡出（opacity = (p−0.4)/0.6 clamp），
+  行按展开宽排布后裁切、图标位置不动（FlClash OverflowBox 同手法）；rail 态入口
+  标签改 tooltip；搜索框与主机列表 rail 态隐藏且不可点；状态持久化
+  `app.sidebar_collapsed`（'1'/'0'，随备份往返、桌面端原样保留）；双视觉体系同行为。
 - FloatingDock 悬浮于内容之上（内容底部留白避免遮挡），三页各自的导航栈根页显示，
   push 二级页后隐藏；切换 tab 用 Haptics.selection()。
 - 传输页从 SFTP 工具栏（带进行中角标）与会话页工具栏进入；不占一级 tab，

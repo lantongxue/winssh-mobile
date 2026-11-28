@@ -12,6 +12,7 @@ class SidebarItem extends StatelessWidget {
     this.selected = false,
     this.badge,
     this.onTap,
+    this.labelOpacity = 1,
   });
 
   final String icon;
@@ -19,6 +20,10 @@ class SidebarItem extends StatelessWidget {
   final bool selected;
   final Widget? badge;
   final VoidCallback? onTap;
+
+  /// 侧栏收放过渡中标签/徽章的淡出（FlClash labelOpacity 同式）；
+  /// 行宽由壳层裁切，图标位置不动。
+  final double labelOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -48,19 +53,24 @@ class SidebarItem extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppFontSize.body,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: selected ? t.foreground : t.mutedForeground,
+                    child: Opacity(
+                      opacity: labelOpacity,
+                      alwaysIncludeSemantics: true,
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.body,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: selected ? t.foreground : t.mutedForeground,
+                        ),
                       ),
                     ),
                   ),
-                  ?badge,
+                  if (badge != null)
+                    Opacity(opacity: labelOpacity, child: badge!),
                 ],
               ),
             ),

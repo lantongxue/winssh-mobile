@@ -24,6 +24,8 @@ class AppIcon extends StatelessWidget {
     AppIcons.chevronUp: CupertinoIcons.chevron_up,
     AppIcons.ellipsisVertical: CupertinoIcons.ellipsis_vertical,
     AppIcons.arrowUpDown: CupertinoIcons.arrow_up_arrow_down,
+    AppIcons.sidebarLeft: CupertinoIcons.sidebar_left,
+    AppIcons.sidebarRight: CupertinoIcons.sidebar_right,
     // 动作
     AppIcons.plus: CupertinoIcons.plus,
     AppIcons.search: CupertinoIcons.search,
