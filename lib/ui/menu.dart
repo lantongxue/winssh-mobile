@@ -70,6 +70,9 @@ Future<void> showAppMenu(
                   trailing: e.checked
                       ? AppIcon(AppIcons.check, size: 16, color: t.primary)
                       : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
                   onTap: () {
                     Navigator.of(sc).pop();
                     e.onTap?.call();

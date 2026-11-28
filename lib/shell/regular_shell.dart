@@ -209,12 +209,14 @@ class _Sidebar extends StatelessWidget {
           ),
           Divider(height: 1, color: t.border),
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
+            padding: EdgeInsets.all(_rail ? 0 : AppSpacing.sm),
             child: SizedBox(
               height: 132,
               child: ClipRect(
                 child: OverflowBox(
-                  alignment: AlignmentDirectional.centerStart,
+                  alignment: _rail
+                      ? Alignment.center
+                      : AlignmentDirectional.centerStart,
                   minWidth: 304,
                   maxWidth: 304,
                   child: Column(
@@ -276,6 +278,7 @@ class _Sidebar extends StatelessWidget {
       label: label,
       badge: badge,
       labelOpacity: _labelOpacity,
+      centered: _rail,
       onTap: onTap,
     );
     return _rail ? Tooltip(message: label, child: item) : item;

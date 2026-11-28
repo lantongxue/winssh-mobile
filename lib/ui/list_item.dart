@@ -55,6 +55,9 @@ class AppListItem extends StatelessWidget {
         onLongPress: onLongPress,
         selected: selected,
         selectedTileColor: t.accent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
         dense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,

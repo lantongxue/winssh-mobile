@@ -13,6 +13,7 @@ class SidebarItem extends StatelessWidget {
     this.badge,
     this.onTap,
     this.labelOpacity = 1,
+    this.centered = false,
   });
 
   final String icon;
@@ -24,6 +25,9 @@ class SidebarItem extends StatelessWidget {
   /// 侧栏收放过渡中标签/徽章的淡出（FlClash labelOpacity 同式）；
   /// 行宽由壳层裁切，图标位置不动。
   final double labelOpacity;
+
+  /// rail 态（侧栏收起）时图标居中、无水平 padding（§4.1）。
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -42,38 +46,49 @@ class SidebarItem extends StatelessWidget {
           highlightColor: t.accent,
           child: SizedBox(
             height: 44,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              child: Row(
-                children: [
-                  AppIcon(
-                    icon,
-                    size: AppIconSize.md,
-                    color: selected ? t.primary : t.mutedForeground,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Opacity(
-                      opacity: labelOpacity,
-                      alwaysIncludeSemantics: true,
-                      child: Text(
-                        label,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.body,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: selected ? t.foreground : t.mutedForeground,
+            child: centered
+                ? Center(
+                    child: AppIcon(
+                      icon,
+                      size: AppIconSize.md,
+                      color: selected ? t.primary : t.mutedForeground,
+                    ),
+                  )
+                : Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    child: Row(
+                      children: [
+                        AppIcon(
+                          icon,
+                          size: AppIconSize.md,
+                          color:
+                              selected ? t.primary : t.mutedForeground,
                         ),
-                      ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Opacity(
+                            opacity: labelOpacity,
+                            alwaysIncludeSemantics: true,
+                            child: Text(
+                              label,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppFontSize.body,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color:
+                                    selected ? t.foreground : t.mutedForeground,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (badge != null)
+                          Opacity(opacity: labelOpacity, child: badge!),
+                      ],
                     ),
                   ),
-                  if (badge != null)
-                    Opacity(opacity: labelOpacity, child: badge!),
-                ],
-              ),
-            ),
           ),
         ),
       ),
