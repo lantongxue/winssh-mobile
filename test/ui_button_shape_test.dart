@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:winssh/ui/button.dart';
+import 'package:winssh/ui/tokens.dart';
 
 /// 回归：AppButton 必须是药丸形，不是椭圆。
 /// GlassButton.custom 默认 LiquidOval 在宽文本钮上渲染成椭圆（bug 截图 2026-11-28）；
@@ -19,6 +20,40 @@ void main() {
     final button = tester.widget<GlassButton>(find.byType(GlassButton));
     expect(button.shape, isA<LiquidRoundedSuperellipse>());
     expect(button.shape, isNot(isA<LiquidOval>()));
+  });
+
+  // 回归：玻璃 prominent 无 tint 时库固定白前景，浅色模式白字白底不可见
+  //（bug 截图 2026-11-28「立即备份」）；主/危险钮须注入系统 accent tint。
+  testWidgets('AppButton primary/danger 注入 accent tint，次级不注入', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            AppButton(label: '主操作', onPressed: () {}),
+            AppButton(
+              label: '危险操作',
+              variant: AppButtonVariant.danger,
+              onPressed: () {},
+            ),
+            AppButton(
+              label: '次要操作',
+              variant: AppButtonVariant.secondary,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final buttons = tester
+        .widgetList<GlassButton>(find.byType(GlassButton))
+        .toList();
+    expect(buttons, hasLength(3));
+    expect(buttons[0].tintColor, AppTokens.light.primary);
+    expect(buttons[1].tintColor, AppTokens.light.destructive);
+    expect(buttons[2].tintColor, isNull);
   });
 
   test('大半径超椭圆在宽钮上钳制为药丸路径（椭圆会切掉近角点）', () {

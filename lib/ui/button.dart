@@ -53,6 +53,14 @@ class AppButton extends StatelessWidget {
         variant == AppButtonVariant.primary ||
         variant == AppButtonVariant.danger;
     final contentFg = onAccent ? Colors.white : null;
+    // 库对无 tint 的 prominent 玻璃一律取白前景（浅色下白字白底不可见）。
+    // 主/危险钮显式注入系统 accent / 系统红 tint —— 与库对 solid prominent
+    // 及对话框主操作的默认一致（accent 填充 + 亮度对比前景）。
+    final tint = switch (variant) {
+      AppButtonVariant.primary => t.primary,
+      AppButtonVariant.danger => t.destructive,
+      _ => null,
+    };
     final enabled = !disabled && !loading && onPressed != null;
     final height = size == AppButtonSize.md ? 44.0 : 36.0;
     final labelWidget = Text(label, overflow: TextOverflow.ellipsis);
@@ -81,7 +89,7 @@ class AppButton extends StatelessWidget {
       style: style,
       // 大半径经 RRect 钳制到 height/2 → 完美药丸；100 与库胶囊控件默认一致。
       shape: const LiquidRoundedSuperellipse(borderRadius: 100),
-      tintColor: variant == AppButtonVariant.danger ? t.destructive : null,
+      tintColor: tint,
       width: expanded ? double.infinity : null,
       height: height,
       child: child,
