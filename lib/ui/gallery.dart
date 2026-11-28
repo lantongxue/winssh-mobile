@@ -20,6 +20,7 @@ import 'segmented.dart';
 import 'select.dart';
 import 'sheet.dart';
 import 'sidebar_item.dart';
+import 'style.dart';
 import 'surface.dart';
 import 'toggle.dart';
 import 'tokens.dart';
@@ -60,6 +61,20 @@ class _GalleryPageState extends State<GalleryPage> {
       title: 'ui Gallery',
       showBack: true,
       actions: [
+        // 视觉体系切换（§7.7）：经典 ↔ 玻璃，全组件即时对照。
+        Obx(
+          () => AppIconButton(
+            icon: SettingsController.visualStyle.value == VisualStyle.classic
+                ? AppIcons.zap
+                : AppIcons.grid,
+            tooltip: 'visual style',
+            onPressed: () => settings.setVisualStyle(
+              SettingsController.visualStyle.value == VisualStyle.classic
+                  ? VisualStyle.glass
+                  : VisualStyle.classic,
+            ),
+          ),
+        ),
         Obx(
           () => AppIconButton(
             icon: settings.themeMode.value == ThemeMode.dark

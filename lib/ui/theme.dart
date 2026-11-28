@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'style.dart';
 import 'tokens.dart';
 
 /// Liquid Glass 全局主题：完全采用库默认光学（`GlassThemeData()` = ios27）。
@@ -9,10 +10,15 @@ import 'tokens.dart';
 /// Cupertino 系统蓝（CupertinoTheme.primaryColor），不再注入品牌色。
 GlassThemeData buildGlassTheme() => const GlassThemeData();
 
-/// 双端同一 ThemeData：系统字体（不设 fontFamily）+ iOS 系统色 token。
-/// 组件观感交 Glass / Cupertino 默认；此处仅保留颜色桥接与状态栏样式。
-ThemeData buildAppTheme(Brightness brightness) {
-  final t = brightness == Brightness.light ? AppTokens.light : AppTokens.dark;
+/// 双端同一 ThemeData：系统字体（不设 fontFamily）+ 体系 token。
+/// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass。
+/// 经典体系用完整 M3 ColorScheme 驱动 Material 组件（双端同源渲染）；
+/// 玻璃体系仅颜色桥接，组件观感交 Glass / Cupertino 默认。
+ThemeData buildAppTheme(
+  Brightness brightness, {
+  VisualStyle style = VisualStyle.glass,
+}) {
+  final t = AppTokens.forStyle(style, brightness);
   final base = ThemeData(brightness: brightness, useMaterial3: true);
   // 仅着色，字号/字重/字体交系统默认（原生观感）。
   final textTheme = base.textTheme.apply(
@@ -20,22 +26,52 @@ ThemeData buildAppTheme(Brightness brightness) {
     displayColor: t.foreground,
   );
 
+  final colorScheme = style == VisualStyle.classic
+      ? ColorScheme(
+          brightness: brightness,
+          primary: t.primary,
+          onPrimary: t.primaryForeground,
+          primaryContainer: t.primaryContainer,
+          onPrimaryContainer: t.onPrimaryContainer,
+          secondary: t.secondary,
+          onSecondary: t.onSecondaryContainer,
+          secondaryContainer: t.secondaryContainer,
+          onSecondaryContainer: t.onSecondaryContainer,
+          surface: t.background,
+          onSurface: t.foreground,
+          surfaceContainerLowest: t.card,
+          surfaceContainerLow: t.surfaceContainerLow,
+          surfaceContainer: t.surfaceContainer,
+          surfaceContainerHigh: t.surfaceContainerHigh,
+          surfaceContainerHighest: t.surfaceContainerHighest,
+          onSurfaceVariant: t.mutedForeground,
+          outline: t.input,
+          outlineVariant: t.border,
+          error: t.destructive,
+          onError: t.destructiveForeground,
+          errorContainer: t.destructiveContainer,
+          onErrorContainer: t.onDestructiveContainer,
+          inverseSurface: t.inverseSurface,
+          onInverseSurface: t.inverseOnSurface,
+        )
+      // primary 桥接 GlassDialog 等默认 accent → 系统蓝（token）。
+      : base.colorScheme.copyWith(
+          primary: t.primary,
+          onPrimary: t.primaryForeground,
+          secondary: t.secondary,
+          onSecondary: t.foreground,
+          surface: t.card,
+          onSurface: t.foreground,
+          onSurfaceVariant: t.mutedForeground,
+          error: t.destructive,
+          onError: t.destructiveForeground,
+          outline: t.border,
+          outlineVariant: t.input,
+        );
+
   return base.copyWith(
     scaffoldBackgroundColor: t.background,
-    // primary 桥接 GlassDialog 等默认 accent → 系统蓝（token）。
-    colorScheme: base.colorScheme.copyWith(
-      primary: t.primary,
-      onPrimary: t.primaryForeground,
-      secondary: t.secondary,
-      onSecondary: t.foreground,
-      surface: t.card,
-      onSurface: t.foreground,
-      onSurfaceVariant: t.mutedForeground,
-      error: t.destructive,
-      onError: t.destructiveForeground,
-      outline: t.border,
-      outlineVariant: t.input,
-    ),
+    colorScheme: colorScheme,
     textTheme: textTheme,
     dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
     appBarTheme: AppBarTheme(
@@ -53,7 +89,7 @@ ThemeData buildAppTheme(Brightness brightness) {
       selectionColor: t.primary.withValues(alpha: 0.25),
       selectionHandleColor: t.primary,
     ),
-    extensions: [t],
+    extensions: [t, AppStyle(style)],
   );
 }
 

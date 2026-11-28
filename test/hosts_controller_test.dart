@@ -26,7 +26,11 @@ void main() {
 
   tearDown(() async {
     Get.reset();
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    try {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows 句柄占用，best-effort 清理。
+    }
   });
 
   Future<HostsController> loaded() async {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'style.dart';
+
 class AppSegment<T> {
   const AppSegment({required this.value, required this.label});
 
@@ -27,6 +29,25 @@ class AppSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = segments.indexWhere((s) => s.value == value);
+    // 经典体系：M3 segmented button（outline 边 + 选中 secondaryContainer）。
+    if (AppStyle.isClassic(context)) {
+      final selected = index < 0 ? segments.first.value : value;
+      return SegmentedButton<T>(
+        segments: [
+          for (final s in segments)
+            ButtonSegment(value: s.value, label: Text(s.label)),
+        ],
+        selected: {selected},
+        showSelectedIcon: false,
+        onSelectionChanged: (set) {
+          if (set.isNotEmpty && set.first != value) onChanged(set.first);
+        },
+        style: SegmentedButton.styleFrom(
+          minimumSize: Size(0, height),
+          maximumSize: Size(double.infinity, height),
+        ),
+      );
+    }
     return GlassSegmentedControl(
       height: height,
       segments: [for (final s in segments) GlassSegment(label: s.label)],

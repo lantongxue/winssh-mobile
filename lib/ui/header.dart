@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/AppHeader：liquid glass 页头（GlassAppBar），返回 + 标题/副标题 + 动作，
@@ -39,6 +40,50 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final t = context.tokens;
     final fg = foregroundColor ?? t.foreground;
     final textTheme = Theme.of(context).textTheme;
+    final titleColumn = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          overflow: TextOverflow.ellipsis,
+          style: (large ? textTheme.titleLarge : textTheme.titleMedium)
+              ?.copyWith(color: fg),
+        ),
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodySmall?.copyWith(
+              color: foregroundColor != null
+                  ? fg.withValues(alpha: 0.7)
+                  : t.mutedForeground,
+            ),
+          ),
+      ],
+    );
+    final leading = showBack
+        ? AppIconButton(
+            icon: AppIcons.chevronLeft,
+            color: fg,
+            tooltip: 'common.back'.tr,
+            onPressed: onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
+          )
+        : null;
+    // 经典体系：M3 实色页头（surface 底、无模糊、无 hairline）。
+    if (AppStyle.isClassic(context)) {
+      return AppBar(
+        centerTitle: false,
+        toolbarHeight: preferredSize.height,
+        backgroundColor: backgroundColor ?? t.background,
+        foregroundColor: fg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: leading,
+        title: titleColumn,
+        actions: actions,
+      );
+    }
     return GlassAppBar(
       centerTitle: false,
       toolbarHeight: preferredSize.height,

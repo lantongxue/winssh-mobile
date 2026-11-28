@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'icon.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Spinner：liquid glass loading 指示（GlassProgressIndicator.circular）。
@@ -14,6 +15,17 @@ class AppSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 经典体系：M3 CircularProgressIndicator。
+    if (AppStyle.isClassic(context)) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: color ?? Theme.of(context).colorScheme.primary,
+        ),
+      );
+    }
     return GlassProgressIndicator.circular(
       size: size,
       strokeWidth: 2,
@@ -141,6 +153,19 @@ class AppProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 经典体系：M3 线性进度（4pt 轨道、full 圆角）。
+    if (AppStyle.isClassic(context)) {
+      return SizedBox(
+        height: height,
+        child: LinearProgressIndicator(
+          value: value,
+          color: color,
+          backgroundColor: context.tokens.muted,
+          minHeight: height,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+      );
+    }
     return SizedBox(
       height: height,
       child: GlassProgressIndicator.linear(value: value, color: color),

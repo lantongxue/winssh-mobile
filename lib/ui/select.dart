@@ -6,6 +6,7 @@ import 'icon.dart';
 import 'icons.dart';
 import 'list_item.dart';
 import 'sheet.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 class AppSelectOption<T> {
@@ -85,14 +86,49 @@ class AppSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final selected = _selected;
-    Widget picker = GlassPicker(
-      value: selected?.label,
-      placeholder: hint ?? 'Select',
-      onTap: enabled ? () => _open(context) : null,
-      height: 48,
-      surfaceStyle: GlassSurfaceStyle.solid,
-      icon: AppIcon(AppIcons.chevronDown, size: AppIconSize.sm),
-    );
+    // 经典体系：M3 outlined 选择井（8 圆角 + outline 边），点按开 sheet。
+    Widget picker = AppStyle.isClassic(context)
+        ? InkWell(
+            onTap: enabled ? () => _open(context) : null,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: t.input),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      selected?.label ?? hint ?? 'Select',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFontSize.body,
+                        color: selected == null
+                            ? t.mutedForeground
+                            : t.foreground,
+                      ),
+                    ),
+                  ),
+                  AppIcon(
+                    AppIcons.chevronDown,
+                    size: AppIconSize.sm,
+                    color: t.mutedForeground,
+                  ),
+                ],
+              ),
+            ),
+          )
+        : GlassPicker(
+            value: selected?.label,
+            placeholder: hint ?? 'Select',
+            onTap: enabled ? () => _open(context) : null,
+            height: 48,
+            surfaceStyle: GlassSurfaceStyle.solid,
+            icon: AppIcon(AppIcons.chevronDown, size: AppIconSize.sm),
+          );
     if (error != null) {
       picker = Container(
         decoration: BoxDecoration(

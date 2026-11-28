@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'header.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/AppPage：liquid glass 页面骨架（GlassScaffold + 玻璃页头）。
@@ -42,6 +43,26 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final header = AppHeader(
+      title: title,
+      subtitle: subtitle,
+      actions: actions,
+      showBack: showBack,
+      large: large,
+      backgroundColor: headerBackgroundColor,
+      foregroundColor: headerForegroundColor,
+      onBack: onBack,
+    );
+    // 经典体系：M3 Scaffold + 实色页头；布局/安全区与玻璃体系一致。
+    if (AppStyle.isClassic(context)) {
+      return Scaffold(
+        backgroundColor: backgroundColor ?? t.background,
+        appBar: header,
+        bottomNavigationBar: bottomNavigationBar,
+        floatingActionButton: floatingActionButton,
+        body: SafeArea(top: false, bottom: safeBottom, child: body),
+      );
+    }
     return GlassScaffold(
       backgroundColor: backgroundColor ?? t.background,
       extendBody: false,

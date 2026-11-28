@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/FilterChip：主机列表的协议筛选片（自绘 solid，双端同源）。
@@ -22,6 +23,17 @@ class AppFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final theme = Theme.of(context);
+    // 经典体系：M3 filter chip（8 圆角、outline 边、选中 secondaryContainer）。
+    final classic = AppStyle.isClassic(context);
+    final bg = classic
+        ? (selected ? t.secondaryContainer : Colors.transparent)
+        : (selected ? t.accent : t.secondary);
+    final borderColor = classic
+        ? (selected ? Colors.transparent : t.input)
+        : (selected ? t.primary : t.secondary);
+    final fg = classic
+        ? (selected ? t.onSecondaryContainer : t.mutedForeground)
+        : (selected ? t.primary : t.mutedForeground);
     return Semantics(
       button: true,
       selected: selected,
@@ -35,12 +47,11 @@ class AppFilterChip extends StatelessWidget {
           height: 32,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
-            color: selected ? t.accent : t.secondary,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(
-              color: selected ? t.primary : t.secondary,
-              width: 1,
+            color: bg,
+            borderRadius: BorderRadius.circular(
+              classic ? AppRadius.md : AppRadius.full,
             ),
+            border: Border.all(color: borderColor, width: 1),
           ),
           child: Center(
             widthFactor: 1,
@@ -52,7 +63,7 @@ class AppFilterChip extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(
                 fontSize: AppFontSize.secondary,
                 fontWeight: FontWeight.w600,
-                color: selected ? t.primary : t.mutedForeground,
+                color: fg,
               ),
             ),
           ),

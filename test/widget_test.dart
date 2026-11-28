@@ -11,6 +11,7 @@ import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/routes.dart';
 import 'package:winssh/shell/shell_controller.dart';
+import 'package:winssh/state/settings_controller.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/state/sessions_controller.dart';
 import 'package:winssh/ui/button.dart';
@@ -35,6 +36,9 @@ void main() {
     native = DartEngineApi.forTest(dbPath: '${tempDir.path}/test.db');
     Engine.register(native);
     Get.testMode = true;
+    // 本文件为玻璃体系回归套件（§7.7 默认已改经典）：显式选定 glass，
+    // 保持对 GlassTabBar / GlassListTile / GlassDivider 库默认的断言。
+    await native.settings.set(SettingsController.kVisualStyle, 'glass');
     await native.hosts.create(
       const HostRow(
         id: '',
@@ -47,7 +51,13 @@ void main() {
 
   tearDown(() async {
     Get.reset();
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    // Windows 下 sqlite 句柄可能仍占用临时库文件（OS error 32），
+    // 清理作 best-effort，不影响断言结果。
+    try {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // 忽略占用导致的删除失败。
+    }
   });
 
   void useCompact(WidgetTester tester) {

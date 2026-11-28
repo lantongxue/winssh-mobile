@@ -1,9 +1,10 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 enum AppToastType { success, error, info }
@@ -23,6 +24,38 @@ abstract final class AppToast {
       AppToastType.error => (AppIcons.circleAlert, GlassToastType.error),
       AppToastType.info => (AppIcons.info, GlassToastType.info),
     };
+    // 经典体系：M3 snackbar（inverseSurface 面、8 圆角、floating）。
+    if (AppStyle.isClassic(context)) {
+      final t = AppTokens.of(context);
+      final accent = switch (type) {
+        AppToastType.success => t.success,
+        AppToastType.error => t.destructive,
+        AppToastType.info => t.primary,
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: t.inverseSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          duration: const Duration(milliseconds: 2200),
+          content: Row(
+            children: [
+              AppIcon(icon, size: AppIconSize.sm, color: accent),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: t.inverseOnSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      return;
+    }
     GlassToast.show(
       context,
       message: message,

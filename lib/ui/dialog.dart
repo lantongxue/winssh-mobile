@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'field.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Dialog：liquid glass 对话框（§5.9）。
@@ -20,6 +21,48 @@ Future<T?> showAppDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
+      final column = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.md),
+          DefaultTextStyle(
+            style: Theme.of(dialogContext).textTheme.bodySmall!,
+            child: content,
+          ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            // Wrap 而非 Row：长按钮（如 Trust & continue）超宽时换行，
+            // 不溢出 320pt platter。
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: actions,
+            ),
+          ],
+        ],
+      );
+      // 经典体系：M3 alert dialog（28 圆角、surfaceContainerHigh 实色面）。
+      if (AppStyle.isClassic(dialogContext)) {
+        return Dialog(
+          backgroundColor: Theme.of(
+            dialogContext,
+          ).colorScheme.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.xxl),
+          ),
+          insetPadding: const EdgeInsets.all(AppSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: column,
+            ),
+          ),
+        );
+      }
       // Dialog 外壳透明（仅作语义/测试锚点），可见 platter 为实色玻璃卡片。
       return Dialog(
         backgroundColor: Colors.transparent,
@@ -30,32 +73,7 @@ Future<T?> showAppDialog<T>(
           child: GlassContainer.card(
             surfaceStyle: GlassSurfaceStyle.solid,
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(dialogContext).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DefaultTextStyle(
-                  style: Theme.of(dialogContext).textTheme.bodySmall!,
-                  child: content,
-                ),
-                if (actions.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  // Wrap 而非 Row：长按钮（如 Trust & continue）超宽时换行，
-                  // 不溢出 320pt platter。
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: actions,
-                  ),
-                ],
-              ],
-            ),
+            child: column,
           ),
         ),
       );
@@ -73,6 +91,36 @@ Future<bool> showAppConfirm(
   String? cancelLabel,
   bool destructive = false,
 }) async {
+  // 经典体系：M3 AlertDialog（右对齐 text 按钮，destructive 着 error）。
+  if (AppStyle.isClassic(context)) {
+    final t = context.tokens;
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: !destructive,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xxl),
+        ),
+        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(cancelLabel ?? 'common.cancel'.tr),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: destructive ? t.destructive : t.primary,
+            ),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
   final result = await GlassDialog.show<bool>(
     context: context,
     title: title,

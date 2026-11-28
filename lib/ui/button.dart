@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'feedback.dart';
 import 'icon.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 enum AppButtonVariant { primary, secondary, ghost, outline, danger }
@@ -39,6 +40,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isClassic(context)) return _classic(context);
     final t = context.tokens;
     final style = switch (variant) {
       AppButtonVariant.primary => GlassButtonStyle.prominent,
@@ -94,5 +96,76 @@ class AppButton extends StatelessWidget {
       height: height,
       child: child,
     );
+  }
+
+  /// 经典体系（§7.5）：M3 filled / tonal / outlined / text，stadium 全圆角 +
+  /// 状态层。Material 组件双端同源渲染，配色交经典 ColorScheme/token。
+  Widget _classic(BuildContext context) {
+    final t = context.tokens;
+    final enabled = !disabled && !loading && onPressed != null;
+    final height = size == AppButtonSize.md ? 44.0 : 36.0;
+    final (bg, fg) = switch (variant) {
+      AppButtonVariant.primary => (t.primary, t.primaryForeground),
+      AppButtonVariant.secondary => (t.secondaryContainer, t.onSecondaryContainer),
+      AppButtonVariant.ghost => (Colors.transparent, t.primary),
+      AppButtonVariant.outline => (Colors.transparent, t.primary),
+      AppButtonVariant.danger => (t.destructive, t.destructiveForeground),
+    };
+    final content = Row(
+      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (loading)
+          AppSpinner(size: 16, color: fg)
+        else if (icon != null)
+          AppIcon(icon!, size: AppIconSize.sm, color: fg),
+        if (loading || icon != null) const SizedBox(width: AppSpacing.sm),
+        if (expanded)
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis))
+        else
+          Text(label, overflow: TextOverflow.ellipsis),
+      ],
+    );
+    final buttonStyle = ButtonStyle(
+      backgroundColor: WidgetStatePropertyAll(bg),
+      foregroundColor: WidgetStatePropertyAll(fg),
+      overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      side: variant == AppButtonVariant.outline
+          ? WidgetStatePropertyAll(BorderSide(color: t.input))
+          : null,
+      minimumSize: WidgetStatePropertyAll(Size(0, height)),
+      maximumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontSize: size == AppButtonSize.md ? 15 : 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    final tap = enabled ? onPressed : null;
+    final button = switch (variant) {
+      AppButtonVariant.ghost => TextButton(
+        onPressed: tap,
+        style: buttonStyle,
+        child: content,
+      ),
+      AppButtonVariant.outline => OutlinedButton(
+        onPressed: tap,
+        style: buttonStyle,
+        child: content,
+      ),
+      _ => FilledButton(
+        onPressed: tap,
+        style: buttonStyle,
+        child: content,
+      ),
+    };
+    return expanded
+        ? SizedBox(width: double.infinity, height: height, child: button)
+        : button;
   }
 }

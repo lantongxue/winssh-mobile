@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Field：label + 控件 + 说明 + error（§7.5），错误内联不用 Toast（§5.9）。
@@ -111,17 +112,65 @@ class _AppTextFieldState extends State<AppTextField> {
       required: widget.required,
       error: widget.error,
       helper: widget.helper,
-      child: GlassTextField(
-        controller: widget.controller,
-        placeholder: widget.hint,
-        obscureText: secure,
-        keyboardType: widget.keyboardType,
-        autofocus: widget.autofocus,
-        enabled: widget.enabled,
-        maxLines: widget.secure ? 1 : widget.maxLines,
-        onChanged: widget.onChanged,
-        onSubmitted: widget.onSubmitted,
-        surfaceStyle: GlassSurfaceStyle.solid,
+      child: AppStyle.isClassic(context)
+          ? _classicInput(context, secure)
+          : GlassTextField(
+              controller: widget.controller,
+              placeholder: widget.hint,
+              obscureText: secure,
+              keyboardType: widget.keyboardType,
+              autofocus: widget.autofocus,
+              enabled: widget.enabled,
+              maxLines: widget.secure ? 1 : widget.maxLines,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              surfaceStyle: GlassSurfaceStyle.solid,
+              suffixIcon: widget.secure
+                  ? AppIconButton(
+                      icon: secure ? AppIcons.eye : AppIcons.eyeOff,
+                      size: 40,
+                      iconSize: AppIconSize.sm,
+                      onPressed: () => setState(() => _obscured = !_obscured),
+                    )
+                  : widget.suffix,
+            ),
+    );
+  }
+
+  /// 经典体系：M3 outlined 输入框（8 圆角、outline 边、焦点 primary 2px）。
+  Widget _classicInput(BuildContext context, bool secure) {
+    final t = context.tokens;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: BorderSide(color: t.input),
+    );
+    return TextField(
+      controller: widget.controller,
+      obscureText: secure,
+      keyboardType: widget.keyboardType,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      maxLines: widget.secure ? 1 : widget.maxLines,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      style: TextStyle(fontSize: AppFontSize.body, color: t.foreground),
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.primary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: t.destructive),
+        ),
         suffixIcon: widget.secure
             ? AppIconButton(
                 icon: secure ? AppIcons.eye : AppIcons.eyeOff,

@@ -31,7 +31,11 @@ void main() {
   });
 
   tearDown(() {
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    try {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows 句柄占用，best-effort 清理。
+    }
   });
 
   test('明文 Ed25519 私钥：算法/指纹/未加密', () async {

@@ -28,7 +28,11 @@ void main() {
 
   tearDown(() async {
     Get.reset();
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    try {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows 句柄占用，best-effort 清理。
+    }
   });
 
   /// 放行 check() 里的异步链。
@@ -86,7 +90,11 @@ void main() {
     Get.put(BackupSyncController());
     await flush();
     // 不抛异常即通过。
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows 句柄占用，best-effort 清理。
+    }
   });
 }
 

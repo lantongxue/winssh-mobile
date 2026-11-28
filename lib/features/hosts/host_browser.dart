@@ -8,6 +8,7 @@ import '../../state/hosts_controller.dart';
 import '../../ui/badge.dart';
 import '../../ui/chip.dart';
 import '../../ui/feedback.dart';
+import '../../ui/floating_dock.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
@@ -56,7 +57,9 @@ class HostBrowser extends StatelessWidget {
                         _GroupSection(view: view, dense: dense),
                       SliverToBoxAdapter(
                         child: SizedBox(
-                          height: dense ? AppSpacing.md : AppSpacing.lg,
+                          // dock 净空：内容可滚到悬浮 dock 下方，resting 不遮。
+                          height: (dense ? AppSpacing.md : AppSpacing.lg) +
+                              DockInsetScope.of(context),
                         ),
                       ),
                     ],

@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Switch：liquid glass 开关（GlassSwitch），ON = 系统绿（库默认），双端同一观感。
@@ -16,6 +17,10 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 经典体系：M3 Switch（ON = primary，拇指放大），区别玻璃 ON = 系统绿。
+    if (AppStyle.isClassic(context)) {
+      return Switch(value: value, onChanged: onChanged);
+    }
     return GlassSwitch(value: value, onChanged: onChanged);
   }
 }

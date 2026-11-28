@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-app="dark">
+<html lang="zh-CN" data-app="dark" data-style="classic">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -92,6 +92,85 @@ html[data-app="dark"] .themed {
   --term-chrome: #1C1C1E; --term-key: #2C2C2E; --term-keyline: #FFFFFF14;
 }
 
+/* ============ 体系 A「经典」（默认 · FlClash 风格 Material 3，design-v1.md §7.2） ============ */
+/* 未覆盖的变量（--kb-* / --scrim / --term-*）继承上方玻璃体系与共享块 */
+html[data-style="classic"][data-app="light"] .themed {
+  --bg: #F8F9FF; --fg: #191C20; --card: #FFFFFF; --popover: #E6E8EE;
+  --primary: #0061A4; --primary-fg: #FFFFFF;
+  --secondary: #D7E3F7; --secondary-fg: #101C2B;
+  --muted: #E1E2E9; --muted-fg: #43474E;
+  --accent: #D7E3F7; --destructive: #BA1A1A;
+  --border: #C3C7CF; --input: #73777F; --ring: #0061A4;
+  --success: #386A20; --warning: #8B5000;
+  --tabbar: #E6E8EE;
+  --glass: #E6E8EE; --glass-hi: transparent;
+  --primary-container: #D1E4FF; --on-primary-container: #001D36;
+  --secondary-container: #D7E3F7; --on-secondary-container: #101C2B;
+  --surface-container: #ECEDF4; --surface-container-high: #E6E8EE;
+  --surface-container-highest: #E1E2E9;
+  --success-container: #B7F397; --on-success-container: #042100;
+  --warning-container: #FFDCBE; --on-warning-container: #2D1600;
+  --destructive-container: #FFDAD6; --on-destructive-container: #410002;
+  --inverse-surface: #2E3035; --inverse-on-surface: #F0F0F7;
+}
+html[data-style="classic"][data-app="dark"] .themed {
+  --bg: #111318; --fg: #E1E2E9; --card: #1D2024; --popover: #272A2F;
+  --primary: #9ECAFF; --primary-fg: #003258;
+  --secondary: #3B4858; --secondary-fg: #D7E3F7;
+  --muted: #32353A; --muted-fg: #C3C7CF;
+  --accent: #3B4858; --destructive: #FFB4AB;
+  --border: #43474E; --input: #8D9199; --ring: #9ECAFF;
+  --success: #9DD67D; --warning: #FFB870;
+  --tabbar: #272A2F;
+  --glass: #272A2F; --glass-hi: transparent;
+  --primary-container: #00497D; --on-primary-container: #D1E4FF;
+  --secondary-container: #3B4858; --on-secondary-container: #D7E3F7;
+  --surface-container: #1D2024; --surface-container-high: #272A2F;
+  --surface-container-highest: #32353A;
+  --success-container: #205107; --on-success-container: #B7F397;
+  --warning-container: #6A3C00; --on-warning-container: #FFDCBE;
+  --destructive-container: #93000A; --on-destructive-container: #FFDAD6;
+  --inverse-surface: #E1E2E9; --inverse-on-surface: #2E3035;
+}
+/* 经典体系组件覆盖：全实色面、M3 圆角与 tonal 指示器；布局/几何与玻璃体系一致 */
+html[data-style="classic"] .navbar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-bottom: 0; }
+html[data-style="classic"] .search { background: var(--muted); border-radius: 999px; height: 42px; }
+html[data-style="classic"] .fchip { border-radius: 8px; background: transparent; border-color: var(--input); color: var(--muted-fg); }
+html[data-style="classic"] .fchip.on { background: var(--secondary); color: var(--secondary-fg); border-color: transparent; }
+html[data-style="classic"] .group { border-radius: 16px; }
+html[data-style="classic"] .btn { border-radius: 999px; height: 40px; }
+html[data-style="classic"] .btn-sm { height: 30px; }
+html[data-style="classic"] .input { border-radius: 8px; background: var(--card); }
+html[data-style="classic"] .switch { width: 52px; height: 32px; background: var(--muted); border: 2px solid var(--input); }
+html[data-style="classic"] .switch::after { top: 50%; left: 6px; transform: translateY(-50%); width: 16px; height: 16px; background: var(--input); box-shadow: none; }
+html[data-style="classic"] .switch.on { background: var(--primary); border-color: var(--primary); }
+html[data-style="classic"] .switch.on::after { left: 20px; width: 24px; height: 24px; background: var(--primary-fg); }
+html[data-style="classic"] .segmented { background: transparent; border: 1px solid var(--input); border-radius: 999px; padding: 0; gap: 0; overflow: hidden; }
+html[data-style="classic"] .segmented span { border-radius: 0; padding: 8px 4px; }
+html[data-style="classic"] .segmented span + span { border-left: 1px solid var(--input); }
+html[data-style="classic"] .segmented span.on { background: var(--secondary); color: var(--secondary-fg); box-shadow: none; }
+html[data-style="classic"] .tabbar { background: var(--tabbar); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 8px 24px rgba(0,0,0,.24), 0 1px 3px rgba(0,0,0,.12); border: 0; }
+html[data-style="classic"][data-app="light"] .tabbar { box-shadow: 0 8px 24px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.04); }
+html[data-style="classic"] .tab.active { color: var(--primary); }
+html[data-style="classic"] .tab.active::before { inset: 4px -3px; border-radius: 999px; background: var(--surface-container-highest); }
+html[data-style="classic"] .tab.active .ic { color: var(--primary); }
+html[data-style="classic"] .ios-alert { background: var(--surface-container-high); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 28px; border: 0; text-align: left; box-shadow: 0 24px 60px -12px rgba(0,0,0,.5); }
+html[data-style="classic"] .ios-alert .body { padding: 24px 24px 8px; }
+html[data-style="classic"] .alert-actions { justify-content: flex-end; gap: 4px; padding: 8px 16px 16px; }
+html[data-style="classic"] .alert-btn { flex: none; height: 40px; padding: 0 14px; background: transparent; color: var(--primary); border-radius: 999px; }
+html[data-style="classic"] .alert-btn.preferred { background: transparent; color: var(--primary); }
+html[data-style="classic"] .alert-btn.danger { background: transparent; color: var(--destructive); }
+html[data-style="classic"] .auth-card { border-radius: 16px; border: 0; box-shadow: 0 12px 32px -10px rgba(0,0,0,.4); }
+html[data-style="classic"] .sheet { border-radius: 28px 28px 0 0; background: var(--card); }
+html[data-style="classic"] .fab { border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); box-shadow: 0 6px 16px -6px rgba(0,0,0,.4); }
+html[data-style="classic"] .progress { height: 4px; border-radius: 2px; }
+html[data-style="classic"] .progress i { border-radius: 2px; }
+html[data-style="classic"] .ficon.dir { background: var(--secondary-container); color: var(--on-secondary-container); }
+html[data-style="classic"] .xfer-ic.down { background: var(--secondary-container); color: var(--on-secondary-container); }
+html[data-style="classic"] .xfer-ic.up { background: var(--warning-container); color: var(--on-warning-container); }
+html[data-style="classic"] .xfer-ic.done { background: var(--success-container); color: var(--on-success-container); }
+html[data-style="classic"] .xfer-ic.fail { background: var(--destructive-container); color: var(--on-destructive-container); }
+
 /* ============ 设备外壳 ============ */
 .device {
   width: 390px; height: 844px; border-radius: 52px;
@@ -159,13 +238,13 @@ html[data-app="dark"] .themed {
 .row-time { font-size: 11px; color: var(--muted-fg); }
 .fav { color: var(--warning); }
 
-/* 悬浮圆角 dock（GlassTabBar.bottom）—— 玻璃 platter + 实色选中胶囊，悬浮于内容之上 */
-.tabbar { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 64px; display: flex; border-radius: 32px; background: var(--tabbar); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid var(--border); box-shadow: 0 12px 32px -8px rgba(0,0,0,.35), inset 0 1px 0 var(--glass-hi); padding: 0 6px; z-index: 5; }
-.tabbar.static { position: relative; left: auto; right: auto; bottom: auto; width: 300px; flex: none; }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted-fg); font-size: 11px; font-weight: 600; border: 0; background: none; cursor: pointer; position: relative; z-index: 0; }
+/* 悬浮 dock（FlClash / prism_ui NavigationDock 几何移植）—— 叠放底缘、周边透明，内容可滚到其下 */
+.tabbar { position: absolute; left: 50%; transform: translateX(-50%); width: min(274px, calc(100% - 42px)); bottom: 21px; height: 62px; display: flex; border-radius: 31px; background: var(--tabbar); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid var(--border); box-shadow: 0 12px 32px -8px rgba(0,0,0,.35), inset 0 1px 0 var(--glass-hi); padding: 0 4px; z-index: 5; }
+.tabbar.static { position: relative; left: auto; right: auto; bottom: auto; transform: none; width: 300px; flex: none; }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--muted-fg); font-size: 10px; font-weight: 600; border: 0; background: none; cursor: pointer; position: relative; z-index: 0; }
 .tab.active { color: var(--primary-fg); }
 .tab.active::before { content: ""; position: absolute; inset: 6px; border-radius: 999px; background: var(--primary); z-index: -1; }
-.tab .ic { width: 24px; height: 24px; position: relative; }
+.tab .ic { width: 28px; height: 28px; position: relative; }
 /* Android 与 iOS 同一渲染（一致性硬规则）；仅手势条等 OS 层不同 */
 .device.android .home-indicator { width: 120px; height: 4px; bottom: 6px; opacity: .25; }
 
@@ -415,7 +494,7 @@ html[data-app="dark"] .themed {
     <svg class="brand-logo" aria-hidden="true"><use href="#i-logo"/></svg>
     <div>
       <h1>WinSSH Pro <span>App</span></h1>
-      <p>V1 视觉稿 · 基本 SSH + SFTP · 对应 design-v1.md v0.9 · 品牌资产与桌面端共用</p>
+      <p>V1 视觉稿 · 基本 SSH + SFTP · 对应 design-v1.md v1.0 · 品牌资产与桌面端共用</p>
     </div>
   </div>
   <div class="head-right">
@@ -423,7 +502,7 @@ html[data-app="dark"] .themed {
       <span class="chip">仅 iOS / Android · 手机 + 平板</span>
       <span class="chip">2026-11-28</span>
       <span class="chip">终端面恒深色</span>
-      <span class="chip">Liquid Glass</span>
+      <span class="chip">双体系：经典 M3 默认 + 液态玻璃可选</span>
       <span class="chip">悬浮圆角 dock</span>
       <span class="chip">数据格式 = 桌面端</span>
       <span class="chip">iOS/Android 同一视觉</span>
@@ -432,6 +511,10 @@ html[data-app="dark"] .themed {
       <button type="button" data-set="light" aria-pressed="false"><svg class="ic sm"><use href="#i-sun"/></svg>浅色</button>
       <button type="button" data-set="dark" aria-pressed="true"><svg class="ic sm"><use href="#i-moon"/></svg>深色</button>
     </div>
+    <div class="theme-toggle style-toggle" role="group" aria-label="视觉风格切换">
+      <button type="button" data-style-set="classic" aria-pressed="true">经典 M3</button>
+      <button type="button" data-style-set="glass" aria-pressed="false">液态玻璃</button>
+    </div>
   </div>
 </header>
 
@@ -439,11 +522,12 @@ html[data-app="dark"] .themed {
 
 <!-- ============ 设计系统 ============ -->
 <section id="system">
-  <div class="sec-head"><h2>设计系统</h2><small>iOS 系统色 · Liquid Glass 库默认 · token 先于字面值</small></div>
-  <p class="sec-desc">全部颜色来自主题 token（shadcn cssVars 格式，深/浅两套），派生自共用品牌 logo。
-  材质语言为 Liquid Glass（liquid_glass_widgets，iOS 26/27 光学）：玻璃 platter 仅用于页头 / 悬浮 dock / 确认弹层等导航与悬浮 chrome，可读内容一律实色面（solid），绝不嵌套折射玻璃。
-  控件为 ui 层统一组件示意——iOS/Android 同一渲染（一致性硬规则），不做平台分叉；
-  终端面两种外观下恒为深色，保证固定 ANSI 调色板的对比度。右上角可切换外观查看全板效果。</p>
+  <div class="sec-head"><h2>设计系统</h2><small>双视觉体系 · token 先于字面值 · 经典 M3 默认 / 液态玻璃可选</small></div>
+  <p class="sec-desc">全部颜色来自主题 token（shadcn cssVars 格式，深/浅两套 × 经典/玻璃两体系）。
+  <b>体系 A「经典」（默认）</b>：FlClash 风格 Material 3——M3 色彩系统（tonal surface 层级 + container 容器色）、全实色面、大圆角卡片、stadium 按钮、tonal 胶囊选中指示器；
+  <b>体系 B「液态玻璃」（可选）</b>：liquid_glass_widgets 库默认观感（iOS 26/27 光学），玻璃 platter 仅用于页头 / 悬浮 dock / 确认弹层等导航与悬浮 chrome，可读内容一律实色面（solid），绝不嵌套折射玻璃。
+  两体系同一布局 / 导航 / 手势；控件为 ui 层统一组件示意——iOS/Android 同一渲染（一致性硬规则），不做平台分叉；
+  终端面两种外观下恒为深色，保证固定 ANSI 调色板的对比度。右上角可切换外观与视觉体系查看全板效果（?app=light|dark&amp;style=classic|glass）。</p>
   <div class="sys-panel themed">
     <div class="sys-block">
       <h3>品牌（与桌面端共用 · assets/ 源自 ../winssh-pro/assets/）</h3>
@@ -451,12 +535,27 @@ html[data-app="dark"] .themed {
         <svg style="width:64px;height:64px;flex:none" aria-hidden="true"><use href="#i-logo"/></svg>
         <div style="flex:1;min-width:240px">
           <div style="height:10px;border-radius:5px;background:linear-gradient(90deg,#38BDF8,#3B82F6,#8B5CF6)"></div>
-          <div style="font-size:12px;color:var(--muted-fg);margin-top:8px;line-height:1.6">深空海军蓝 + 电光青蓝 + 陶瓷白。渐变是品牌签名，只用于 logo / 启动图 / 关于页；日常 UI 完全采用 liquid glass 库默认（iOS 系统色 / Cupertino 图标 / 系统字体）。上游为事实来源，不得自行改绘。</div>
+          <div style="font-size:12px;color:var(--muted-fg);margin-top:8px;line-height:1.6">深空海军蓝 + 电光青蓝 + 陶瓷白。渐变是品牌签名，只用于 logo / 启动图 / 关于页；日常 UI 为双视觉体系——默认经典 M3（FlClash 风格，中性 M3 蓝），可选液态玻璃（iOS 系统色）；Cupertino 图标 / 系统字体两体系同源，不注入品牌色。上游为事实来源，不得自行改绘。</div>
         </div>
       </div>
     </div>
     <div class="sys-block">
-      <h3>颜色 token（左浅 / 右深）</h3>
+      <h3>经典体系 token（默认 · FlClash 风格 Material 3 · 左浅 / 右深）</h3>
+      <div class="swatches">
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#F8F9FF"></div><div class="sw" style="background:#111318"></div></div><b>background</b><small>#F8F9FF<br>#111318</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#FFFFFF"></div><div class="sw" style="background:#1D2024"></div></div><b>card</b><small>#FFFFFF<br>#1D2024</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#0061A4"></div><div class="sw" style="background:#9ECAFF"></div></div><b>primary</b><small>#0061A4<br>#9ECAFF</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#D7E3F7"></div><div class="sw" style="background:#3B4858"></div></div><b>secondary-container</b><small>#D7E3F7<br>#3B4858</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#D1E4FF"></div><div class="sw" style="background:#00497D"></div></div><b>primary-container</b><small>#D1E4FF<br>#00497D</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#386A20"></div><div class="sw" style="background:#9DD67D"></div></div><b>success</b><small>#386A20<br>#9DD67D</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#B7F397"></div><div class="sw" style="background:#205107"></div></div><b>success-container</b><small>#B7F397<br>#205107</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#8B5000"></div><div class="sw" style="background:#FFB870"></div></div><b>warning</b><small>#8B5000<br>#FFB870</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#BA1A1A"></div><div class="sw" style="background:#FFB4AB"></div></div><b>destructive</b><small>#BA1A1A<br>#FFB4AB</small></div>
+        <div class="swatch"><div class="pair"><div class="sw" style="background:#C3C7CF"></div><div class="sw" style="background:#43474E"></div></div><b>border</b><small>#C3C7CF<br>#43474E</small></div>
+      </div>
+    </div>
+    <div class="sys-block">
+      <h3>液态玻璃体系 token（可选 · iOS 系统色 · 左浅 / 右深）</h3>
       <div class="swatches">
         <div class="swatch"><div class="pair"><div class="sw" style="background:#F2F2F7"></div><div class="sw" style="background:#000000"></div></div><b>background</b><small>#F2F2F7<br>#000000</small></div>
         <div class="swatch"><div class="pair"><div class="sw" style="background:#FFFFFF"></div><div class="sw" style="background:#1C1C1E"></div></div><b>card</b><small>#FFFFFF<br>#1C1C1E</small></div>
@@ -1033,6 +1132,7 @@ html[data-app="dark"] .themed {
           <div class="group-label">通用</div>
           <div class="group">
             <div class="grow">外观<span class="val">跟随系统<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
+            <div class="grow">视觉风格<span class="val">经典<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
             <div class="grow">语言<span class="val">跟随系统<svg class="ic"><use href="#i-chevron-right"/></svg></span></div>
           </div>
           <div class="group-label">终端</div>
@@ -1064,7 +1164,7 @@ html[data-app="dark"] .themed {
         </div>
         <div class="home-indicator"></div>
       </div>
-      <figcaption><div><b>设置</b><small>iOS 分组列表观感；备份导出/导入与桌面端 .wspbak 互通，WebDAV/S3 自动同步为 P1。外观切换即时生效（setColorScheme）。</small></div></figcaption>
+      <figcaption><div><b>设置</b><small>统一分组列表观感（两体系同源结构）；备份导出/导入与桌面端 .wspbak 互通，WebDAV/S3 自动同步为 P1。外观与视觉风格（经典/液态玻璃）切换即时生效并持久化（app.visual_style）。</small></div></figcaption>
     </figure>
 
     <!-- Android（与 iOS 同一渲染 · 一致性硬规则） -->
@@ -1262,7 +1362,8 @@ html[data-app="dark"] .themed {
 </main>
 
 <footer>
-  WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v0.9 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
+  WinSSH Pro App · V1 视觉稿 · 与 docs/design-v1.md v1.0 对应 · 仅 iOS / Android（手机 + 平板），桌面端由既有 WinSSH Pro 覆盖。<br>
+  双视觉体系（§7.1/7.7）：默认「经典」= FlClash 风格 Material 3，可选「液态玻璃」= liquid_glass_widgets 库默认；两体系同一布局/导航/手势，设置键 app.visual_style 持久化。<br>
   与桌面端同一产品、共用品牌资产（assets/）；数据格式完全一致（同一 SQLite schema + .wspbak 备份容器）。
   iOS/Android 视觉与操作完全一致（硬规则，见 CLAUDE.md）：控件为 ui 层统一自绘组件，仅 OS 层（状态栏/系统键盘/分享面板）允许差异；
   图标为 Cupertino（App 经 ui/icon.dart 单点映射）；终端 ANSI 16 色采用组件固定的 VS Code 调色板。
@@ -1271,18 +1372,26 @@ html[data-app="dark"] .themed {
 <script>
 (function () {
   var root = document.documentElement;
-  var buttons = document.querySelectorAll('.theme-toggle button');
-  function apply(mode) {
+  var appButtons = document.querySelectorAll('.theme-toggle button[data-set]');
+  var styleButtons = document.querySelectorAll('.style-toggle button[data-style-set]');
+  function applyApp(mode) {
     root.dataset.app = mode;
-    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === mode)); });
+    appButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === mode)); });
     try { localStorage.setItem('winssh-visual-theme', mode); } catch (e) {}
   }
-  buttons.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.set); }); });
-  var saved = null;
-  try { saved = localStorage.getItem('winssh-visual-theme'); } catch (e) {}
-  var param = new URLSearchParams(location.search).get('app');
-  var mode = param === 'light' || param === 'dark' ? param : saved;
-  apply(mode === 'light' || mode === 'dark' ? mode : 'dark');
+  function applyStyle(style) {
+    root.dataset.style = style;
+    styleButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.styleSet === style)); });
+    try { localStorage.setItem('winssh-visual-style', style); } catch (e) {}
+  }
+  appButtons.forEach(function (b) { b.addEventListener('click', function () { applyApp(b.dataset.set); }); });
+  styleButtons.forEach(function (b) { b.addEventListener('click', function () { applyStyle(b.dataset.styleSet); }); });
+  var savedApp = null, savedStyle = null;
+  try { savedApp = localStorage.getItem('winssh-visual-theme'); savedStyle = localStorage.getItem('winssh-visual-style'); } catch (e) {}
+  var params = new URLSearchParams(location.search);
+  var app = params.get('app'), style = params.get('style');
+  applyApp(app === 'light' || app === 'dark' ? app : (savedApp === 'light' || savedApp === 'dark' ? savedApp : 'dark'));
+  applyStyle(style === 'classic' || style === 'glass' ? style : (savedStyle === 'classic' || savedStyle === 'glass' ? savedStyle : 'classic'));
 })();
 </script>
 </body>

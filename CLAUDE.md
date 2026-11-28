@@ -7,10 +7,12 @@
   `../winssh-pro/assets/`，**上游为事实来源**，品牌更新时从上游同步，不得自行改绘。
 - 品牌视觉基因（来自 logo）：深空海军蓝底（#030712 / #07132B / #0E2856）、
   电光青→蓝→紫霓虹渐变（#38BDF8 → #3B82F6 → #8B5CF6）、陶瓷白（#F1F5F9 / #E2E8F0）。
-  品牌基因只体现在品牌资产（logo / 启动图 / 关于页）；**日常 UI 完全采用
-  liquid_glass_widgets 库默认观感**（2026-11-28 定案）：iOS 系统色 token
-  （systemBlue / systemGroupedBackground / label / separator）、Cupertino 图标、
-  系统字体，不注入品牌色/自定义字形。
+  品牌基因只体现在品牌资产（logo / 启动图 / 关于页）；**日常 UI 采用双视觉系统**
+  （2026-11-28 修订，参考 [FlClash](https://github.com/Vialibrex/FlClash) 的 Material 默认 +
+  可选 liquid glass 先例）：默认「经典」= FlClash 风格 Material 3（M3 色彩系统 /
+  实色面 / tonal 胶囊指示器，中性 M3 蓝），可选「液态玻璃」= liquid_glass_widgets
+  库默认观感（iOS 系统色 token）。两体系同一布局/导航/手势，设置键 `app.visual_style`
+  切换（design §7.1/7.7）；Cupertino 图标、系统字体，不注入品牌色/自定义字形。
 - **数据格式必须与桌面端完全一致**：同一 SQLite schema（Dart 侧 sqlite3 镜像 `winssh-db` 的 DDL）、
   同一 `.wspbak` 备份容器（pointycastle 重实现，与桌面 `winssh-backup` 同字节，见 design §6.5）。
   兼容靠格式契约，不复用桌面 Rust 代码；不另造存储格式；未知表/列/设置键原样保留。详见 docs/design-v1.md 第 6 章。
@@ -41,11 +43,14 @@
 ## 设计流程
 
 - 先设计后实现：设计文档 `docs/design-v1.md`，视觉稿 `docs/visual-v1.html`
-  （深/浅双外观，`?app=light|dark` 可切换）。未经评审不写实现代码。
+  （深/浅双外观 × 经典/玻璃双体系，`?app=light|dark&style=classic|glass` 可切换）。
+  未经评审不写实现代码。
 - 颜色/圆角/间距只允许出现在主题 token；页面一律引用 token，不写字面值。
 - 图标一律经 `AppIcons` 名字 → `ui/icon.dart` 单点映射 Cupertino 图标
   （禁止字符/emoji 当图标）；终端 ANSI 16 色固定采用 VS Code 调色板，
   终端面两种外观下恒深色。
-- Glass 组件不注入自定义 color/shape/textStyle 覆盖——一律库默认
+- 玻璃体系：Glass 组件不注入自定义 color/shape/textStyle 覆盖——一律库默认
   （accent = Cupertino 系统蓝，开关 ON = 系统绿）；solid 内容面为库推荐用法。
-- dock 栏为**悬浮圆角**形态（ui 层自绘 FloatingDock，规格见 design-v1.md §7.5）。
+  经典体系：ui 层自绘 M3 solid 组件，token 驱动（design §7.5）；开关 ON = primary。
+- dock 栏为**悬浮圆角**形态（ui 层自绘 FloatingDock，两体系同几何：玻璃=折射 platter，
+  经典=实色面 + tonal 胶囊指示器；规格见 design-v1.md §7.5）。

@@ -7,6 +7,7 @@ import '../../state/sessions_controller.dart';
 import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/feedback.dart';
+import '../../ui/floating_dock.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
@@ -61,9 +62,10 @@ class SessionsPage extends StatelessWidget {
             return b.createdAt.compareTo(a.createdAt);
           });
         return ListView.separated(
-          padding: const EdgeInsets.only(
+          padding: EdgeInsets.only(
             top: AppSpacing.sm,
-            bottom: AppSpacing.lg,
+            // dock 净空：内容可滚到悬浮 dock 下方，resting 不遮。
+            bottom: AppSpacing.lg + DockInsetScope.of(context),
           ),
           itemCount: list.length,
           separatorBuilder: (_, _) => const Padding(

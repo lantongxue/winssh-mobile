@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../routes.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../ui/floating_dock.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
@@ -13,6 +14,7 @@ import '../../ui/segmented.dart';
 import '../../ui/select.dart';
 import '../../ui/sheet.dart';
 import '../../ui/surface.dart';
+import '../../ui/style.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
 
@@ -62,7 +64,10 @@ class SettingsPage extends StatelessWidget {
       large: true,
       body: ListView(
         // 横向留白由 AppGroup 的库默认 margin(16) 提供，页面不再叠加。
-        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+        // dock 净空：内容可滚到悬浮 dock 下方，resting 不遮。
+        padding: EdgeInsets.only(
+          bottom: AppSpacing.xxl + DockInsetScope.of(context),
+        ),
         children: [
           AppGroup(
             title: 'settings.appearance'.tr,
@@ -87,6 +92,26 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ],
                     onChanged: s.setThemeMode,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Obx(
+                  () => AppSelect<VisualStyle>(
+                    label: 'settings.visualStyle'.tr,
+                    value: SettingsController.visualStyle.value,
+                    options: [
+                      AppSelectOption(
+                        value: VisualStyle.classic,
+                        label: 'settings.styleClassic'.tr,
+                      ),
+                      AppSelectOption(
+                        value: VisualStyle.glass,
+                        label: 'settings.styleGlass'.tr,
+                      ),
+                    ],
+                    onChanged: s.setVisualStyle,
                   ),
                 ),
               ),

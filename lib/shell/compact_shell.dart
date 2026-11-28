@@ -20,8 +20,8 @@ class CompactShell extends StatelessWidget {
     return Obx(() {
       final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
       final showDock = c.dockVisible && !keyboardUp;
-      // FloatingDock 自身即 GlassScaffold（bottomBar 槽位渲染玻璃 dock，
-      // 自动预留底部留白与安全区），不再外包 SDK Scaffold。
+      // FloatingDock = FlClash home shell：body 满铺、dock 叠放底缘，
+      // 周边透明；resting 净空经 DockInsetScope 交给 tab 根页滚动 padding。
       return FloatingDock(
         visible: showDock,
         items: [

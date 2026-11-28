@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'list_item.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Surface / Card：liquid glass 设计语言下的内容卡（§7.5）。
@@ -27,6 +28,21 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 经典体系：实色 M3 卡片（16 圆角 + outlineVariant 边）。
+    if (AppStyle.isClassic(context)) {
+      final t = context.tokens;
+      final r = radius < AppRadius.lg ? AppRadius.lg : radius;
+      // Material 面（非 DecoratedBox）：内部 ListTile 的 ink 可正常渲染。
+      return Material(
+        color: color ?? t.card,
+        clipBehavior: clip ? Clip.antiAlias : Clip.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r),
+          side: bordered ? BorderSide(color: t.border) : BorderSide.none,
+        ),
+        child: Padding(padding: padding, child: child),
+      );
+    }
     return GlassContainer.card(
       surfaceStyle: GlassSurfaceStyle.solid,
       padding: padding,
@@ -72,6 +88,59 @@ class AppGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 经典体系：M3 分组卡（16 圆角实色面 + 内缩分隔线），标题为组外 label。
+    if (AppStyle.isClassic(context)) {
+      final t = context.tokens;
+      final kids = <Widget>[];
+      for (var i = 0; i < children.length; i++) {
+        kids.add(children[i]);
+        if (i == children.length - 1) continue;
+        final hasLeading =
+            children[i] is AppListItem &&
+            (children[i] as AppListItem).leading != null;
+        kids.add(
+          Divider(
+            height: 1,
+            indent: hasLeading ? _leadingDividerIndent : AppSpacing.lg,
+            endIndent: AppSpacing.lg,
+            color: t.border,
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.lg,
+                  bottom: AppSpacing.xs,
+                ),
+                child: Text(
+                  title!,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: t.mutedForeground,
+                  ),
+                ),
+              ),
+            Material(
+              color: t.card,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                side: BorderSide(color: t.border),
+              ),
+              child: Column(children: kids),
+            ),
+          ],
+        ),
+      );
+    }
     // 分组内外距、分隔线缩进、标题字体全部用库默认：
     // margin 16/6（iOS inset-grouped）、header secondaryLabel 13。
     // 页面不再叠加横向 padding（否则双倍内缩）。

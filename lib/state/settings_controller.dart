@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../engine/api.dart';
+import '../ui/style.dart';
 
 /// 全局设置（§5.8）。键名沿用桌面端 + app.* 前缀（§6.2）。
 class SettingsController extends GetxController {
   static const String kTheme = 'ui.theme';
+  static const String kVisualStyle = 'app.visual_style';
+
+  /// 视觉体系（§7.7）。静态 Rx：App 根（WinSshApp）在 SettingsController
+  /// 实例注入前即可 Obx 监听重建主题；load()/setVisualStyle 更新它。
+  /// 无存储键 → classic（默认）。
+  static final visualStyle = VisualStyle.classic.obs;
   static const String kTerminalFontSize = 'app.terminal_font_size';
   static const String kScrollback = 'app.scrollback';
   static const String kBellHaptics = 'app.bell_haptics';
@@ -35,6 +42,10 @@ class SettingsController extends GetxController {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    visualStyle.value = switch (await _api.get(kVisualStyle)) {
+      'glass' => VisualStyle.glass,
+      _ => VisualStyle.classic,
+    };
     terminalFontSize.value =
         (double.tryParse(await _api.get(kTerminalFontSize) ?? '') ?? 13).clamp(
           10,
@@ -52,6 +63,12 @@ class SettingsController extends GetxController {
     themeMode.value = mode;
     Get.changeThemeMode(mode);
     _api.set(kTheme, mode.name);
+  }
+
+  /// 视觉风格切换（§7.7）：即时生效（静态 Rx 驱动 App 根重建）+ 持久化。
+  void setVisualStyle(VisualStyle style) {
+    visualStyle.value = style;
+    _api.set(kVisualStyle, style.name);
   }
 
   void setTerminalFontSize(double value) {

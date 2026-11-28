@@ -35,7 +35,11 @@ void main() {
 
   tearDown(() async {
     Get.reset();
-    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    try {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Windows 句柄占用，best-effort 清理。
+    }
   });
 
   // 与 widget_test 同口径：固定 pump 序列（busy 态 AppSpinner 无限动画，

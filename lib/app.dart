@@ -7,12 +7,15 @@ import 'package:material_ui/material_ui.dart' as mui;
 import 'l10n/translations.dart';
 import 'routes.dart';
 import 'shell/root_shell.dart';
+import 'state/settings_controller.dart';
 import 'ui/theme.dart';
 
 /// GetMaterialApp：GetX 承担路由 / DI / 状态 / i18n。
 /// 主题双端同源（§7.0）；外观默认跟随系统，设置页可强制。
+/// 视觉体系（§7.7）经 SettingsController.visualStyle 静态 Rx 驱动 Obx 重建
+/// theme/darkTheme（classic 默认 / glass 可选），与明暗正交。
 /// LiquidGlassWidgets.wrap 在此提供玻璃主题（GlassTheme）与明暗桥接，
-/// 使所有页面 / 测试入口共享同一 liquid glass 设计语言。
+/// 使所有页面 / 测试入口共享同一 liquid glass 设计语言（玻璃体系）。
 class WinSshApp extends StatelessWidget {
   const WinSshApp({super.key});
 
@@ -22,35 +25,38 @@ class WinSshApp extends StatelessWidget {
       theme: buildGlassTheme(),
       // 玻璃明暗跟随 App 主题（GetMaterialApp themeMode），而非仅 OS。
       brightnessResolver: Theme.maybeBrightnessOf,
-      child: GetMaterialApp(
-        title: 'WinSSH Pro',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(Brightness.light),
-        darkTheme: buildAppTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
-        translations: AppTranslations(),
-        locale: Get.deviceLocale,
-        fallbackLocale: const Locale('en'),
-        supportedLocales: const [Locale('zh'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-          // xterm fork 的选择工具条走 material_ui 本地化（与 SDK 版并存）。
-          mui.GlobalMaterialLocalizations.delegate,
-        ],
-        initialRoute: Routes.root,
-        getPages: rootPages(),
-        defaultTransition: Transition.cupertino,
-        popGesture: true,
-        // 系统字体兜底：GlassScaffold / 弹层为 Cupertino 基座，无 Material
-        // DefaultTextStyle；此处在 Navigator 之上提供系统正文样式，避免文本
-        // 回退调试黄下划线，且不覆盖各 Glass 组件自身的局部样式。
-        builder: (context, child) => DefaultTextStyle(
-          style: Theme.of(context).textTheme.bodyMedium!,
-          child: child ?? const SizedBox.shrink(),
-        ),
-      ),
+      child: Obx(() {
+        final vs = SettingsController.visualStyle.value;
+        return GetMaterialApp(
+          title: 'WinSSH Pro',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(Brightness.light, style: vs),
+          darkTheme: buildAppTheme(Brightness.dark, style: vs),
+          themeMode: ThemeMode.system,
+          translations: AppTranslations(),
+          locale: Get.deviceLocale,
+          fallbackLocale: const Locale('en'),
+          supportedLocales: const [Locale('zh'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            // xterm fork 的选择工具条走 material_ui 本地化（与 SDK 版并存）。
+            mui.GlobalMaterialLocalizations.delegate,
+          ],
+          initialRoute: Routes.root,
+          getPages: rootPages(),
+          defaultTransition: Transition.cupertino,
+          popGesture: true,
+          // 系统字体兜底：GlassScaffold / 弹层为 Cupertino 基座，无 Material
+          // DefaultTextStyle；此处在 Navigator 之上提供系统正文样式，避免文本
+          // 回退调试黄下划线，且不覆盖各 Glass 组件自身的局部样式。
+          builder: (context, child) => DefaultTextStyle(
+            style: Theme.of(context).textTheme.bodyMedium!,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      }),
     );
   }
 }

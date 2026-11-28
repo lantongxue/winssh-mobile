@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'style.dart';
 import 'tokens.dart';
 
 enum AppBadgeTone { success, warning, muted, destructive, primary }
@@ -25,13 +26,26 @@ class AppBadge extends StatelessWidget {
       AppBadgeTone.destructive => t.destructive,
       AppBadgeTone.primary => t.primary,
     };
+    // 经典体系：M3 container 色对（实色容器底 + on-container 文本）。
+    final (bg, fg) = AppStyle.isClassic(context)
+        ? switch (tone) {
+            AppBadgeTone.success => (t.successContainer, t.onSuccessContainer),
+            AppBadgeTone.warning => (t.warningContainer, t.onWarningContainer),
+            AppBadgeTone.muted => (t.muted, t.mutedForeground),
+            AppBadgeTone.destructive => (
+              t.destructiveContainer,
+              t.onDestructiveContainer,
+            ),
+            AppBadgeTone.primary => (t.primaryContainer, t.onPrimaryContainer),
+          }
+        : (color.withValues(alpha: 0.14), color);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: bg,
         borderRadius: BorderRadius.circular(AppRadius.full),
       ),
       child: Text(
@@ -39,7 +53,7 @@ class AppBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: AppFontSize.caption,
           fontWeight: FontWeight.w600,
-          color: color,
+          color: fg,
         ),
       ),
     );
