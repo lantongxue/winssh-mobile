@@ -144,18 +144,65 @@ class _FilterChips extends StatelessWidget {
 /// 用 [SliverMainAxisGroup] 把组头与组内行绑在同一滚动区间：pinned 组头
 /// 只在本组范围内吸顶，下一组到达时被自然推走；组结束即随组滚出，
 /// 不会越过组边界继续钉在顶部。
-class _GroupSection extends StatelessWidget {
+///
+/// 展开/收起走 [SizeTransition] 高度过渡（200ms easeOutCubic，reduceMotion 直切）：
+/// [SliverList] 的每个 item 按同一进度缩放主轴高度，scroll extent 随之平滑变化，
+/// 下方分组自然让位/回位；组头 chevron 同步旋转 90°、folder 图标淡入淡出。
+class _GroupSection extends StatefulWidget {
   const _GroupSection({required this.view, required this.dense});
 
   final HostGroupView view;
   final bool dense;
 
   @override
+  State<_GroupSection> createState() => _GroupSectionState();
+}
+
+class _GroupSectionState extends State<_GroupSection>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.normal,
+      value: widget.view.expanded ? 1 : 0,
+    );
+    _curved = CurvedAnimation(parent: _controller, curve: AppMotion.curve);
+  }
+
+  @override
+  void didUpdateWidget(covariant _GroupSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.view.expanded != widget.view.expanded) {
+      // reduceMotion：直切到目标值，不走动画（§7.3）。
+      final duration = AppMotion.of(context, AppMotion.normal);
+      if (duration == Duration.zero) {
+        _controller.value = widget.view.expanded ? 1 : 0;
+      } else if (widget.view.expanded) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final hosts = Get.find<HostsController>();
+    final view = widget.view;
     final t = context.tokens;
     final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
-    final outerIndent = dense ? AppSpacing.sm : AppSpacing.md;
+    final outerIndent = widget.dense ? AppSpacing.sm : AppSpacing.md;
     // AppListItem 内部 16 + 协议徽标 28 + 间距 12 = 56；再加行外缩进。
     final dividerIndent = outerIndent + 56;
     return SliverMainAxisGroup(
@@ -168,26 +215,36 @@ class _GroupSection extends StatelessWidget {
             expanded: view.expanded,
             background: t.background,
             onTap: () => hosts.toggleGroup(view.group.id),
+            onMenu: view.group.id == -1
+                ? null
+                : (ctx) => showGroupMenu(ctx, view.group),
           ),
         ),
-        if (view.expanded && view.hosts.isNotEmpty)
+        if (view.hosts.isNotEmpty)
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
+              Widget item;
               if (index.isOdd) {
-                return Divider(
+                item = Divider(
                   height: 1,
                   indent: dividerIndent,
                   endIndent: AppSpacing.lg,
                 );
+              } else {
+                item = Padding(
+                  padding: EdgeInsets.only(left: outerIndent),
+                  child: _HostTile(host: view.hosts[index ~/ 2], dense: widget.dense),
+                );
               }
-              return Padding(
-                padding: EdgeInsets.only(left: outerIndent),
-                child: _HostTile(host: view.hosts[index ~/ 2], dense: dense),
+              return SizeTransition(
+                axis: Axis.vertical,
+                sizeFactor: _curved,
+                child: item,
               );
             }, childCount: view.hosts.length * 2 - 1),
           ),
         SliverToBoxAdapter(
-          child: SizedBox(height: dense ? AppSpacing.xs : AppSpacing.sm),
+          child: SizedBox(height: widget.dense ? AppSpacing.xs : AppSpacing.sm),
         ),
       ],
     );
@@ -204,6 +261,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.expanded,
     required this.background,
     required this.onTap,
+    this.onMenu,
   });
 
   final String title;
@@ -211,6 +269,10 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   final bool expanded;
   final Color background;
   final VoidCallback onTap;
+
+  /// 分组菜单（重命名 / 删除）；null = 不显示（未分组占位）。
+  /// 传触发控件自身 context 作锚点（玻璃体系锚定弹层需要）。
+  final void Function(BuildContext)? onMenu;
 
   static const _height = 44.0;
 
@@ -238,6 +300,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
         count: count,
         expanded: expanded,
         onTap: onTap,
+        onMenu: onMenu,
       ),
     );
   }
@@ -250,7 +313,8 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
         background != oldDelegate.background ||
         // 列表位置对应的分组可能变化（如删组后同名组补位），闭包随之更换，
         // 不能只比值：否则吸顶态会点到旧分组。
-        onTap != oldDelegate.onTap;
+        onTap != oldDelegate.onTap ||
+        onMenu != oldDelegate.onMenu;
   }
 }
 
@@ -260,39 +324,60 @@ class _GroupHeader extends StatelessWidget {
     required this.count,
     required this.expanded,
     required this.onTap,
+    this.onMenu,
   });
 
   final String title;
   final int count;
   final bool expanded;
   final VoidCallback onTap;
+  final void Function(BuildContext)? onMenu;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
+    final motion = AppMotion.of(context, AppMotion.normal);
     return Semantics(
       button: true,
       label: '$title, $count',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: onMenu == null ? null : () => onMenu!(context),
         child: SizedBox(
           height: 44,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Row(
               children: [
-                AppIcon(
-                  expanded ? AppIcons.chevronDown : AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
+                // chevron 展开时旋转 90°（right → down），与组内容高度过渡同步。
+                AnimatedRotation(
+                  turns: expanded ? 0.25 : 0,
+                  duration: motion,
+                  curve: AppMotion.curve,
+                  child: AppIcon(
+                    AppIcons.chevronRight,
+                    size: AppIconSize.sm,
+                    color: t.mutedForeground,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                AppIcon(
-                  expanded ? AppIcons.folderOpen : AppIcons.folder,
-                  size: AppIconSize.md,
-                  color: t.primary,
+                // folder → folderOpen 淡入淡出，避免图标硬切。
+                AnimatedSwitcher(
+                  duration: motion,
+                  switchInCurve: AppMotion.curve,
+                  switchOutCurve: AppMotion.curve,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: child,
+                  ),
+                  child: AppIcon(
+                    expanded ? AppIcons.folderOpen : AppIcons.folder,
+                    key: ValueKey(expanded),
+                    size: AppIconSize.md,
+                    color: t.primary,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
@@ -312,7 +397,41 @@ class _GroupHeader extends StatelessWidget {
                     color: t.mutedForeground,
                   ),
                 ),
+                if (onMenu != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  _GroupMenuButton(onTap: onMenu!),
+                ],
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 组头右侧的 ⋯ 菜单按钮：点击弹出分组菜单（重命名 / 删除）。
+/// 用 [Builder] 取自身矩形作锚点，菜单在经典体系走底部弹层、玻璃体系走锚定弹层。
+class _GroupMenuButton extends StatelessWidget {
+  const _GroupMenuButton({required this.onTap});
+
+  final void Function(BuildContext) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Builder(
+      builder: (btnContext) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(btnContext),
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(
+            child: AppIcon(
+              AppIcons.ellipsisVertical,
+              size: AppIconSize.sm,
+              color: t.mutedForeground,
             ),
           ),
         ),

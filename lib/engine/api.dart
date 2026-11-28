@@ -759,6 +759,16 @@ abstract interface class HostsApi {
 
   /// 新建分组，返回带 id 的完整记录（与桌面端 host_groups 同表）。
   Future<HostGroup> createGroup(String name);
+
+  /// 重命名分组（host_groups.name UNIQUE，重名由调用方校验）。
+  Future<void> renameGroup(int id, String name);
+
+  /// 删除分组。
+  ///
+  /// [deleteHosts] = false（默认）：组内主机迁到第一个其他分组，只删分组；
+  /// [deleteHosts] = true：直接删分组，外键 CASCADE 连带删掉组内所有主机。
+  /// 若为唯一分组（无处可迁），调用方应传 [deleteHosts] = true。
+  Future<void> deleteGroup(int id, {bool deleteHosts = false});
 }
 
 abstract interface class CredentialsApi {

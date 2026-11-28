@@ -366,6 +366,19 @@ void main() {
       expect(groups.getById(id), isNull);
       expect(hosts.getById('h1'), isNull);
     });
+
+    test('moveToGroup 把主机迁到目标分组（删分组保留主机）', () {
+      final from = groups.insert('Source');
+      final to = groups.insert('Target');
+      hosts.insert(
+        HostRecord(id: 'h1', groupId: from, name: 't', user: 'u', hostname: 'h'),
+      );
+      hosts.moveToGroup(from, to);
+      expect(hosts.getById('h1')!.groupId, to);
+      // 源分组已空，可安全删除，主机不受影响。
+      groups.delete(from);
+      expect(hosts.getById('h1'), isNotNull);
+    });
   });
 
   // ════════════════════════════════════════════════════════════════

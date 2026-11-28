@@ -5,10 +5,12 @@ import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
+import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/icons.dart';
 import '../../ui/menu.dart';
 import '../../ui/toast.dart';
+import '../../ui/toggle.dart';
 
 /// 主机行上的认证方式副标题。与列表/菜单共用同一个口径。
 String hostAuthLabel(HostRow h) {
@@ -78,4 +80,104 @@ Future<void> _confirmDelete(BuildContext context, HostRow h) async {
   if (!ok) return;
   await Get.find<HostsController>().remove(h.id);
   AppToast.success('hosts.deleted'.tr);
+}
+
+/// 分组菜单（§5.1）：重命名 / 删除。「未分组」占位（id=-1）不显示菜单。
+/// 删除时若组内有主机，确认框可选「同时删除组内主机」；默认分组同样可删
+/// （主机迁到其余分组，唯一分组时只能连带删主机）。
+void showGroupMenu(BuildContext context, HostGroup group) {
+  if (group.id == -1) return;
+  showAppMenu(context, [
+    AppMenuEntry(
+      id: 'rename',
+      label: 'group.rename'.tr,
+      icon: AppIcons.pencil,
+      onTap: () => _renameGroup(context, group),
+    ),
+    AppMenuEntry(
+      id: 'delete',
+      label: 'common.delete'.tr,
+      icon: AppIcons.trash,
+      danger: true,
+      onTap: () => _confirmDeleteGroup(context, group),
+    ),
+  ]);
+}
+
+Future<void> _renameGroup(BuildContext context, HostGroup group) async {
+  final name = await showAppTextDialog(
+    context,
+    title: 'group.rename'.tr,
+    label: 'edit.groupName'.tr,
+    initialValue: group.name,
+    hint: 'edit.groupNameHint'.tr,
+    confirmLabel: 'common.save'.tr,
+    validate: (value) {
+      if (value.isEmpty) return 'edit.groupNameEmpty'.tr;
+      final groups = Get.find<HostsController>().groups;
+      if (groups.any(
+        (g) => g.id != group.id && g.name.toLowerCase() == value.toLowerCase(),
+      )) {
+        return 'edit.groupNameExists'.tr;
+      }
+      return null;
+    },
+  );
+  if (name == null) return;
+  await Get.find<HostsController>().renameGroup(group.id, name);
+  AppToast.success('group.renamed'.tr);
+}
+
+/// 删除分组确认框。组内有主机时提供「同时删除组内主机」勾选：
+/// 勾选 → 分组与主机一起删（CASCADE）；未勾选 → 主机迁到其余分组。
+/// 若这是唯一分组（无处可迁），则只能连带删主机，文案明确说明。
+Future<void> _confirmDeleteGroup(BuildContext context, HostGroup group) async {
+  final hosts = Get.find<HostsController>();
+  final count = hosts.hosts.where((h) => h.groupId == group.id).length;
+  // 还有其他分组时，未勾选可把主机迁过去；唯一分组时无处可迁。
+  final hasOther = hosts.groups.any((g) => g.id != group.id);
+  final forceDeleteHosts = count > 0 && !hasOther;
+  final deleteHosts = (count > 0 && !forceDeleteHosts) ? false.obs : null;
+
+  final ok = await showAppDialog<bool>(
+    context,
+    title: 'group.deleteTitle'.tr,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('group.deleteMessage'.trParams({'name': group.name})),
+        if (forceDeleteHosts)
+          Text('group.deleteOnlyGroupHosts'.trParams({'count': '$count'})),
+        if (deleteHosts != null)
+          Obx(
+            () => AppCheckboxLabel(
+              value: deleteHosts.value,
+              label: 'group.deleteHosts'.trParams({'count': '$count'}),
+              onChanged: (v) => deleteHosts.value = v,
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      AppButton(
+        label: 'common.cancel'.tr,
+        variant: AppButtonVariant.ghost,
+        size: AppButtonSize.sm,
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+      AppButton(
+        label: 'common.delete'.tr,
+        variant: AppButtonVariant.danger,
+        size: AppButtonSize.sm,
+        onPressed: () => Navigator.of(context).pop(true),
+      ),
+    ],
+  );
+  if (ok != true) return;
+  await hosts.deleteGroup(
+    group.id,
+    deleteHosts: forceDeleteHosts || (deleteHosts?.value ?? false),
+  );
+  AppToast.success('group.deleted'.tr);
 }

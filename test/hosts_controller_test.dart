@@ -270,4 +270,43 @@ void main() {
     expect(c.kindFilter.value, isNull);
     expect(c.presentKinds, [HostKind.ssh]);
   });
+
+  test('renameGroup updates the group name', () async {
+    final c = await loaded();
+    final g = await Engine.instance.hosts.createGroup('Old');
+    await c.renameGroup(g.id, 'New');
+    expect(c.groups.firstWhere((x) => x.id == g.id).name, 'New');
+  });
+
+  test('deleteGroup with deleteHosts=false moves hosts to another group', () async {
+    final c = await loaded();
+    final g1 = c.groups.first; // Default (id=1)
+    final g2 = await Engine.instance.hosts.createGroup('Other');
+    final row = await c.create(
+      const HostRow(id: '', name: 'H', user: 'u', hostname: 'h.example.com'),
+    );
+    // 主机默认落在 Default；把它挪到 g2 再删 g1，应迁回 g2。
+    await c.updateHost(row.copyWith(groupId: g2.id));
+    await c.deleteGroup(g1.id, deleteHosts: false);
+    expect(c.groups.where((g) => g.id == g1.id), isEmpty);
+    expect(c.hosts.single.groupId, g2.id);
+  });
+
+  test('deleteGroup with deleteHosts=true cascades hosts', () async {
+    final c = await loaded();
+    final g = await Engine.instance.hosts.createGroup('Doomed');
+    await c.create(
+      HostRow(id: '', name: 'H', user: 'u', hostname: 'h.example.com', groupId: g.id),
+    );
+    await c.deleteGroup(g.id, deleteHosts: true);
+    expect(c.groups.where((x) => x.id == g.id), isEmpty);
+    expect(c.hosts.where((h) => h.groupId == g.id), isEmpty);
+  });
+
+  test('deleteGroup can delete the default group', () async {
+    final c = await loaded();
+    final g1 = c.groups.first; // Default (id=1)
+    await c.deleteGroup(g1.id, deleteHosts: true);
+    expect(c.groups.where((g) => g.id == g1.id), isEmpty);
+  });
 }

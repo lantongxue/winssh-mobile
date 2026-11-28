@@ -245,6 +245,22 @@ class HostsController extends GetxController {
     if (!collapsedGroups.remove(id)) collapsedGroups.add(id);
   }
 
+  /// 重命名分组。名称校验（非空、不重名）由调用方在对话框里做。
+  Future<void> renameGroup(int id, String name) async {
+    await _api.renameGroup(id, name);
+    await load();
+  }
+
+  /// 删除分组。
+  ///
+  /// [deleteHosts] = false：组内主机迁到第一个其他分组，只删分组；
+  /// [deleteHosts] = true：分组与组内主机一起删（外键 CASCADE）。
+  Future<void> deleteGroup(int id, {bool deleteHosts = false}) async {
+    await _api.deleteGroup(id, deleteHosts: deleteHosts);
+    collapsedGroups.remove(id);
+    await load();
+  }
+
   HostRow? byId(String id) {
     for (final h in hosts) {
       if (h.id == id) return h;

@@ -176,6 +176,27 @@ class _DartHostsApi implements HostsApi {
     return HostGroup.fromRow(groupRepo.getById(id)!);
   }
 
+  @override
+  Future<void> renameGroup(int id, String name) async {
+    final groupRepo = HostGroupRepository(_dbService.db);
+    final existing = groupRepo.getById(id);
+    if (existing == null) return;
+    groupRepo.update(HostGroupRow(id: id, name: name, sortOrder: existing.sortOrder));
+  }
+
+  @override
+  Future<void> deleteGroup(int id, {bool deleteHosts = false}) async {
+    final groupRepo = HostGroupRepository(_dbService.db);
+    if (!deleteHosts) {
+      // 保留主机：迁到第一个其他分组（与 groups() 同排序），再删分组
+      // （外键 CASCADE 不会触发）。无处可迁时调用方应已强制 deleteHosts。
+      final target = groupRepo.list().firstWhere((g) => g.id != id, orElse: () => groupRepo.getById(id)!);
+      _repo.moveToGroup(id, target.id);
+    }
+    // deleteHosts = true 时直接删分组，外键 CASCADE 连带删组内主机。
+    groupRepo.delete(id);
+  }
+
   String _generateId() {
     final ts = DateTime.now().millisecondsSinceEpoch;
     return 'h$ts';

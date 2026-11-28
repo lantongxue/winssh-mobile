@@ -93,6 +93,14 @@ class AppTranslations extends Translations {
     'edit.groupNameEmpty': '分组名称不能为空',
     'edit.groupNameExists': '已存在同名分组',
 
+    'group.rename': '重命名分组',
+    'group.renamed': '已重命名分组',
+    'group.deleteTitle': '删除分组',
+    'group.deleteMessage': '确定删除分组「@name」？',
+    'group.deleteHosts': '同时删除组内 @count 台主机',
+    'group.deleteOnlyGroupHosts': '这是唯一分组，删除将同时删除组内 @count 台主机。',
+    'group.deleted': '已删除分组',
+
     'session.stateReady': '已连接',
     'session.stateConnecting': '连接中…',
     'session.stateHostkey': '确认主机密钥…',
@@ -436,6 +444,15 @@ class AppTranslations extends Translations {
     'edit.groupNameHint': 'Production',
     'edit.groupNameEmpty': 'Group name is required',
     'edit.groupNameExists': 'A group with this name exists',
+
+    'group.rename': 'Rename group',
+    'group.renamed': 'Group renamed',
+    'group.deleteTitle': 'Delete group',
+    'group.deleteMessage': 'Delete the group "@name"?',
+    'group.deleteHosts': 'Also delete @count host(s) in it',
+    'group.deleteOnlyGroupHosts':
+        'This is the only group; deleting it will also delete @count host(s) in it.',
+    'group.deleted': 'Group deleted',
 
     'session.stateReady': 'Connected',
     'session.stateConnecting': 'Connecting…',

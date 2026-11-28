@@ -183,15 +183,15 @@ void main() {
     expect(find.text('All 1'), findsOneWidget);
     expect(find.text('Demo'), findsOneWidget);
 
-    // 点分组头收起：组内主机隐藏，计数仍在。
+    // 点分组头收起：组内主机隐藏（高度过渡动画结束后不可见），计数仍在。
     await tester.tap(find.text('Default'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Demo'), findsNothing);
     expect(find.text('All 1'), findsOneWidget);
 
     // 再点展开：主机回来。
     await tester.tap(find.text('Default'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('Demo'), findsOneWidget);
   });
 

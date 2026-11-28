@@ -9,7 +9,6 @@ library;
 
 import 'package:sqlite3/sqlite3.dart';
 
-import '../domain/enums.dart';
 import '../domain/models.dart';
 import 'host_record.dart';
 
@@ -127,5 +126,15 @@ class HostRepository {
       [groupId],
     );
     return rows.first['next'] as int;
+  }
+
+  /// 把某分组下的所有主机迁到另一个分组（删分组但保留主机时用）。
+  ///
+  /// 与桌面端「删分组可选保留主机」同语义：主机不随分组消失，迁到 [toGroupId]。
+  void moveToGroup(int fromGroupId, int toGroupId) {
+    _db.execute(
+      'UPDATE hosts SET group_id = ? WHERE group_id = ?',
+      [toGroupId, fromGroupId],
+    );
   }
 }
