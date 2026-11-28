@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -5,12 +6,65 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'style.dart';
 import 'tokens.dart';
 
+/// 桌面端系统字体栈（跨平台一致性第 3 条：UI 用系统字体）。
+/// 不设 fontFamily 时引擎在 Windows/Linux 的默认回退会落到宋体等
+/// 点阵/旧字形，小字号边缘不平滑；这里显式指定各平台系统 UI 字体与
+/// 平滑的 CJK 回退。移动端保持 null = 引擎系统默认（SF Pro / Roboto），
+/// 不改变出货平台观感。
+abstract final class SystemFonts {
+  /// UI 正文主字体：Windows = Segoe UI，Linux = fontconfig 默认 sans。
+  static String? get uiFamily => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => 'Segoe UI',
+    TargetPlatform.linux => 'sans-serif',
+    _ => null,
+  };
+
+  /// UI 的 CJK / 符号回退（均为轮廓字体，小字号平滑）。
+  static List<String>? get uiFallback => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => const [
+      'Microsoft YaHei UI',
+      'Microsoft YaHei',
+      'Segoe UI Emoji',
+      'Segoe UI Symbol',
+    ],
+    TargetPlatform.linux => const [
+      'Noto Sans CJK SC',
+      'Source Han Sans SC',
+      'WenQuanYi Micro Hei',
+      'Noto Color Emoji',
+      'sans-serif',
+    ],
+    _ => null,
+  };
+
+  /// 终端 CJK 回退：主字体仍是内嵌 JetBrains Mono，仅补齐桌面端
+  /// 缺失的 CJK 字形（xterm 默认表里的 Noto Sans Mono CJK  Windows 没有）。
+  static List<String>? get terminalFallback => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => const [
+      'Consolas',
+      'Microsoft YaHei UI',
+      'Microsoft YaHei',
+      'Segoe UI Emoji',
+      'monospace',
+    ],
+    TargetPlatform.linux => const [
+      'Noto Sans Mono CJK SC',
+      'Noto Sans CJK SC',
+      'Source Han Sans SC',
+      'WenQuanYi Micro Hei',
+      'DejaVu Sans Mono',
+      'monospace',
+    ],
+    _ => null,
+  };
+}
+
 /// Liquid Glass 全局主题：完全采用库默认光学（`GlassThemeData()` = ios27）。
 /// 明暗两套由 wrap 的 brightnessResolver 跟随 App 主题；玻璃 accent 交
 /// Cupertino 系统蓝（CupertinoTheme.primaryColor），不再注入品牌色。
 GlassThemeData buildGlassTheme() => const GlassThemeData();
 
-/// 双端同一 ThemeData：系统字体（不设 fontFamily）+ 体系 token。
+/// 双端同一 ThemeData：系统字体 + 体系 token（桌面端字体栈见 [SystemFonts]）。
 /// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass。
 /// 经典体系用完整 M3 ColorScheme 驱动 Material 组件（双端同源渲染）；
 /// 玻璃体系仅颜色桥接，组件观感交 Glass / Cupertino 默认。
@@ -20,10 +74,13 @@ ThemeData buildAppTheme(
 }) {
   final t = AppTokens.forStyle(style, brightness);
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  // 仅着色，字号/字重/字体交系统默认（原生观感）。
+  // 仅着色，字号/字重交系统默认（原生观感）；桌面端显式系统字体栈，
+  // 避免引擎默认回退落到点阵宋体（移动端 null = 不干预）。
   final textTheme = base.textTheme.apply(
     bodyColor: t.foreground,
     displayColor: t.foreground,
+    fontFamily: SystemFonts.uiFamily,
+    fontFamilyFallback: SystemFonts.uiFallback,
   );
 
   final colorScheme = style == VisualStyle.classic
