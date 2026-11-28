@@ -19,6 +19,10 @@ dependencies:
   # ui 层：品牌 logo SVG 渲染（控件图标已改 Cupertino 图标字体，不再依赖 SVG）
   flutter_svg: ^2.5.1
 
+  # Cupertino 图标字体（CupertinoIcons.ttf 随此包打包，SDK 只含码点定义；
+  # 缺此依赖则所有 CupertinoIcons 渲染为乱码方块）
+  cupertino_icons: ^1.0.8
+
   # Flutter 3.50 起 Material 迁出 SDK；GetX 仍构建于 SDK material（两套类不可混用），
   # 本工程主体留在 SDK material，仅以此包为 xterm fork 的 material_ui 控件
   # 提供本地化与深色 Theme 桥接（见 terminal_page / app.dart）。

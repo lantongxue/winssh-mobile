@@ -31,7 +31,8 @@
      SplitView 行为等）**一律 ui 层自绘或行为对齐**，不直接落平台原生件。
    - UI 字体用系统字体（iOS SF Pro / Android Roboto，CJK 系统回退）——这是唯一
      接受的字体级平台差异；终端统一内嵌 JetBrains Mono。图标统一 Cupertino
-     图标字体（随 Flutter SDK 内嵌，双端同源渲染）。
+     图标字体（CupertinoIcons.ttf 随 `cupertino_icons` pub 包打包，非 SDK 内嵌，
+     pubspec 必须保留此依赖；双端同源渲染）。
    - 导航栈/返回手势语义两端对齐（Android 预测返回与 iOS 边缘返回行为一致）。
 4. **允许的差异仅限**：App 无法干预的 OS 层（状态栏样式、系统软键盘、系统分享面板、
    权限弹窗等，设计稿注明「OS 层」）+ 系统字体字形（UI 用系统字体，见第 3 条）。
