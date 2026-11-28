@@ -31,7 +31,7 @@ class SftpController extends GetxController {
   /// 视图选项（§5.5 P1，[⋯] 菜单）：排序键 + 显示隐藏文件。
   /// 会话内跨目录保持，关闭页面后复位（不入库，非桌面端设置键）。
   final sort = SftpSort.name.obs;
-  final showHidden = false.obs;
+  final showHidden = true.obs;
 
   /// 多选模式（§5.5 P1）：工具栏「选择」进入，勾选 → 批量下载/删除。
   final selecting = false.obs;

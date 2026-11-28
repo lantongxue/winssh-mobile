@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:winssh/features/sftp/sftp_controller.dart';
 import 'package:winssh/engine/api.dart';
 
-/// SFTP 视图选项（§5.5 P1）：隐藏文件过滤 + 排序（目录恒在前，同键名称兜底）。
+/// SFTP 视图选项（§5.5 P1）：隐藏文件显示 + 排序（目录恒在前，同键名称兜底）。
 /// 纯逻辑测试：直接构造控制器并注入 entries，不触发 onInit/网络。
 void main() {
   RemoteEntry e(
@@ -21,6 +21,17 @@ void main() {
     gid: 1000,
   );
 
+  test('hidden files are visible by default', () {
+    final c = SftpController();
+    c.entries.assignAll([
+      e('.hidden', RemoteEntryKind.file),
+      e('visible', RemoteEntryKind.file),
+    ]);
+
+    expect(c.showHidden.value, isTrue);
+    expect(c.visible.map((x) => x.name), ['.hidden', 'visible']);
+  });
+
   test(
     'visible filters hidden, sorts by key, dirs first with name tiebreak',
     () {
@@ -33,7 +44,8 @@ void main() {
         e('adir', RemoteEntryKind.dir, mtime: 40),
       ]);
 
-      // 默认：名称升序、目录在前、隐藏文件过滤。
+      c.showHidden.value = false;
+      // 名称升序、目录在前、隐藏文件过滤。
       expect(c.visible.map((x) => x.name), ['adir', 'zdir', 'a.txt', 'b.txt']);
 
       // 开启隐藏文件 → '.' 条目出现（排在字母前）。
@@ -95,10 +107,10 @@ void main() {
     expect(c.isSelected('a.txt'), isFalse);
     expect(c.selectedFileCount, 0);
 
-    // 全选 → 可见项（隐藏过滤，.hidden 不在内）。
+    // 全选 → 当前可见项（默认包含隐藏文件）。
     c.toggleSelectAll();
-    expect(c.selected, unorderedEquals(['a.txt', 'b.txt', 'sub']));
-    expect(c.selectedFileCount, 2);
+    expect(c.selected, unorderedEquals(['.hidden', 'a.txt', 'b.txt', 'sub']));
+    expect(c.selectedFileCount, 3);
 
     // 已全选 → 再点清空。
     c.toggleSelectAll();

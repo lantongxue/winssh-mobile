@@ -4,6 +4,8 @@
 <dict>
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
 	<!-- 出站网络：WebDAV / S3 备份同步、SSH/SFTP 连接等。App Sandbox 下
 	     缺此键则所有出站 socket 被拒（表现为「无法连接服务器」）。 -->
 	<key>com.apple.security.network.client</key>

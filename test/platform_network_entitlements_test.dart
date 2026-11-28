@@ -1,4 +1,4 @@
-/// 平台出站网络权限回归：这几个键是「所有远程连接能不能用」的地基，
+/// 平台网络与文件访问权限回归：这些键是「远程连接 / 文件选择能不能用」的地基，
 /// 一旦漏了，App 内 WebDAV / S3 / SSH / SFTP 全部连不上，但代码层面
 /// 完全看不出问题（异常只在沙盒内核日志和 Dio 的 connectionError 里）。
 ///
@@ -6,6 +6,7 @@
 ///   `com.apple.security.network.client`，否则出站 socket 一律被拒
 ///   （日志：`deny(1) network-outbound remote:*:443`）。
 ///   Debug 与 Release 两份 entitlements 都要有。
+///   `file_picker` 还需要 `com.apple.security.files.user-selected.read-only`。
 /// - Android：`android.permission.INTERNET` 必须写在 main 清单里。写在
 ///   debug / profile 清单里在 release 构建中不生效。
 library;
@@ -35,6 +36,8 @@ bool _hasAndroidPermission(String xml, String permission) {
 void main() {
   const networkClient = 'com.apple.security.network.client';
   const sandbox = 'com.apple.security.app-sandbox';
+  const userSelectedReadOnly =
+      'com.apple.security.files.user-selected.read-only';
 
   group('macOS entitlements', () {
     for (final name in ['DebugProfile', 'Release']) {
@@ -55,6 +58,15 @@ void main() {
                 '所有出站连接会被沙盒拒绝（WebDAV/S3/SSH/SFTP 全连不上）。',
           );
         }
+      });
+
+      test('$name 允许读取用户选择的文件', () {
+        final xml = File(path).readAsStringSync();
+        expect(
+          _hasTrueBoolKey(xml, userSelectedReadOnly),
+          isTrue,
+          reason: '$path 缺少 $userSelectedReadOnly，macOS 文件选择器无法打开。',
+        );
       });
     }
 

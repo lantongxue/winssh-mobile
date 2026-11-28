@@ -251,8 +251,8 @@ class SftpPage extends StatelessWidget {
               c.exitSelect();
               return;
             }
-            // 嵌套栈内 pop 页面所在 Navigator（Get.back() 根栈落空）。
-            if (!c.goUp()) Navigator.maybeOf(context)?.maybePop();
+            // 页头返回始终离开 SFTP 页面；目录导航由路径行按钮处理。
+            Navigator.of(context).pop();
           },
           actions: selecting
               ? [
@@ -306,7 +306,21 @@ class SftpPage extends StatelessWidget {
           body: Column(
             children: [
               if (!selecting)
-                AppBreadcrumb(segments: c.segments, onTap: c.jumpTo),
+                Row(
+                  children: [
+                    AppIconButton(
+                      icon: AppIcons.arrowUp,
+                      tooltip: 'sftp.parentDirectory'.tr,
+                      onPressed: c.path.value == '/' ? null : c.goUp,
+                    ),
+                    Expanded(
+                      child: AppBreadcrumb(
+                        segments: c.segments,
+                        onTap: c.jumpTo,
+                      ),
+                    ),
+                  ],
+                ),
               Divider(height: 1, color: t.border),
               Expanded(
                 child: Obx(() {
@@ -338,31 +352,19 @@ class SftpPage extends StatelessWidget {
                     );
                   }
                   final isSelecting = c.selecting.value;
-                  final showUp = c.path.value != '/' && !isSelecting;
                   return RefreshIndicator(
                     onRefresh: c.load,
                     color: t.primary,
                     child: ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.only(bottom: isSelecting ? 16 : 96),
-                      itemCount: list.length + (showUp ? 1 : 0),
+                      itemCount: list.length,
                       separatorBuilder: (_, _) => const Padding(
                         padding: EdgeInsets.only(left: AppSpacing.lg),
                         child: Divider(height: 1),
                       ),
                       itemBuilder: (context, i) {
-                        if (showUp && i == 0) {
-                          return AppListItem(
-                            leading: AppIcon(
-                              AppIcons.arrowUp,
-                              size: AppIconSize.md,
-                              color: t.mutedForeground,
-                            ),
-                            title: '..',
-                            onTap: c.goUp,
-                          );
-                        }
-                        final e = list[showUp ? i - 1 : i];
+                        final e = list[i];
                         return _EntryRow(
                           entry: e,
                           controller: c,
