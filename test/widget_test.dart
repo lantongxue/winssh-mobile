@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/app.dart';
+import 'package:winssh/db/database.dart';
+import 'package:winssh/db/repositories.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/routes.dart';
@@ -181,6 +183,66 @@ void main() {
     await tester.tap(find.text('All 2'));
     await tester.pump();
     expect(find.text('Demo'), findsOneWidget);
+  });
+
+  // 组头吸顶（§5.1）：组内滚动时组头固定在列表顶端，下一组到达时接管。
+  testWidgets('compact: group headers stick to top and hand off to next group', (
+    tester,
+  ) async {
+    // 两个分组、足量主机：首组滚出后第二组仍能撑满视口，验证吸顶接管。
+    final db = DatabaseService.openOnDisk('${tempDir.path}/test.db');
+    final secondId = HostGroupRepository(db.db).insert('Second', sortOrder: 1);
+    db.close();
+    for (var i = 0; i < 20; i++) {
+      await native.hosts.create(
+        HostRow(
+          id: 'prod-$i',
+          name: 'Prod ${i.toString().padLeft(2, '0')}',
+          user: 'u',
+          hostname: 'prod$i.example.com',
+        ),
+      );
+    }
+    for (var i = 0; i < 15; i++) {
+      await native.hosts.create(
+        HostRow(
+          id: 'stg-$i',
+          groupId: secondId,
+          name: 'Stg ${i.toString().padLeft(2, '0')}',
+          user: 'u',
+          hostname: 'stg$i.example.com',
+        ),
+      );
+    }
+
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final list = find.byType(CustomScrollView);
+    final pinnedY = tester.getTopLeft(find.text('Default')).dy;
+
+    // 上滚 300：首行滚出，首组组头仍停在列表顶端（吸顶）。
+    await tester.drag(list, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo'), findsNothing);
+    expect(find.text('Default'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Default')).dy,
+      moreOrLessEquals(pinnedY),
+    );
+
+    // 滚到第二组：首组组头随组滚出，第二组组头接管吸顶位置。
+    await tester.drag(list, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.text('Default'), findsNothing);
+    expect(find.text('Second'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Second')).dy,
+      moreOrLessEquals(pinnedY),
+    );
+    expect(find.text('Stg 14'), findsOneWidget);
   });
 
   // dock 切换动效（§7.5）：liquid glass 胶囊指示器弹簧滑动由 GlassTabBar 内建，

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| 版本 | v0.8（评审稿 · 主机列表按 `host_groups` 分类展示，对齐桌面端分类浏览） |
+| 版本 | v0.9（评审稿 · 主机列表按 `host_groups` 分类展示、组头吸顶，对齐桌面端分类浏览） |
 | 日期 | 2026-11-28 |
 | 范围 | 第一版 App：基本 SSH + SFTP |
 | 平台 | **仅 iOS / Android（手机 + 平板）**；桌面端已有 WinSSH Pro，不在 App 版范围 |
@@ -529,6 +529,10 @@ type Route =
   跨组顺序 = 分组 sort_order，组内顺序 = 收藏置顶 → 最近连接倒序 → `hosts.sort_order` → 名称。
 - **组头**：折叠箭头 + 文件夹图标 + 分组名 + 组内当前可见主机数，整行 ≥44pt 点按开合。
   搜索时强制全部展开（清空搜索后恢复用户自己的开合状态）；新建主机后自动展开目标分组。
+- **组头吸顶**（2026-11-28）：组内滚动时组头固定在列表顶端（搜索框与筛选片之下），
+  有行内容从下方滚过时底边显示 1px `border` 分隔线；滑到下一组时上一组组头随组滚出，
+  下一组组头接管吸顶位置，折叠点按在吸顶态同样生效。手机与平板侧栏同一行为
+  （`SliverMainAxisGroup` + pinned `SliverPersistentHeader`，双端自绘、非平台原生控件）。
 - **默认展开**（2026-11-28 定案）：手机内容区空间充足，首屏直接看到主机；
   桌面端侧栏因空间受限默认收起，是形态差异，不是交互分叉。
 - **筛选片**：`全部`（计数 = 当前搜索命中的主机数，不受协议筛选影响，与桌面端一致）
@@ -1054,7 +1058,7 @@ color/shape/textStyle 覆盖（accent = Cupertino 系统蓝，开关 ON = 系统
 | Toast | GlassToast | success / error / info |
 | ListItem / Row | GlassListTile | 主文本 + 次文本 + 尾随件；selected / swipe |
 | FilterChip | 自绘 solid | 胶囊筛选片；横向滚动；selected = accent 底 + primary 描边/文字 |
-| GroupHeader | 自绘 solid | 折叠箭头 + 文件夹 + 分组名 + 计数；整行 44pt 点按 |
+| GroupHeader | 自绘 solid | 折叠箭头 + 文件夹 + 分组名 + 计数；整行 44pt 点按；列表内 pinned 吸顶，吸顶态底边 1px `border` |
 | ProtocolTile | 自绘 solid | 28pt 协议缩写方块（SSH / SFTP / S3 / DAV / RDP…），随主机行 |
 | Surface / Card | GlassContainer.card / GlassGroupedSection（solid） | card token |
 | Badge / StatusDot | 自绘 solid | success / warning / muted / destructive |

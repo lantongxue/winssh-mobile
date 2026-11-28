@@ -50,13 +50,16 @@ class HostBrowser extends StatelessWidget {
                           title: 'hosts.noResults'.tr,
                           message: 'hosts.noResultsMessage'.tr,
                         ))
-                : ListView.builder(
-                    padding: EdgeInsets.only(
-                      bottom: dense ? AppSpacing.md : AppSpacing.lg,
-                    ),
-                    itemCount: views.length,
-                    itemBuilder: (context, i) =>
-                        _GroupSection(view: views[i], dense: dense),
+                : CustomScrollView(
+                    slivers: [
+                      for (final view in views)
+                        _GroupSection(view: view, dense: dense),
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: dense ? AppSpacing.md : AppSpacing.lg,
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -133,7 +136,11 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-/// 一个分组：组头 + 展开时的主机行。空分组在未筛选时保留（与桌面端一致）。
+/// 一个分组：吸顶组头 + 展开时的主机行。空分组在未筛选时保留（与桌面端一致）。
+///
+/// 用 [SliverMainAxisGroup] 把组头与组内行绑在同一滚动区间：pinned 组头
+/// 只在本组范围内吸顶，下一组到达时被自然推走；组结束即随组滚出，
+/// 不会越过组边界继续钉在顶部。
 class _GroupSection extends StatelessWidget {
   const _GroupSection({required this.view, required this.dense});
 
@@ -143,35 +150,104 @@ class _GroupSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hosts = Get.find<HostsController>();
+    final t = context.tokens;
     final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
     final outerIndent = dense ? AppSpacing.sm : AppSpacing.md;
     // AppListItem 内部 16 + 协议徽标 28 + 间距 12 = 56；再加行外缩进。
     final dividerIndent = outerIndent + 56;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _GroupHeader(
-          title: title,
-          count: view.count,
-          expanded: view.expanded,
-          onTap: () => hosts.toggleGroup(view.group.id),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _GroupHeaderDelegate(
+            title: title,
+            count: view.count,
+            expanded: view.expanded,
+            background: t.background,
+            onTap: () => hosts.toggleGroup(view.group.id),
+          ),
         ),
-        if (view.expanded)
-          for (var i = 0; i < view.hosts.length; i++) ...[
-            Padding(
-              padding: EdgeInsets.only(left: outerIndent),
-              child: _HostTile(host: view.hosts[i], dense: dense),
-            ),
-            if (i != view.hosts.length - 1)
-              Divider(
-                height: 1,
-                indent: dividerIndent,
-                endIndent: AppSpacing.lg,
-              ),
-          ],
-        SizedBox(height: dense ? AppSpacing.xs : AppSpacing.sm),
+        if (view.expanded && view.hosts.isNotEmpty)
+          SliverList(
+            delegate: SliverChildBuilderDelegate((context, index) {
+              if (index.isOdd) {
+                return Divider(
+                  height: 1,
+                  indent: dividerIndent,
+                  endIndent: AppSpacing.lg,
+                );
+              }
+              return Padding(
+                padding: EdgeInsets.only(left: outerIndent),
+                child: _HostTile(host: view.hosts[index ~/ 2], dense: dense),
+              );
+            }, childCount: view.hosts.length * 2 - 1),
+          ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: dense ? AppSpacing.xs : AppSpacing.sm),
+        ),
       ],
     );
+  }
+}
+
+/// 吸顶组头的 header delegate：固定 44pt，不透明页面底色盖住滚过的行；
+/// 有内容从下方滚过（[overlapsContent]）时底边补一条分隔线，
+/// 让「浮起」的组头与行内容有明确边界。
+class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _GroupHeaderDelegate({
+    required this.title,
+    required this.count,
+    required this.expanded,
+    required this.background,
+    required this.onTap,
+  });
+
+  final String title;
+  final int count;
+  final bool expanded;
+  final Color background;
+  final VoidCallback onTap;
+
+  static const _height = 44.0;
+
+  @override
+  double get minExtent => _height;
+
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        border: overlapsContent
+            ? Border(bottom: BorderSide(color: context.tokens.border))
+            : null,
+      ),
+      child: _GroupHeader(
+        title: title,
+        count: count,
+        expanded: expanded,
+        onTap: onTap,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _GroupHeaderDelegate oldDelegate) {
+    return title != oldDelegate.title ||
+        count != oldDelegate.count ||
+        expanded != oldDelegate.expanded ||
+        background != oldDelegate.background ||
+        // 列表位置对应的分组可能变化（如删组后同名组补位），闭包随之更换，
+        // 不能只比值：否则吸顶态会点到旧分组。
+        onTap != oldDelegate.onTap;
   }
 }
 
