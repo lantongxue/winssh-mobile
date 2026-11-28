@@ -139,10 +139,8 @@ class _TransferRow extends StatelessWidget {
                       size: 36,
                       iconSize: AppIconSize.sm,
                       tooltip: 'transfers.delete'.tr,
-                      onPressed: () async {
-                        if (p.localPath.isNotEmpty) {
-                          await downloads.delete(p.localPath);
-                        }
+                      onPressed: () {
+                        c.remove(p.id);
                         AppToast.success('transfers.deleted'.tr);
                       },
                     ),

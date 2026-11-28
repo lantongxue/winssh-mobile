@@ -411,6 +411,22 @@ class DartTransfersApi implements TransfersApi {
     }
   }
 
+  @override
+  void remove(String transferId) {
+    final task = _tasks[transferId];
+    if (task == null) return;
+    final s = task.progress.state;
+    if (s != TransferState.done &&
+        s != TransferState.failed &&
+        s != TransferState.cancelled) {
+      return;
+    }
+    _tasks.remove(transferId);
+    if (task.progress.direction == TransferDirection.up) {
+      unawaited(_deleteStaging(task));
+    }
+  }
+
   // ── 进度 / 状态 ───────────────────────────────────────────
 
   void _progress(_Task task, int bytes, {bool force = false}) {

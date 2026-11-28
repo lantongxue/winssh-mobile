@@ -66,6 +66,12 @@ class TransfersController extends GetxController {
 
   Future<void> retry(String id) => _api.retry(id);
 
+  /// 删除单条记录（不删本地文件，文件管理在存储页 §5.8）。
+  void remove(String id) {
+    _api.remove(id);
+    tasks.removeWhere((t) => t.id == id);
+  }
+
   void clearFinished() {
     _api.clearFinished();
     tasks.removeWhere(

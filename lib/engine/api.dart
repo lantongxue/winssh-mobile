@@ -509,6 +509,9 @@ abstract interface class TransfersApi {
 
   /// 清空已完成/失败/取消的记录（不删文件，§5.6）。App 侧扩展。
   void clearFinished();
+
+  /// 删除单条已结束记录（不删文件，§5.6）。App 侧扩展。
+  void remove(String transferId);
 }
 
 // ── 备份（.wspbak，与桌面端同格式，§6.5）──────────────────────

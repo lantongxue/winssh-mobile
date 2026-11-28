@@ -224,6 +224,18 @@ class StubTransfersApi implements TransfersApi {
     );
   }
 
+  @override
+  void remove(String transferId) {
+    final t = _tasks[transferId];
+    if (t == null) return;
+    if (t.state != TransferState.done &&
+        t.state != TransferState.failed &&
+        t.state != TransferState.cancelled) {
+      return;
+    }
+    _tasks.remove(transferId);
+  }
+
   void dispose() {
     for (final t in _timers.values) {
       t.cancel();

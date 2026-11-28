@@ -397,7 +397,7 @@ const Backup: {
 ```
 
 **数据量约束**（设计决策）：
-- V1 单文件上限 **256MB**（暂存盘占用上限），超限在选择器处提示。
+- 单文件**不限大小**：流式读盘按 768KB 分块写暂存（8.2），整文件不进内存；磁盘不足写盘失败 → 任务 failed。
 - 下载完全在引擎 isolate 落盘（App 数据目录下），UI 只收进度事件，无跨 isolate 大流量。
 - 进度事件节流 ≤4 次/秒/任务。
 - **上传简化（M3）**：base64 分块过桥（uploadStage/Chunk/Commit）是 frb 时代的背压 workaround；
@@ -744,8 +744,9 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 - 点按文件 → 详情 Sheet（见下）；P1 多选模式：工具栏「选择」→ 勾选 → 批量下载/删除。
 - 长按 → 上下文菜单：下载、重命名、删除、详情、复制路径。
 - 下拉刷新（List.onRefresh）；排序与隐藏文件在 [⋯] 菜单（P1）。
-- [+]/上传：`Picker.pickFiles`（multiple，限 256MB/文件）→ 逐文件
-  `Transfers.uploadStage/Chunk/Commit` → Toast「已加入传输」。
+- [+]/上传：`Picker.pickFiles`（multiple，不限单文件大小）→ 逐文件
+  `Transfers.uploadStage/Chunk/Commit` → Toast「已加入传输」；
+  上传完成时目标目录为当前目录 → 自动刷新列表。
 - 新建目录：Dialog + Input，校验非空、不含 `/`、不与现有条目重名。
 - 重命名：Dialog + Input（预填原名，选中主干名）。
 - 删除：AlertDialog；目录递归删除时文案「将删除目录及其全部内容，无法恢复」，
@@ -777,7 +778,7 @@ Terminal 组件处理）。终端内文本选择取决于组件能力，M0 验�
 
 - 并发：同一连接最多 2 个并行传输，其余排队（设计常量，可调）。
 - 进度行：方向图标、文件名、主机、Progress 条、百分比、已传/总量、速度、剩余时间。
-- 完成（下载）：[分享] → `Share.show({files:[localPath]})`；[删除] → 删本地文件。
+- 完成（下载）：[分享] → `Share.show({files:[localPath]})`；[删除] → 只删传输记录，不删本地文件（文件删除在存储页 §5.8）。
 - 失败：原因文案 + [重试]（重新入队）。
 - App 在后台时完成 → 系统通知（P1，`Notifications`，需用户授权）。
 - 历史仅存元数据（KV），文件本体在 `dataDir/downloads/`；「清空」只清记录不删文件。
@@ -1281,7 +1282,7 @@ shell/dock 分支 → 设置页「视觉风格」行（含 l10n）→ Gallery �
 ### 8.2 上传
 
 ```
-[+] → Picker.pickFiles（≤256MB/文件）
+[+] → Picker.pickFiles（不限单文件大小）
  → Transfers.uploadStage(sessionId, remotePath, size) → stageId
  → 循环：文件切片 768KB → base64 → uploadChunk（await 背压）
  → uploadCommit → transferId（引擎暂存文件 → 独立 SFTP channel 流式上传）
@@ -1336,7 +1337,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 | SFTP 权限不足（EACCES） | 行内错误 Toast「无权限」，列表保持可用 |
 | SFTP 目录不存在（ENOENT，被外部删除） | 回退上级 + Toast |
 | 传输中会话断开 | 任务 failed「连接中断」，[重试] 复用重连后的会话 |
-| 上传暂存超 256MB / 磁盘不足 | 选择时拦截提示；写盘失败 → 任务 failed |
+| 上传磁盘不足 | 写盘失败 → 任务 failed |
 | 文件名冲突（下载） | 自动追加 ` (1)` 序号 |
 | 同名远程文件（上传） | V1 直接覆盖前 AlertDialog 确认 |
 | 终端输出洪水（yes / 大文件 cat） | 引擎批处理（3.4）；UI 不掉帧；回滚按设置截断 |
@@ -1403,7 +1404,7 @@ keepalive 超时 / socket 错误 / 回前台探活失败
 | R1 | dartssh2 背压/合帧不顺 | 中（M0 真机验证） | 有界队列 + 背压（socket pause/resume）+ 合帧交付（3.3）；与早先 Rust 版同构，传输换 isolate 消息；M0 真机验证 |
 | R2 | xterm fork IME/文本选择/控制键细节 | 中 | M0 真机验证（Flutter 文本输入路径）；兜底：隐藏输入框承接 IME + 自绘选择层（仍用 fork 渲染） |
 | R3 | schema/容器 Dart 镜像与桌面漂移 | 中 | DDL 与容器字节逐字对照桌面 crate（6.2/6.5）；CI「桌面备份 → App 导入」互操作夹具 + App 导出回灌；未知表/列/键原样保留兜底；锁版本同步 |
-| R4 | 大文件上传吞吐 | 低 | Dart 引擎直读暂存文件流式上传（无 base64 过桥，3.5）；V1 限 256MB；每任务独立 channel |
+| R4 | 大文件上传吞吐 | 低 | Dart 引擎直读暂存文件流式上传（无 base64 过桥，3.5）；不限单文件大小；每任务独立 channel |
 | R5 | iOS 后台 socket 冻结导致「假在线」 | 中 | 回前台强制探活；不承诺后台保活（产品文案明确） |
 | R6 | Flutter / Dart 包版本迭代，API 变动 | 低 | 锁定 Flutter stable + dartssh2/sqlite3/pointycastle 版本；engine 边界类型化，编译期暴露 |
 | R7 | 商店审核（SSH 工具类目） | 低 | 静态 bundle、无动态代码、权限最小化（9.5/9.6） |

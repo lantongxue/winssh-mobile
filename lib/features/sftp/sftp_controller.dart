@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -37,13 +39,13 @@ class SftpController extends GetxController {
   final selecting = false.obs;
   final selected = <String>{}.obs;
 
-  /// V1 单文件上限 256MB（§3.5 桥接约束）。
-  static const int maxUploadBytes = 256 * 1024 * 1024;
+  /// 上传分块 768KB（§8.2）：约束 base64 暂存消息大小。
   static const int chunkBytes = 768 * 1024;
 
   late final Worker _hostKeyWorker;
   late final Worker _authWorker;
   late final Worker _stateWorker;
+  StreamSubscription<TransferProgress>? _transferSub;
   bool _hostKeyPromptOpen = false;
   bool _authPromptOpen = false;
 
@@ -83,6 +85,17 @@ class SftpController extends GetxController {
       if (state == SessionState.ready && !wasReady && !_opening) {
         _open(null, keepPath: _openedOnce);
       }
+    });
+    // 上传完成即刷新列表（§5.5）；仅目标目录为当前目录时刷新，避免无效请求。
+    _transferSub = Engine.instance.transfers.onProgress.listen((p) {
+      if (p.sessionId != sessionId ||
+          p.direction != TransferDirection.up ||
+          p.state != TransferState.done) {
+        return;
+      }
+      final idx = p.remotePath.lastIndexOf('/');
+      final dir = idx <= 0 ? '/' : p.remotePath.substring(0, idx);
+      if (dir == path.value) load();
     });
     // 挑战可能早于本页首帧到达（本地服务器握手快），延到帧后补弹。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -417,32 +430,18 @@ class SftpController extends GetxController {
     AppToast.success('common.copied'.tr);
   }
 
-  /// 上传：系统选择器 → 768KB 分块 base64 暂存 → commit（§8.2）。
+  /// 上传：系统选择器 → 逐文件流式暂存 → commit（§8.2）。
   Future<void> upload() async {
     final files = await FilePicker.pickFiles();
     if (files.isEmpty) return;
     uploading.value = true;
     try {
       for (final file in files) {
-        final bytes = await file.readAsBytes();
-        if (bytes.length > maxUploadBytes) {
-          AppToast.error('sftp.tooLarge'.trParams({'name': file.name}));
-          continue;
-        }
-        final remotePath = join(file.name);
-        final stageId = await Engine.instance.transfers.uploadStage(
-          sessionId,
-          remotePath,
-          bytes.length,
+        await uploadFile(
+          file.name,
+          await file.length() ?? 0,
+          file.readAsByteStream(),
         );
-        for (var offset = 0; offset < bytes.length; offset += chunkBytes) {
-          final end = (offset + chunkBytes).clamp(0, bytes.length);
-          await Engine.instance.transfers.uploadChunk(
-            stageId,
-            base64Encode(bytes.sublist(offset, end)),
-          );
-        }
-        await Engine.instance.transfers.uploadCommit(stageId);
       }
       AppToast.success('sftp.addedToTransfers'.tr);
     } catch (_) {
@@ -450,6 +449,39 @@ class SftpController extends GetxController {
     } finally {
       uploading.value = false;
     }
+  }
+
+  /// 单文件上传：流式读按 768KB 分块 base64 暂存 → commit。
+  /// 不限单文件大小：流式读 + 流式写暂存，整文件不进内存。
+  Future<void> uploadFile(
+    String name,
+    int size,
+    Stream<Uint8List> bytes,
+  ) async {
+    final stageId = await Engine.instance.transfers.uploadStage(
+      sessionId,
+      join(name),
+      size,
+    );
+    final buf = BytesBuilder();
+    await for (final part in bytes) {
+      buf.add(part);
+      while (buf.length >= chunkBytes) {
+        final all = buf.takeBytes();
+        await Engine.instance.transfers.uploadChunk(
+          stageId,
+          base64Encode(all.sublist(0, chunkBytes)),
+        );
+        buf.add(all.sublist(chunkBytes));
+      }
+    }
+    if (buf.length > 0) {
+      await Engine.instance.transfers.uploadChunk(
+        stageId,
+        base64Encode(buf.takeBytes()),
+      );
+    }
+    await Engine.instance.transfers.uploadCommit(stageId);
   }
 
   static String errorText(String code) => switch (code) {
@@ -466,6 +498,7 @@ class SftpController extends GetxController {
     _hostKeyWorker.dispose();
     _authWorker.dispose();
     _stateWorker.dispose();
+    _transferSub?.cancel();
     _channel?.close();
     super.onClose();
   }
