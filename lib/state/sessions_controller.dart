@@ -25,6 +25,9 @@ class SessionEntry {
   final authChallenge = Rxn<AuthEvent>();
   final terminalTitle = RxnString();
 
+  /// V2 会话中心迷你预览：剥离 ANSI 转义后的最近 2 行非空终端输出。
+  final recentLines = <String>[].obs;
+
   String get id => session.id;
 
   /// 终端页是否正挂着该会话：主机密钥/认证交互由终端页内联呈现；
@@ -56,6 +59,19 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   int get activeCount =>
       entries.where((e) => e.state.value == SessionState.ready).length;
+
+  /// 查找指定主机当前处于 ready 状态的活跃会话（供主机列表洋红标识与快捷 SFTP 复用）。
+  SessionEntry? activeSessionForHost(String hostId) {
+    for (final e in entries) {
+      if (e.host.id == hostId && e.state.value == SessionState.ready) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  bool hasActiveSessionForHost(String hostId) =>
+      activeSessionForHost(hostId) != null;
 
   @override
   void onInit() {
@@ -129,11 +145,33 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
       }),
       s.onHostKey.listen((e) => entry.hostKeyChallenge.value = e),
       s.onAuth.listen((e) => entry.authChallenge.value = e),
+      s.onData.listen((chunk) => _appendPreview(entry, chunk)),
       s.onExit.listen((_) {
         entry.state.value = SessionState.disconnected;
         entry.reason.value = 'exit';
       }),
     ]);
+  }
+
+  static final RegExp _ansiEscape = RegExp(
+    r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])',
+  );
+
+  void _appendPreview(SessionEntry entry, String chunk) {
+    final cleaned = chunk
+        .replaceAll(_ansiEscape, '')
+        .replaceAll('\r', '\n');
+    final lines = cleaned
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return;
+    final combined = [...entry.recentLines, ...lines];
+    final tail = combined.length > 2
+        ? combined.sublist(combined.length - 2)
+        : combined;
+    entry.recentLines.assignAll(tail);
   }
 
   Future<void> respondHostKey(SessionEntry entry, bool trust) {

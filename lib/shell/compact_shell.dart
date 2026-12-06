@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../routes.dart';
+import '../state/sessions_controller.dart';
 import '../ui/floating_dock.dart';
 import '../ui/icons.dart';
 import '../ui/tokens.dart';
@@ -17,16 +18,22 @@ class CompactShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Get.find<ShellController>();
+    final sessions = Get.find<SessionsController>();
     return Obx(() {
       final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
       final showDock = c.dockVisible && !keyboardUp;
+      final activeSessions = sessions.activeCount;
       // FloatingDock = FlClash home shell：body 满铺、dock 叠放底缘，
       // 周边透明；resting 净空经 DockInsetScope 交给 tab 根页滚动 padding。
       return FloatingDock(
         visible: showDock,
         items: [
           FloatingDockItem(icon: AppIcons.server, label: 'dock.hosts'.tr),
-          FloatingDockItem(icon: AppIcons.terminal, label: 'dock.sessions'.tr),
+          FloatingDockItem(
+            icon: AppIcons.terminal,
+            label: 'dock.sessions'.tr,
+            badge: activeSessions,
+          ),
           FloatingDockItem(icon: AppIcons.settings, label: 'dock.settings'.tr),
         ],
         index: c.tab.value,

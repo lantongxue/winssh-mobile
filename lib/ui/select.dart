@@ -86,17 +86,18 @@ class AppSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final selected = _selected;
-    // 经典体系：M3 outlined 选择井（8 圆角 + outline 边），点按开 sheet。
+    // 经典体系（V2 现代极简）：凹陷选择井（12 圆角 + t.muted 底 + 1px t.border 描边）。
     Widget picker = AppStyle.isClassic(context)
         ? InkWell(
             onTap: enabled ? () => _open(context) : null,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(12),
             child: Container(
-              height: 48,
+              height: 46,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: t.input),
+                color: t.muted,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: t.border),
               ),
               child: Row(
                 children: [

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -39,6 +40,36 @@ class ShellController extends GetxController {
 
   int get _currentNavId => regular ? NavIds.content : tab.value + 1;
 
+  int navIdFor({required bool isRegular}) =>
+      isRegular ? NavIds.content : tab.value + 1;
+
+  /// 当前系统返回键是否应由 App 内部消费（而非退出到桌面）：
+  /// - 当前活跃嵌套导航栈存在二级页（depth > 1）；或
+  /// - 紧凑壳位于非首 tab（会话/设置根页），先回到「主机」tab。
+  bool shouldInterceptBack({required bool isRegular}) {
+    final depth = depths[navIdFor(isRegular: isRegular)] ?? 1;
+    if (depth > 1) return true;
+    return !isRegular && tab.value != 0;
+  }
+
+  /// 处理系统返回键 / Android 预测返回手势：
+  /// 1. 优先交由当前活跃嵌套 Navigator 的 maybePop（自动尊重子页 PopScope，如 SFTP 逐级返回上级目录）；
+  /// 2. 嵌套栈已在根页且处于非首 tab 时，切回「主机」tab；
+  /// 3. 兜底：若已无可退路径则退出应用。
+  Future<bool> handleSystemBack({required bool isRegular}) async {
+    final nav = Get.nestedKey(navIdFor(isRegular: isRegular))?.currentState;
+    if (nav != null && nav.canPop()) {
+      await nav.maybePop();
+      return true;
+    }
+    if (!isRegular && tab.value != 0) {
+      switchTab(0);
+      return true;
+    }
+    await SystemNavigator.pop();
+    return false;
+  }
+
   /// 点按主机行 → 创建会话 → 当前栈 push 终端页（§4.3）。
   Future<void> connectHost(HostRow host) async {
     if (!host.connectable) {
@@ -47,6 +78,22 @@ class ShellController extends GetxController {
     }
     final entry = await Get.find<SessionsController>().connect(host);
     openSession(entry.id);
+  }
+
+  /// V2 主机行快捷 SFTP 入口：若该主机已有活跃会话直接复用，否则直连后打开 SFTP。
+  Future<void> openHostSftp(HostRow host) async {
+    if (!host.connectable) {
+      AppToast.info('hosts.desktopOnly'.tr);
+      return;
+    }
+    final sessions = Get.find<SessionsController>();
+    final existing = sessions.activeSessionForHost(host.id);
+    if (existing != null) {
+      openSftp(existing.id);
+      return;
+    }
+    final entry = await sessions.connect(host);
+    openSftp(entry.id);
   }
 
   void openSession(String sessionId) {

@@ -9,9 +9,10 @@ import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/tokens.dart';
+import 'host_actions.dart';
 import 'host_browser.dart';
 
-/// 主机列表（§5.1）：搜索 + 协议筛选 + 按分组展示（可折叠、组内计数）。
+/// 主机列表（V2 现代化视图）：分组圆角卡片 + 活跃会话快捷回切 + 一键 SFTP 入口。
 class HostsPage extends StatelessWidget {
   const HostsPage({super.key});
 
@@ -25,9 +26,43 @@ class HostsPage extends StatelessWidget {
       large: true,
       actions: [
         AppIconButton(
-          icon: AppIcons.plus,
-          tooltip: 'hosts.add'.tr,
-          onPressed: () => shell.openHostEdit(),
+          icon: AppIcons.folderPlus,
+          tooltip: 'edit.newGroup'.tr,
+          onPressed: () => showCreateGroupDialog(context),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          child: Semantics(
+            button: true,
+            label: 'hosts.add'.tr,
+            child: Tooltip(
+              message: 'hosts.add'.tr,
+              child: GestureDetector(
+                onTap: () => shell.openHostEdit(),
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: t.primary,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: t.primary.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIcon(
+                    AppIcons.plus,
+                    size: AppIconSize.md,
+                    color: t.primaryForeground,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ],
       body: Column(
@@ -35,7 +70,7 @@ class HostsPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.sm,
+              AppSpacing.xs,
               AppSpacing.lg,
               AppSpacing.sm,
             ),

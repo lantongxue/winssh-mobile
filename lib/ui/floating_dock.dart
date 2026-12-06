@@ -13,10 +13,15 @@ import 'style.dart';
 import 'tokens.dart';
 
 class FloatingDockItem {
-  const FloatingDockItem({required this.icon, required this.label});
+  const FloatingDockItem({
+    required this.icon,
+    required this.label,
+    this.badge = 0,
+  });
 
   final String icon;
   final String label;
+  final int badge;
 }
 
 // FlClash dock 几何常量（上游 prism_ui `NavigationDock` 移植，§7.5）。
@@ -187,7 +192,11 @@ class FloatingDock extends StatelessWidget {
         tabs: [
           for (final item in items)
             GlassTab(
-              icon: AppIcon(item.icon, size: _iconSize),
+              icon: _DockIconWithBadge(
+                icon: item.icon,
+                size: _iconSize,
+                badge: item.badge,
+              ),
               label: item.label,
               semanticLabel: item.label,
             ),
@@ -297,7 +306,7 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
       ),
       child: Material(
         color: t.surfaceContainerHigh,
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(side: BorderSide(color: t.border)),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
           height: kDockBarHeight,
@@ -392,7 +401,12 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AppIcon(item.icon, size: _iconSize, color: color),
+          _DockIconWithBadge(
+            icon: item.icon,
+            size: _iconSize,
+            color: color,
+            badge: item.badge,
+          ),
           const SizedBox(height: _labelGap),
           SizedBox(
             height: _labelHeight,
@@ -736,5 +750,58 @@ class _Spring extends ChangeNotifier implements ValueListenable<double> {
   void dispose() {
     _ticker.dispose();
     super.dispose();
+  }
+}
+
+
+/// Dock 图标 + V2 洋红计数角标（badge > 0 时贴右上角显示）。
+class _DockIconWithBadge extends StatelessWidget {
+  const _DockIconWithBadge({
+    required this.icon,
+    required this.size,
+    this.color,
+    this.badge = 0,
+  });
+
+  final String icon;
+  final double size;
+  final Color? color;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = AppIcon(icon, size: size, color: color);
+    if (badge <= 0) return base;
+    final t = context.tokens;
+    final label = badge > 99 ? '99+' : '$badge';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        base,
+        Positioned(
+          top: -3,
+          right: -8,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: t.magenta,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: t.primaryForeground,
+                height: 1.1,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

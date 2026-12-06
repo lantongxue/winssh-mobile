@@ -137,12 +137,13 @@ class _AppTextFieldState extends State<AppTextField> {
     );
   }
 
-  /// 经典体系：M3 outlined 输入框（8 圆角、outline 边、焦点 primary 2px）。
+  /// 经典体系（V2 现代极简）：凹陷输入井（12 圆角、t.muted 填充、1px t.border 描边）。
   Widget _classicInput(BuildContext context, bool secure) {
     final t = context.tokens;
+    const radius = 12.0;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      borderSide: BorderSide(color: t.input),
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: t.border),
     );
     return TextField(
       controller: widget.controller,
@@ -156,19 +157,22 @@ class _AppTextFieldState extends State<AppTextField> {
       style: TextStyle(fontSize: AppFontSize.body, color: t.foreground),
       decoration: InputDecoration(
         hintText: widget.hint,
+        hintStyle: TextStyle(color: t.mutedForeground),
+        filled: true,
+        fillColor: t.muted,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
+          vertical: 11,
         ),
         border: border,
         enabledBorder: border,
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: t.primary, width: 2),
+          borderRadius: BorderRadius.circular(radius),
+          borderSide: BorderSide(color: t.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: t.destructive),
         ),
         suffixIcon: widget.secure

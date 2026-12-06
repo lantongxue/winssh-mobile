@@ -115,6 +115,52 @@ class TerminalPage extends StatelessWidget {
             backgroundColor: surfaceBg,
             foregroundColor: surfaceFg,
             actions: [
+              if (state == SessionState.ready)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Center(
+                    child: Semantics(
+                      button: true,
+                      label: 'session.openSftp'.tr,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: c.openSftp,
+                        child: Container(
+                          height: 30,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: (lightSurface ? t.primary : t.sky)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: (lightSurface ? t.primary : t.sky)
+                                  .withValues(alpha: 0.30),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppIcon(
+                                AppIcons.folder,
+                                size: 13,
+                                color: lightSurface ? t.primary : t.sky,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'session.sftpShort'.tr,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: lightSurface ? t.primary : t.sky,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               AppIconButton(
                 icon: AppIcons.keyboard,
                 color: surfaceFg,
@@ -134,10 +180,17 @@ class TerminalPage extends StatelessWidget {
             children: [
               if (c.bannerVisible.value)
                 Container(
-                  color: t.destructive.withValues(alpha: 0.15),
+                  margin: const EdgeInsets.fromLTRB(10, 8, 10, 0),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
+                    horizontal: AppSpacing.md,
                     vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.destructive.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: t.destructive.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -152,6 +205,7 @@ class TerminalPage extends StatelessWidget {
                           'session.disconnectedBanner'.tr,
                           style: TextStyle(
                             fontSize: AppFontSize.secondary,
+                            fontWeight: FontWeight.w500,
                             color: t.destructive,
                           ),
                         ),
@@ -159,7 +213,7 @@ class TerminalPage extends StatelessWidget {
                       AppButton(
                         label: 'session.reconnect'.tr,
                         size: AppButtonSize.sm,
-                        variant: AppButtonVariant.secondary,
+                        variant: AppButtonVariant.danger,
                         onPressed: c.reconnect,
                       ),
                     ],
@@ -349,14 +403,47 @@ class _AuthCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  c.entry.host.endpoint,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'session.authRequired'.tr,
-                  style: Theme.of(context).textTheme.bodySmall,
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: t.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: AppIcon(
+                        AppIcons.lock,
+                        size: 16,
+                        color: t.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.entry.host.endpoint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  fontFamily: 'JetBrains Mono',
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'session.authRequired'.tr,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: t.mutedForeground),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppTextField(
@@ -375,7 +462,33 @@ class _AuthCard extends StatelessWidget {
                     onChanged: (v) => c.savePassword.value = v,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
+                if (failure != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: AppIcon(
+                          AppIcons.circleX,
+                          size: 14,
+                          color: t.destructive,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'session.lastFailure'.trParams({'reason': failure}),
+                          style: TextStyle(
+                            fontSize: AppFontSize.caption,
+                            color: t.destructive,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
                 Obx(
                   () => AppButton(
                     label: 'session.connect'.tr,
@@ -384,16 +497,6 @@ class _AuthCard extends StatelessWidget {
                     onPressed: c.submitAuth,
                   ),
                 ),
-                if (failure != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'session.lastFailure'.trParams({'reason': failure}),
-                    style: TextStyle(
-                      fontSize: AppFontSize.caption,
-                      color: t.destructive,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

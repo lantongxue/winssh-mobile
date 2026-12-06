@@ -47,8 +47,12 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
         Text(
           title,
           overflow: TextOverflow.ellipsis,
-          style: (large ? textTheme.titleLarge : textTheme.titleMedium)
-              ?.copyWith(color: fg),
+          style: (large ? textTheme.headlineSmall : textTheme.titleMedium)
+              ?.copyWith(
+                color: fg,
+                fontWeight: large ? FontWeight.w700 : FontWeight.w600,
+                letterSpacing: large ? -0.4 : -0.2,
+              ),
         ),
         if (subtitle != null)
           Text(
@@ -56,7 +60,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             overflow: TextOverflow.ellipsis,
             style: textTheme.bodySmall?.copyWith(
               color: foregroundColor != null
-                  ? fg.withValues(alpha: 0.7)
+                  ? fg.withValues(alpha: 0.72)
                   : t.mutedForeground,
             ),
           ),

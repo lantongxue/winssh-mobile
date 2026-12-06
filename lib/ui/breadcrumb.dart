@@ -4,7 +4,7 @@ import 'icon.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/Breadcrumb：横向滚动路径段（§5.5）。
+/// ui/Breadcrumb：V2 胶囊路径段（横向滚动，当前目录主色胶囊高亮，JetBrains Mono）。
 class AppBreadcrumb extends StatelessWidget {
   const AppBreadcrumb({super.key, required this.segments, required this.onTap});
 
@@ -19,11 +19,23 @@ class AppBreadcrumb extends StatelessWidget {
       height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 6,
+        ),
         children: [
           _Crumb(label: '/', active: segments.isEmpty, onTap: () => onTap(-1)),
           for (var i = 0; i < segments.length; i++) ...[
-            AppIcon(AppIcons.chevronRight, size: 14, color: t.mutedForeground),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Center(
+                child: AppIcon(
+                  AppIcons.chevronRight,
+                  size: 12,
+                  color: t.mutedForeground.withValues(alpha: 0.7),
+                ),
+              ),
+            ),
             _Crumb(
               label: segments[i],
               active: i == segments.length - 1,
@@ -55,13 +67,18 @@ class _Crumb extends StatelessWidget {
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: active ? t.primaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+        ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: AppFontSize.secondary,
+            fontFamily: 'JetBrains Mono',
+            fontSize: 12,
             fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? t.foreground : t.mutedForeground,
+            color: active ? t.onPrimaryContainer : t.mutedForeground,
           ),
         ),
       ),

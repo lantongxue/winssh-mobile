@@ -28,7 +28,7 @@ class WinSshApp extends StatelessWidget {
       child: Obx(() {
         final vs = SettingsController.visualStyle.value;
         return GetMaterialApp(
-          title: 'WinSSH Pro',
+          title: 'WinSSH',
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(Brightness.light, style: vs),
           darkTheme: buildAppTheme(Brightness.dark, style: vs),

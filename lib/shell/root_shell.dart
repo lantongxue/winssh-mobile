@@ -28,6 +28,15 @@ class RootBinding extends Bindings {
 }
 
 /// 两套壳一套页面（§4.1）：宽度断点判定形态，组件/token/交互同源。
+///
+/// 根层挂载 [PopScope] 接管系统返回键 / Android 预测返回：
+/// - 嵌套导航栈有子页（或紧凑壳处于非首 tab）时拦截根返回，转发给当前活跃嵌套
+///   Navigator 的 maybePop（保留 SFTP 逐级回上级目录等页内 PopScope 语义），
+///   避免按手机返回键直接退回桌面；
+/// - 内部以 [NotificationListener] 吞掉嵌套 Navigator 上报的
+///   [NavigationNotification]，防止 IndexedStack 中离屏 tab 的栈状态覆盖
+///   Android 预测返回（`SystemNavigator.setFrameworkHandlesBack`），统一由根
+///   PopScope 与根 Navigator 决定是否拦截。
 class RootShell extends StatelessWidget {
   const RootShell({super.key});
 
@@ -35,8 +44,23 @@ class RootShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final regular = width >= AppBreakpoints.regular;
-    Get.find<ShellController>().regular = regular;
-    return regular ? const RegularShell() : const CompactShell();
+    final shell = Get.find<ShellController>();
+    shell.regular = regular;
+    final child = regular ? const RegularShell() : const CompactShell();
+    return Obx(() {
+      final intercept = shell.shouldInterceptBack(isRegular: regular);
+      return PopScope(
+        canPop: !intercept,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          shell.handleSystemBack(isRegular: regular);
+        },
+        child: NotificationListener<NavigationNotification>(
+          onNotification: (_) => true,
+          child: child,
+        ),
+      );
+    });
   }
 }
 

@@ -104,9 +104,11 @@ class _Sidebar extends StatelessWidget {
     final sessions = Get.find<SessionsController>();
     final transfers = Get.find<TransfersController>();
     final s = Get.find<SettingsController>();
-    return SafeArea(
-      right: false,
-      child: Column(
+    return ColoredBox(
+      color: t.surfaceContainerLow,
+      child: SafeArea(
+        right: false,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -228,7 +230,8 @@ class _Sidebar extends StatelessWidget {
                           badge: sessions.activeCount > 0
                               ? AppBadge(
                                   label: '${sessions.activeCount}',
-                                  tone: AppBadgeTone.success,
+                                  tone: AppBadgeTone.magenta,
+                                  monospace: true,
                                 )
                               : null,
                           onTap: () =>
@@ -242,7 +245,8 @@ class _Sidebar extends StatelessWidget {
                           badge: transfers.activeCount > 0
                               ? AppBadge(
                                   label: '${transfers.activeCount}',
-                                  tone: AppBadgeTone.warning,
+                                  tone: AppBadgeTone.primary,
+                                  monospace: true,
                                 )
                               : null,
                           onTap: () =>
@@ -262,6 +266,7 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

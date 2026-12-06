@@ -104,6 +104,29 @@ void showGroupMenu(BuildContext context, HostGroup group) {
   ]);
 }
 
+/// 顶栏快捷新建分组对话框（V2）。
+Future<HostGroup?> showCreateGroupDialog(BuildContext context) async {
+  final name = await showAppTextDialog(
+    context,
+    title: 'edit.newGroup'.tr,
+    label: 'edit.groupName'.tr,
+    hint: 'edit.groupNameHint'.tr,
+    confirmLabel: 'common.create'.tr,
+    validate: (value) {
+      if (value.isEmpty) return 'edit.groupNameEmpty'.tr;
+      final groups = Get.find<HostsController>().groups;
+      if (groups.any((g) => g.name.toLowerCase() == value.toLowerCase())) {
+        return 'edit.groupNameExists'.tr;
+      }
+      return null;
+    },
+  );
+  if (name == null) return null;
+  final group = await Engine.instance.hosts.createGroup(name);
+  await Get.find<HostsController>().load();
+  return group;
+}
+
 Future<void> _renameGroup(BuildContext context, HostGroup group) async {
   final name = await showAppTextDialog(
     context,

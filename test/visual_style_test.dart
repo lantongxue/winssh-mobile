@@ -177,7 +177,10 @@ void main() {
     const c = AppTokens.classicLight;
     const g = AppTokens.light;
     expect(c.primary, isNot(g.primary));
-    expect(c.secondaryContainer, const Color(0xFFD7E3F7));
+    expect(c.secondaryContainer, const Color(0xFFE8ECF5));
+    expect(c.teal, const Color(0xFF0F9D7E));
+    expect(AppTokens.classicDark.background, const Color(0xFF09090C));
+    expect(AppTokens.classicDark.magenta, const Color(0xFFE42B87));
     expect(c.terminalBg, g.terminalBg);
     expect(AppTokens.forStyle(VisualStyle.classic, Brightness.dark).primary,
         AppTokens.classicDark.primary);

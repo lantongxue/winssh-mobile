@@ -5,18 +5,18 @@ import '../../domain/enums.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/hosts_controller.dart';
+import '../../state/sessions_controller.dart';
 import '../../ui/badge.dart';
 import '../../ui/chip.dart';
 import '../../ui/feedback.dart';
 import '../../ui/floating_dock.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
-import '../../ui/list_item.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
 import 'host_actions.dart';
 
-/// 主机浏览器：协议筛选片 + 按 host_groups 分组的可折叠列表（§5.1）。
+/// 主机浏览器（V2）：协议筛选片 + 后台活跃会话回切条 + 暖珊瑚分组头 + 圆角分组卡片。
 ///
 /// 紧凑壳主机页与平板侧栏共用同一个组件；[dense] 只调整内缩与信息密度，
 /// 分组/筛选/交互语义完全同源（双端、手机/平板一致性硬规则）。
@@ -28,6 +28,7 @@ class HostBrowser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hosts = Get.find<HostsController>();
+    final sessions = Get.find<SessionsController>();
     return Obx(() {
       if (hosts.loading.value && hosts.hosts.isEmpty) {
         return _BrowserSkeleton(dense: dense);
@@ -39,9 +40,12 @@ class HostBrowser extends StatelessWidget {
       }
 
       final views = hosts.grouped;
+      final activeCount = sessions.activeCount;
       return Column(
         children: [
           _FilterChips(hosts: hosts, dense: dense),
+          if (!dense && activeCount > 0)
+            _LiveSessionsBanner(activeCount: activeCount),
           Expanded(
             child: views.isEmpty
                 ? (dense
@@ -77,6 +81,74 @@ class HostBrowser extends StatelessWidget {
       message: 'hosts.emptyMessage'.tr,
       actionLabel: 'hosts.add'.tr,
       onAction: () => Get.find<ShellController>().openHostEdit(),
+    );
+  }
+}
+
+/// V2 顶部后台活跃会话快捷回切条：有活跃 SSH 会话时自动浮现，点按直达会话页。
+class _LiveSessionsBanner extends StatelessWidget {
+  const _LiveSessionsBanner({required this.activeCount});
+
+  final int activeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final shell = Get.find<ShellController>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => shell.switchTab(1),
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  t.teal.withValues(alpha: 0.13),
+                  t.primary.withValues(alpha: 0.10),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: t.teal.withValues(alpha: 0.28)),
+            ),
+            child: Row(
+              children: [
+                AppStatusDot(color: t.teal, size: 7, glow: true),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'hosts.activeBanner'.trParams({'n': '$activeCount'}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: t.foreground,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'hosts.switchBack'.tr,
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: t.teal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -127,11 +199,11 @@ class _FilterChips extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(padding, 0, padding, AppSpacing.sm),
       child: SizedBox(
-        height: 32,
+        height: 30,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: chips.length,
-          separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
           itemBuilder: (_, i) => chips[i],
         ),
       ),
@@ -139,15 +211,10 @@ class _FilterChips extends StatelessWidget {
   }
 }
 
-/// 一个分组：吸顶组头 + 展开时的主机行。空分组在未筛选时保留（与桌面端一致）。
+/// 一个分组：吸顶暖珊瑚组头 + 展开时的 V2 圆角分组卡片行。
 ///
-/// 用 [SliverMainAxisGroup] 把组头与组内行绑在同一滚动区间：pinned 组头
-/// 只在本组范围内吸顶，下一组到达时被自然推走；组结束即随组滚出，
-/// 不会越过组边界继续钉在顶部。
-///
-/// 展开/收起走 [SizeTransition] 高度过渡（200ms easeOutCubic，reduceMotion 直切）：
-/// [SliverList] 的每个 item 按同一进度缩放主轴高度，scroll extent 随之平滑变化，
-/// 下方分组自然让位/回位；组头 chevron 同步旋转 90°、folder 图标淡入淡出。
+/// 保持 [SliverMainAxisGroup] + pinned [SliverPersistentHeader] + 懒加载 [SliverList]，
+/// 同时每行按首/中/尾动态圆角与描边拼成无缝 16pt 圆角卡片，兼具 120fps 虚拟化与 V2 质感。
 class _GroupSection extends StatefulWidget {
   const _GroupSection({required this.view, required this.dense});
 
@@ -178,7 +245,6 @@ class _GroupSectionState extends State<_GroupSection>
   void didUpdateWidget(covariant _GroupSection oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.view.expanded != widget.view.expanded) {
-      // reduceMotion：直切到目标值，不走动画（§7.3）。
       final duration = AppMotion.of(context, AppMotion.normal);
       if (duration == Duration.zero) {
         _controller.value = widget.view.expanded ? 1 : 0;
@@ -202,9 +268,8 @@ class _GroupSectionState extends State<_GroupSection>
     final view = widget.view;
     final t = context.tokens;
     final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
-    final outerIndent = widget.dense ? AppSpacing.sm : AppSpacing.md;
-    // AppListItem 内部 16 + 协议徽标 28 + 间距 12 = 56；再加行外缩进。
-    final dividerIndent = outerIndent + 56;
+    final hPad = widget.dense ? AppSpacing.md : AppSpacing.lg;
+    final cardRadius = widget.dense ? 13.0 : AppRadius.lg;
     return SliverMainAxisGroup(
       slivers: [
         SliverPersistentHeader(
@@ -213,7 +278,8 @@ class _GroupSectionState extends State<_GroupSection>
             title: title,
             count: view.count,
             expanded: view.expanded,
-            background: t.background,
+            dense: widget.dense,
+            background: widget.dense ? t.surfaceContainerLow : t.background,
             onTap: () => hosts.toggleGroup(view.group.id),
             onMenu: view.group.id == -1
                 ? null
@@ -223,42 +289,91 @@ class _GroupSectionState extends State<_GroupSection>
         if (view.hosts.isNotEmpty)
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
-              Widget item;
-              if (index.isOdd) {
-                item = Divider(
-                  height: 1,
-                  indent: dividerIndent,
-                  endIndent: AppSpacing.lg,
-                );
-              } else {
-                item = Padding(
-                  padding: EdgeInsets.only(left: outerIndent),
-                  child: _HostTile(host: view.hosts[index ~/ 2], dense: widget.dense),
-                );
-              }
+              final host = view.hosts[index];
+              final isFirst = index == 0;
+              final isLast = index == view.hosts.length - 1;
               return SizeTransition(
                 axis: Axis.vertical,
                 sizeFactor: _curved,
-                child: item,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  child: _CardRowShell(
+                    isFirst: isFirst,
+                    isLast: isLast,
+                    radius: cardRadius,
+                    child: _HostTile(host: host, dense: widget.dense),
+                  ),
+                ),
               );
-            }, childCount: view.hosts.length * 2 - 1),
+            }, childCount: view.hosts.length),
           ),
         SliverToBoxAdapter(
-          child: SizedBox(height: widget.dense ? AppSpacing.xs : AppSpacing.sm),
+          child: SizedBox(height: widget.dense ? AppSpacing.sm : AppSpacing.md),
         ),
       ],
     );
   }
 }
 
-/// 吸顶组头的 header delegate：固定 44pt，不透明页面底色盖住滚过的行；
-/// 有内容从下方滚过（[overlapsContent]）时底边补一条分隔线，
-/// 让「浮起」的组头与行内容有明确边界。
+/// 将虚拟化 SliverList 的首/中/尾项无缝拼接成 V2 圆角卡片容器（1px 描边 + 内缩分割线）。
+class _CardRowShell extends StatelessWidget {
+  const _CardRowShell({
+    required this.isFirst,
+    required this.isLast,
+    required this.radius,
+    required this.child,
+  });
+
+  final bool isFirst;
+  final bool isLast;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final borderRadius = BorderRadius.vertical(
+      top: isFirst ? Radius.circular(radius) : Radius.zero,
+      bottom: isLast ? Radius.circular(radius) : Radius.zero,
+    );
+    final side = BorderSide(color: t.border);
+    return Container(
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: borderRadius,
+        border: Border(
+          left: side,
+          right: side,
+          top: isFirst ? side : BorderSide.none,
+          bottom: isLast ? side : BorderSide.none,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            child,
+            if (!isLast)
+              Divider(
+                height: 1,
+                indent: 58,
+                endIndent: 12,
+                color: t.border.withValues(alpha: 0.75),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   _GroupHeaderDelegate({
     required this.title,
     required this.count,
     required this.expanded,
+    required this.dense,
     required this.background,
     required this.onTap,
     this.onMenu,
@@ -267,14 +382,12 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String title;
   final int count;
   final bool expanded;
+  final bool dense;
   final Color background;
   final VoidCallback onTap;
-
-  /// 分组菜单（重命名 / 删除）；null = 不显示（未分组占位）。
-  /// 传触发控件自身 context 作锚点（玻璃体系锚定弹层需要）。
   final void Function(BuildContext)? onMenu;
 
-  static const _height = 44.0;
+  double get _height => dense ? 36.0 : 40.0;
 
   @override
   double get minExtent => _height;
@@ -299,6 +412,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
         title: title,
         count: count,
         expanded: expanded,
+        dense: dense,
         onTap: onTap,
         onMenu: onMenu,
       ),
@@ -310,9 +424,8 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
     return title != oldDelegate.title ||
         count != oldDelegate.count ||
         expanded != oldDelegate.expanded ||
+        dense != oldDelegate.dense ||
         background != oldDelegate.background ||
-        // 列表位置对应的分组可能变化（如删组后同名组补位），闭包随之更换，
-        // 不能只比值：否则吸顶态会点到旧分组。
         onTap != oldDelegate.onTap ||
         onMenu != oldDelegate.onMenu;
   }
@@ -323,6 +436,7 @@ class _GroupHeader extends StatelessWidget {
     required this.title,
     required this.count,
     required this.expanded,
+    required this.dense,
     required this.onTap,
     this.onMenu,
   });
@@ -330,6 +444,7 @@ class _GroupHeader extends StatelessWidget {
   final String title;
   final int count;
   final bool expanded;
+  final bool dense;
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
@@ -338,6 +453,7 @@ class _GroupHeader extends StatelessWidget {
     final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
     final motion = AppMotion.of(context, AppMotion.normal);
+    final hPad = dense ? AppSpacing.md : AppSpacing.lg;
     return Semantics(
       button: true,
       label: '$title, $count',
@@ -346,72 +462,77 @@ class _GroupHeader extends StatelessWidget {
         onTap: onTap,
         onLongPress: onMenu == null ? null : () => onMenu!(context),
         child: SizedBox(
-          height: 44,
+          height: dense ? 36.0 : 40.0,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            padding: EdgeInsets.symmetric(horizontal: hPad),
             child: Row(
-              children: [
-                // chevron 展开时旋转 90°（right → down），与组内容高度过渡同步。
-                AnimatedRotation(
-                  turns: expanded ? 0.25 : 0,
-                  duration: motion,
-                  curve: AppMotion.curve,
-                  child: AppIcon(
-                    AppIcons.chevronRight,
-                    size: AppIconSize.sm,
-                    color: t.mutedForeground,
+            children: [
+              AnimatedRotation(
+                turns: expanded ? 0.25 : 0,
+                duration: motion,
+                curve: AppMotion.curve,
+                child: AppIcon(
+                  AppIcons.chevronRight,
+                  size: 14,
+                  color: t.mutedForeground,
+                ),
+              ),
+              const SizedBox(width: 5),
+              AnimatedSwitcher(
+                duration: motion,
+                switchInCurve: AppMotion.curve,
+                switchOutCurve: AppMotion.curve,
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: AppIcon(
+                  expanded ? AppIcons.folderOpen : AppIcons.folder,
+                  key: ValueKey(expanded),
+                  size: dense ? 15 : 16,
+                  color: t.coral,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: dense ? 12 : 13,
+                    fontWeight: FontWeight.w600,
+                    color: t.foreground.withValues(alpha: 0.85),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                // folder → folderOpen 淡入淡出，避免图标硬切。
-                AnimatedSwitcher(
-                  duration: motion,
-                  switchInCurve: AppMotion.curve,
-                  switchOutCurve: AppMotion.curve,
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: child,
-                  ),
-                  child: AppIcon(
-                    expanded ? AppIcons.folderOpen : AppIcons.folder,
-                    key: ValueKey(expanded),
-                    size: AppIconSize.md,
-                    color: t.primary,
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: t.muted,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
+                child: Text(
                   '$count',
-                  style: textTheme.labelSmall?.copyWith(
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
                     color: t.mutedForeground,
+                    height: 1.1,
                   ),
                 ),
-                if (onMenu != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  _GroupMenuButton(onTap: onMenu!),
-                ],
-              ],
-            ),
+              ),
+              const Spacer(),
+              if (onMenu != null) _GroupMenuButton(onTap: onMenu!),
+            ],
           ),
         ),
       ),
+    ),
     );
   }
 }
 
-/// 组头右侧的 ⋯ 菜单按钮：点击弹出分组菜单（重命名 / 删除）。
-/// 用 [Builder] 取自身矩形作锚点，菜单在经典体系走底部弹层、玻璃体系走锚定弹层。
 class _GroupMenuButton extends StatelessWidget {
   const _GroupMenuButton({required this.onTap});
 
@@ -425,8 +546,8 @@ class _GroupMenuButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => onTap(btnContext),
         child: SizedBox(
-          width: 32,
-          height: 32,
+          width: 30,
+          height: 30,
           child: Center(
             child: AppIcon(
               AppIcons.ellipsisVertical,
@@ -448,91 +569,250 @@ class _HostTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final hosts = Get.find<HostsController>();
+    final sessions = Get.find<SessionsController>();
+    final shell = Get.find<ShellController>();
     final lastMs = hosts.lastConnectedMs(host.id);
     final address = _displayEndpoint(host);
-    final detail = host.connectable
-        ? '$address · ${hostAuthLabel(host)}'
-        : address;
-    return AppListItem(
-      title: host.displayName,
-      leading: _KindTile(kind: host.kind),
-      titleWidget: Row(
-        children: [
-          Flexible(
-            child: Text(
-              host.displayName,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w500),
+
+    return Obx(() {
+      final isLive = sessions.hasActiveSessionForHost(host.id);
+      return Opacity(
+        opacity: host.connectable ? 1.0 : 0.68,
+        child: Material(
+          color: Colors.transparent,
+          child: Builder(
+            builder: (itemContext) => InkWell(
+              onTap: () => shell.connectHost(host),
+              onLongPress: () => showHostMenu(itemContext, host),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: dense ? 10 : 12,
+                  vertical: dense ? 9 : 11,
+                ),
+                child: Row(
+                  children: [
+                    _KindTile(
+                      kind: host.kind,
+                      connectable: host.connectable,
+                      live: isLive,
+                      dense: dense,
+                    ),
+                    SizedBox(width: dense ? 10 : 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  host.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontSize: dense ? 13.5 : 14.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.15,
+                                      ),
+                                ),
+                              ),
+                              if (isLive) ...[
+                                const SizedBox(width: 6),
+                                AppBadge(
+                                  label: 'hosts.filterActive'.tr,
+                                  tone: AppBadgeTone.teal,
+                                ),
+                              ] else if (!host.connectable) ...[
+                                const SizedBox(width: 6),
+                                AppBadge(label: 'hosts.desktopOnly'.tr),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  address,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'JetBrains Mono',
+                                    fontSize: dense ? 11 : 11.5,
+                                    color: t.mutedForeground,
+                                  ),
+                                ),
+                              ),
+                              if (host.connectable) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: t.muted,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    hostAuthLabel(host),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: t.mutedForeground,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (lastMs != null && !dense) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              Fmt.relativeTime(
+                                DateTime.fromMillisecondsSinceEpoch(lastMs),
+                              ),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: t.mutedForeground.withValues(
+                                  alpha: 0.75,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (host.connectable && !dense) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'hosts.sftpShortcut'.tr,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          onTap: () => shell.openHostSftp(host),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: t.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: t.border),
+                            ),
+                            alignment: Alignment.center,
+                            child: AppIcon(
+                              AppIcons.folder,
+                              size: 15,
+                              color: t.coral,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ],
-      ),
-      subtitleWidget: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            detail,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          if (lastMs != null && !dense)
-            Text(
-              Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(lastMs)),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-        ],
-      ),
-      trailing: host.connectable
-          ? null
-          : AppBadge(label: 'hosts.desktopOnly'.tr),
-      onTap: () => Get.find<ShellController>().connectHost(host),
-      onLongPress: () => showHostMenu(context, host),
-    );
+        ),
+      );
+    });
   }
 }
 
-/// 协议徽标：26–28px 的小方块 + 缩写（SSH / SFTP / S3 / DAV / RDP…）。
-/// 它不是图标字体，而是可扫读的协议标记；完整名称在筛选片里。
+/// V2 协议方角徽标：SSH/SFTP 为微渐变终端图标 + 活跃洋红脉动角标；桌面端协议为中性缩写块。
 class _KindTile extends StatelessWidget {
-  const _KindTile({required this.kind});
+  const _KindTile({
+    required this.kind,
+    required this.connectable,
+    required this.live,
+    required this.dense,
+  });
 
   final String kind;
+  final bool connectable;
+  final bool live;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
-      width: 28,
-      height: 28,
+    final size = dense ? 30.0 : 36.0;
+    final radius = dense ? 8.0 : 10.0;
+
+    final Color accent = live ? t.teal : t.primary;
+    final BoxDecoration deco = connectable
+        ? BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                accent.withValues(alpha: 0.20),
+                t.sky.withValues(alpha: 0.10),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: accent.withValues(alpha: 0.30)),
+          )
+        : BoxDecoration(
+            color: t.muted,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: t.border),
+          );
+
+    final tile = Container(
+      width: size,
+      height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: t.secondary,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            _kindTileLabel(kind),
-            maxLines: 1,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: t.mutedForeground,
-              letterSpacing: 0.2,
+      decoration: deco,
+      child: connectable
+          ? AppIcon(AppIcons.terminal, size: dense ? 14 : 16, color: accent)
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _kindTileLabel(kind),
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: dense ? 9 : 10,
+                    fontWeight: FontWeight.w700,
+                    color: t.mutedForeground,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ),
+    );
+
+    if (!live) return tile;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        tile,
+        Positioned(
+          top: -3,
+          right: -3,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: t.magenta,
+              shape: BoxShape.circle,
+              border: Border.all(color: t.card, width: 2),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
-/// 列表副标题里的地址：S3 / WebDAV 的 hostname 本身就是端点 URL，
-/// 串口是设备路径，EasyTier 是网络名 —— 这几种不再拼 `user@host:port`
-/// （与桌面端 `Host::address()` 同口径）。ssh/sftp 等仍保留完整 endpoint。
+/// 列表副标题里的地址：S3 / WebDAV / 串口 / EasyTier 不拼 `user@host:port`。
 String _displayEndpoint(HostRow host) {
   return switch (HostKind.fromStrOrDefault(host.kind)) {
     HostKind.s3 ||
@@ -568,13 +848,13 @@ class _BrowserSkeleton extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
       children: const [
-        AppSkeleton(height: 32),
+        AppSkeleton(height: 30, radius: AppRadius.full),
         SizedBox(height: AppSpacing.md),
-        AppSkeleton(height: 56),
-        SizedBox(height: AppSpacing.md),
-        AppSkeleton(height: 56),
-        SizedBox(height: AppSpacing.md),
-        AppSkeleton(height: 56),
+        AppSkeleton(height: 60, radius: AppRadius.lg),
+        SizedBox(height: AppSpacing.sm),
+        AppSkeleton(height: 60, radius: AppRadius.lg),
+        SizedBox(height: AppSpacing.sm),
+        AppSkeleton(height: 60, radius: AppRadius.lg),
       ],
     );
   }

@@ -9,6 +9,7 @@ import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
+import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
@@ -223,9 +224,43 @@ class HostEditController extends GetxController {
 class HostEditPage extends StatelessWidget {
   const HostEditPage({super.key});
 
+  Widget _sectionLabel(BuildContext context, String label) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: AppSpacing.xs,
+        bottom: AppSpacing.sm,
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: t.mutedForeground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard(BuildContext context, List<Widget> children) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: t.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = Get.find<HostEditController>();
+    final t = context.tokens;
     return AppPage(
       title: c.original != null ? 'edit.titleEdit'.tr : 'edit.titleNew'.tr,
       showBack: true,
@@ -243,166 +278,202 @@ class HostEditPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          AppTextField(
-            controller: c.nameCtrl,
-            label: 'edit.name'.tr,
-            hint: 'edit.nameHint'.tr,
-          ),
+          _sectionLabel(context, 'edit.sectionBasic'.tr),
+          _sectionCard(context, [
+            AppTextField(
+              controller: c.nameCtrl,
+              label: 'edit.name'.tr,
+              hint: 'edit.nameHint'.tr,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Obx(() {
+              final groups = Get.find<HostsController>().groups;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: AppSelect<int>(
+                      label: 'edit.group'.tr,
+                      hint: 'edit.groupHint'.tr,
+                      value: c.selectedGroupId.value,
+                      options: [
+                        for (final g in groups)
+                          AppSelectOption(
+                            value: g.id,
+                            label: g.name.isEmpty
+                                ? 'hosts.ungrouped'.tr
+                                : g.name,
+                            icon: AppIcons.folder,
+                          ),
+                      ],
+                      onChanged: (v) => c.selectedGroupId.value = v,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AppField(
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: t.muted,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: AppIconButton(
+                        icon: AppIcons.folderPlus,
+                        size: 46,
+                        color: t.coral,
+                        tooltip: 'edit.newGroup'.tr,
+                        onPressed: () => c.createGroup(context),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ]),
           const SizedBox(height: AppSpacing.lg),
-          // 分组 / 目录选择（§5.2）：下拉选已有分组 + 旁边「新建」入口。
-          // 按钮高度跟选择框本体一致（48），两侧都包 AppField 让 label 占位
-          // 对齐；CrossAxisAlignment.end 确保底部齐平。
-          Obx(() {
-            final groups = Get.find<HostsController>().groups;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          _sectionLabel(context, 'edit.sectionEndpoint'.tr),
+          _sectionCard(context, [
+            Obx(
+              () => AppTextField(
+                controller: c.hostCtrl,
+                label: 'edit.host'.tr,
+                required: true,
+                hint: 'edit.hostHint'.tr,
+                error: c.errors['host'],
+                keyboardType: TextInputType.url,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: AppSelect<int>(
-                    label: 'edit.group'.tr,
-                    hint: 'edit.groupHint'.tr,
-                    value: c.selectedGroupId.value,
-                    options: [
-                      for (final g in groups)
-                        AppSelectOption(
-                          value: g.id,
-                          label: g.name.isEmpty
-                              ? 'hosts.ungrouped'.tr
-                              : g.name,
-                          icon: AppIcons.folder,
-                        ),
-                    ],
-                    onChanged: (v) => c.selectedGroupId.value = v,
+                SizedBox(
+                  width: 108,
+                  child: Obx(
+                    () => AppTextField(
+                      controller: c.portCtrl,
+                      label: 'edit.port'.tr,
+                      error: c.errors['port'],
+                      keyboardType: TextInputType.number,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
-                AppField(
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: AppIconButton(
-                      icon: AppIcons.folderPlus,
-                      size: 48,
-                      tooltip: 'edit.newGroup'.tr,
-                      onPressed: () => c.createGroup(context),
+                Expanded(
+                  child: Obx(
+                    () => AppTextField(
+                      controller: c.userCtrl,
+                      label: 'edit.user'.tr,
+                      required: true,
+                      hint: 'edit.userHint'.tr,
+                      error: c.errors['user'],
                     ),
                   ),
                 ),
               ],
-            );
-          }),
-          const SizedBox(height: AppSpacing.lg),
-          Obx(
-            () => AppTextField(
-              controller: c.hostCtrl,
-              label: 'edit.host'.tr,
-              required: true,
-              hint: 'edit.hostHint'.tr,
-              error: c.errors['host'],
-              keyboardType: TextInputType.url,
             ),
-          ),
+          ]),
           const SizedBox(height: AppSpacing.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 110,
-                child: Obx(
-                  () => AppTextField(
-                    controller: c.portCtrl,
-                    label: 'edit.port'.tr,
-                    error: c.errors['port'],
-                    keyboardType: TextInputType.number,
-                  ),
+          _sectionLabel(context, 'edit.sectionAuth'.tr),
+          _sectionCard(context, [
+            SizedBox(
+              width: double.infinity,
+              child: Obx(
+                () => AppSegmentedControl<String>(
+                  value: c.authMethod.value,
+                  segments: [
+                    AppSegment(value: 'password', label: 'edit.authPassword'.tr),
+                    AppSegment(value: 'key', label: 'edit.authKey'.tr),
+                  ],
+                  onChanged: (v) => c.authMethod.value = v,
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Obx(
-                  () => AppTextField(
-                    controller: c.userCtrl,
-                    label: 'edit.user'.tr,
-                    required: true,
-                    hint: 'edit.userHint'.tr,
-                    error: c.errors['user'],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('edit.auth'.tr, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Obx(
-            () => AppSegmentedControl<String>(
-              value: c.authMethod.value,
-              segments: [
-                AppSegment(value: 'password', label: 'edit.authPassword'.tr),
-                AppSegment(value: 'key', label: 'edit.authKey'.tr),
-              ],
-              onChanged: (v) => c.authMethod.value = v,
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Obx(() {
-            switch (c.authMethod.value) {
-              case 'key':
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppSelect<String>(
-                      label: 'edit.key'.tr,
-                      hint: 'edit.keyHint'.tr,
-                      value: c.selectedKeyId.value,
-                      error: c.errors['key'],
-                      options: [
-                        for (final cred in c.credentials)
-                          AppSelectOption(
-                            value: cred.id,
-                            label: cred.name,
-                            subtitle:
-                                '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
-                            icon: AppIcons.key,
-                          ),
-                      ],
-                      onChanged: (v) => c.selectedKeyId.value = v,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Obx(
-                      () => AppButton(
-                        label: 'edit.importKey'.tr,
-                        icon: AppIcons.upload,
-                        variant: AppButtonVariant.outline,
-                        size: AppButtonSize.sm,
-                        loading: c.importing.value,
-                        onPressed: c.importKey,
+            const SizedBox(height: AppSpacing.md),
+            Obx(() {
+              switch (c.authMethod.value) {
+                case 'key':
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppSelect<String>(
+                        label: 'edit.key'.tr,
+                        hint: 'edit.keyHint'.tr,
+                        value: c.selectedKeyId.value,
+                        error: c.errors['key'],
+                        options: [
+                          for (final cred in c.credentials)
+                            AppSelectOption(
+                              value: cred.id,
+                              label: cred.name,
+                              subtitle:
+                                  '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
+                              icon: AppIcons.key,
+                            ),
+                        ],
+                        onChanged: (v) => c.selectedKeyId.value = v,
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      Obx(
+                        () => AppButton(
+                          label: 'edit.importKey'.tr,
+                          icon: AppIcons.upload,
+                          variant: AppButtonVariant.secondary,
+                          size: AppButtonSize.sm,
+                          expanded: true,
+                          loading: c.importing.value,
+                          onPressed: c.importKey,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppTextField(
+                        controller: c.passphraseCtrl,
+                        label: 'edit.passphrase'.tr,
+                        hint: 'edit.passphraseHint'.tr,
+                        secure: true,
+                      ),
+                    ],
+                  );
+                default:
+                  return AppTextField(
+                    controller: c.passwordCtrl,
+                    label: 'edit.password'.tr,
+                    secure: true,
+                  );
+              }
+            }),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: AppIcon(
+                    AppIcons.lock,
+                    size: 13,
+                    color: t.primary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'edit.credsHint'.tr,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: t.mutedForeground,
+                      height: 1.45,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppTextField(
-                      controller: c.passphraseCtrl,
-                      label: 'edit.passphrase'.tr,
-                      hint: 'edit.passphraseHint'.tr,
-                      secure: true,
-                    ),
-                  ],
-                );
-              default:
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppTextField(
-                      controller: c.passwordCtrl,
-                      label: 'edit.password'.tr,
-                      secure: true,
-                    ),
-                  ],
-                );
-            }
-          }),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (c.original != null) ...[
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.xl),
             AppButton(
               label: 'edit.deleteHost'.tr,
               icon: AppIcons.trash,

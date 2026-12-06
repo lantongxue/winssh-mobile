@@ -3,7 +3,17 @@ import 'package:flutter/material.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-enum AppBadgeTone { success, warning, muted, destructive, primary }
+enum AppBadgeTone {
+  success,
+  warning,
+  muted,
+  destructive,
+  primary,
+  teal,
+  magenta,
+  coral,
+  sky,
+}
 
 /// ui/Badge：小胶囊标签。
 class AppBadge extends StatelessWidget {
@@ -11,10 +21,12 @@ class AppBadge extends StatelessWidget {
     super.key,
     required this.label,
     this.tone = AppBadgeTone.muted,
+    this.monospace = false,
   });
 
   final String label;
   final AppBadgeTone tone;
+  final bool monospace;
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +37,11 @@ class AppBadge extends StatelessWidget {
       AppBadgeTone.muted => t.mutedForeground,
       AppBadgeTone.destructive => t.destructive,
       AppBadgeTone.primary => t.primary,
+      AppBadgeTone.teal => t.teal,
+      AppBadgeTone.magenta => t.magenta,
+      AppBadgeTone.coral => t.coral,
+      AppBadgeTone.sky => t.sky,
     };
-    // 经典体系：M3 container 色对（实色容器底 + on-container 文本）。
     final (bg, fg) = AppStyle.isClassic(context)
         ? switch (tone) {
             AppBadgeTone.success => (t.successContainer, t.onSuccessContainer),
@@ -37,35 +52,50 @@ class AppBadge extends StatelessWidget {
               t.onDestructiveContainer,
             ),
             AppBadgeTone.primary => (t.primaryContainer, t.onPrimaryContainer),
+            AppBadgeTone.teal => (t.teal.withValues(alpha: 0.14), t.teal),
+            AppBadgeTone.magenta => (
+              t.magenta.withValues(alpha: 0.15),
+              t.magenta,
+            ),
+            AppBadgeTone.coral => (t.coral.withValues(alpha: 0.14), t.coral),
+            AppBadgeTone.sky => (t.sky.withValues(alpha: 0.14), t.sky),
           }
         : (color.withValues(alpha: 0.14), color);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.full),
+        border: tone == AppBadgeTone.muted
+            ? Border.all(color: t.border)
+            : null,
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: AppFontSize.caption,
+          fontFamily: monospace ? 'JetBrains Mono' : null,
+          fontSize: 10.5,
           fontWeight: FontWeight.w600,
           color: fg,
+          height: 1.1,
         ),
       ),
     );
   }
 }
 
-/// ui/StatusDot：状态点，颜色渐变 200ms（§7.3）。
+/// ui/StatusDot：状态点，颜色渐变 200ms（§7.3）；可选 [glow] 柔光外环（V2）。
 class AppStatusDot extends StatelessWidget {
-  const AppStatusDot({super.key, required this.color, this.size = 8});
+  const AppStatusDot({
+    super.key,
+    required this.color,
+    this.size = 8,
+    this.glow = false,
+  });
 
   final Color color;
   final double size;
+  final bool glow;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +103,18 @@ class AppStatusDot extends StatelessWidget {
       duration: AppMotion.of(context, AppMotion.normal),
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: glow
+            ? [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.32),
+                  spreadRadius: 3,
+                ),
+              ]
+            : null,
+      ),
     );
   }
 }

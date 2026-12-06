@@ -55,16 +55,16 @@ Future<T?> showAppSheet<T>(
       ),
     ],
   );
-  // 经典体系：M3 bottom sheet（28 顶圆角 + drag handle，surfaceContainerLow）。
+  // 经典体系（V2 现代极简）：24 顶圆角 + 顶边 1px 描边 + drag handle。
   if (AppStyle.isClassic(context)) {
+    final t = context.tokens;
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xxl),
-        ),
+      backgroundColor: t.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: t.border),
       ),
       builder: (sheetContext) => SafeArea(
         child: Column(

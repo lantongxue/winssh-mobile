@@ -56,7 +56,7 @@ class KeyBarController extends ChangeNotifier {
   }
 }
 
-/// ui/KeyBar：软键盘正上方的功能键扩展栏（§5.4 / 附录 A）。
+/// ui/KeyBar：V2 阳极氧化触感扩展键栏（恒深铬底 + 键帽微描边 + Ctrl/Alt 发光粘滞态）。
 /// 单行横排可滑动；不抢终端焦点；所有按键 Haptics.selection()。
 class KeyBar extends StatelessWidget {
   const KeyBar({
@@ -78,8 +78,8 @@ class KeyBar extends StatelessWidget {
     return Container(
       height: 48,
       decoration: BoxDecoration(
-        color: t.card,
-        border: Border(top: BorderSide(color: t.border)),
+        color: t.terminalChrome,
+        border: Border(top: BorderSide(color: t.keycapBorder)),
       ),
       child: ListenableBuilder(
         listenable: controller,
@@ -87,7 +87,7 @@ class KeyBar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
+            vertical: 6,
           ),
           children: [
             _KeyCap(label: 'Esc', onTap: () => onSend('\x1b')),
@@ -102,7 +102,7 @@ class KeyBar extends StatelessWidget {
               sticky: controller.alt,
               onTap: controller.toggleAlt,
             ),
-            const _Gap(),
+            const _Divider(),
             _RepeatKeyCap(
               icon: AppIcons.arrowLeft,
               data: '\x1b[D',
@@ -123,12 +123,12 @@ class KeyBar extends StatelessWidget {
               data: '\x1b[C',
               onSend: onSend,
             ),
-            const _Gap(),
+            const _Divider(),
             _KeyCap(label: '|', onTap: () => onSend('|')),
             _KeyCap(label: '~', onTap: () => onSend('~')),
             _KeyCap(label: '-', onTap: () => onSend('-')),
             _KeyCap(label: '/', onTap: () => onSend('/')),
-            const _Gap(),
+            const _Divider(),
             _KeyCap(
               label: 'keybar.paste'.tr,
               icon: AppIcons.paste,
@@ -146,11 +146,18 @@ class KeyBar extends StatelessWidget {
   }
 }
 
-class _Gap extends StatelessWidget {
-  const _Gap();
+class _Divider extends StatelessWidget {
+  const _Divider();
 
   @override
-  Widget build(BuildContext context) => const SizedBox(width: AppSpacing.sm);
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 18,
+      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      color: context.tokens.keycapBorder,
+    );
+  }
 }
 
 class _KeyCap extends StatelessWidget {
@@ -171,8 +178,8 @@ class _KeyCap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final fg = sticky ? t.primaryForeground : t.foreground;
-    final cap = Semantics(
+    final fg = sticky ? t.primaryForeground : t.terminalFg;
+    return Semantics(
       button: true,
       label: tooltip ?? label,
       toggled: sticky,
@@ -184,28 +191,47 @@ class _KeyCap extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: AppMotion.of(context, AppMotion.fast),
-          constraints: const BoxConstraints(minWidth: 40),
-          height: 36,
-          margin: const EdgeInsets.only(right: AppSpacing.xs),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          constraints: const BoxConstraints(minWidth: 38),
+          height: 34,
+          margin: const EdgeInsets.only(right: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: sticky ? t.primary : t.secondary,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: sticky ? t.primary : t.border),
+            color: sticky ? t.primary : t.keycapBg,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: sticky
+                  ? t.sky.withValues(alpha: 0.7)
+                  : t.keycapBorder,
+            ),
+            boxShadow: sticky
+                ? [
+                    BoxShadow(
+                      color: t.primary.withValues(alpha: 0.45),
+                      blurRadius: 10,
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 2,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (icon != null) AppIcon(icon!, size: 16, color: fg),
+              if (icon != null) AppIcon(icon!, size: 15, color: fg),
               if (icon != null && label != null)
                 const SizedBox(width: AppSpacing.xs),
               if (label != null)
                 Text(
                   label!,
                   style: TextStyle(
-                    fontSize: AppFontSize.secondary,
-                    fontWeight: FontWeight.w500,
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: fg,
                   ),
                 ),
@@ -214,7 +240,6 @@ class _KeyCap extends StatelessWidget {
         ),
       ),
     );
-    return cap;
   }
 }
 
@@ -273,16 +298,23 @@ class _RepeatKeyCapState extends State<_RepeatKeyCap> {
       onLongPressEnd: (_) => _stopRepeat(),
       onLongPressCancel: _stopRepeat,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 40),
-        height: 36,
-        margin: const EdgeInsets.only(right: AppSpacing.xs),
+        constraints: const BoxConstraints(minWidth: 36),
+        height: 34,
+        margin: const EdgeInsets.only(right: 5),
         decoration: BoxDecoration(
-          color: t.secondary,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: t.border),
+          color: t.keycapBg,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: t.keycapBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 2,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
         child: Center(
-          child: AppIcon(widget.icon, size: 16, color: t.foreground),
+          child: AppIcon(widget.icon, size: 15, color: t.terminalFg),
         ),
       ),
     );

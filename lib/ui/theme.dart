@@ -133,6 +133,26 @@ ThemeData buildAppTheme(
     colorScheme: colorScheme,
     textTheme: textTheme,
     dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
+    switchTheme: style == VisualStyle.classic
+        ? SwitchThemeData(
+            thumbColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return t.primaryForeground;
+              }
+              return t.mutedForeground;
+            }),
+            trackColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) return t.teal;
+              return t.muted;
+            }),
+            trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return Colors.transparent;
+              }
+              return t.border;
+            }),
+          )
+        : null,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       foregroundColor: t.foreground,

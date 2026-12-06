@@ -98,18 +98,30 @@ class AppButton extends StatelessWidget {
     );
   }
 
-  /// 经典体系（§7.5）：M3 filled / tonal / outlined / text，stadium 全圆角 +
-  /// 状态层。Material 组件双端同源渲染，配色交经典 ColorScheme/token。
+  /// 经典体系（V2 现代极简）：圆角 11pt 精密按钮、次按钮细描边、危险按钮柔和红底。
   Widget _classic(BuildContext context) {
     final t = context.tokens;
     final enabled = !disabled && !loading && onPressed != null;
-    final height = size == AppButtonSize.md ? 44.0 : 36.0;
-    final (bg, fg) = switch (variant) {
-      AppButtonVariant.primary => (t.primary, t.primaryForeground),
-      AppButtonVariant.secondary => (t.secondaryContainer, t.onSecondaryContainer),
-      AppButtonVariant.ghost => (Colors.transparent, t.primary),
-      AppButtonVariant.outline => (Colors.transparent, t.primary),
-      AppButtonVariant.danger => (t.destructive, t.destructiveForeground),
+    final height = size == AppButtonSize.md ? 42.0 : 34.0;
+    final radius = size == AppButtonSize.md ? 11.0 : 9.0;
+    final (bg, fg, side) = switch (variant) {
+      AppButtonVariant.primary => (t.primary, t.primaryForeground, null),
+      AppButtonVariant.secondary => (
+        t.secondaryContainer,
+        t.onSecondaryContainer,
+        BorderSide(color: t.border),
+      ),
+      AppButtonVariant.ghost => (Colors.transparent, t.primary, null),
+      AppButtonVariant.outline => (
+        Colors.transparent,
+        t.foreground,
+        BorderSide(color: t.border),
+      ),
+      AppButtonVariant.danger => (
+        t.destructiveContainer,
+        t.onDestructiveContainer,
+        BorderSide(color: t.destructive.withValues(alpha: 0.30)),
+      ),
     };
     final content = Row(
       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
@@ -130,18 +142,20 @@ class AppButton extends StatelessWidget {
       backgroundColor: WidgetStatePropertyAll(bg),
       foregroundColor: WidgetStatePropertyAll(fg),
       overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
-      shape: const WidgetStatePropertyAll(StadiumBorder()),
-      side: variant == AppButtonVariant.outline
-          ? WidgetStatePropertyAll(BorderSide(color: t.input))
-          : null,
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      ),
+      side: side != null ? WidgetStatePropertyAll(side) : null,
       minimumSize: WidgetStatePropertyAll(Size(0, height)),
       maximumSize: WidgetStatePropertyAll(Size(double.infinity, height)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(
+          horizontal: size == AppButtonSize.md ? AppSpacing.lg : AppSpacing.md,
+        ),
       ),
       textStyle: WidgetStatePropertyAll(
         TextStyle(
-          fontSize: size == AppButtonSize.md ? 15 : 13,
+          fontSize: size == AppButtonSize.md ? 14 : 12.5,
           fontWeight: FontWeight.w600,
         ),
       ),

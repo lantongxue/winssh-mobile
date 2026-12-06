@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'style.dart';
 
-/// 设计 token 单源（design §7.2）：两视觉体系超集。
+/// 设计 token 单源（visual-v2.html / design §7.2）：两视觉体系超集。
 ///
-/// 体系 B「液态玻璃」= iOS 系统默认色（[light]/[dark]，现状保留）；
-/// 体系 A「经典」= FlClash 风格 Material 3（[classicLight]/[classicDark]）。
+/// - 体系 A「现代极简」（[classicDark] Obsidian Craft / [classicLight] Ceramic Daylight，默认）：
+///   承袭桌面端 WinSSH Pro 中性黑曜石层次与 palette.rs 语义色。
+/// - 体系 B「液态玻璃」（[light] / [dark]，可选）：iOS 系统默认色 + liquid_glass_widgets 折射托盘。
+///
 /// 颜色集中在本文件与 [AppSpacing]/[AppRadius]，页面一律引用 token，不写字面值。
-/// 深浅两套完整定义，默认跟随系统；终端面恒深（§7.4）。
+/// 深浅两套完整定义，默认跟随系统；终端面默认恒深（§7.4）。
 class AppTokens extends ThemeExtension<AppTokens> {
   const AppTokens({
     required this.background,
@@ -27,8 +29,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.ring,
     required this.success,
     required this.warning,
+    required this.teal,
+    required this.magenta,
+    required this.coral,
+    required this.sky,
     required this.terminalBg,
     required this.terminalFg,
+    required this.terminalChrome,
+    required this.keycapBg,
+    required this.keycapBorder,
+    required this.previewBg,
     required this.primaryContainer,
     required this.onPrimaryContainer,
     required this.secondaryContainer,
@@ -65,11 +75,24 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color success;
   final Color warning;
 
-  /// 终端面恒深（§7.4），两种外观同值。
+  /// V2 桌面端同源语义色（winssh-pro palette.rs）：
+  /// teal = 已连接/配置；magenta = 活跃 SSH 会话脉动；coral = 分组/目录；sky = 链接/辅助。
+  final Color teal;
+  final Color magenta;
+  final Color coral;
+  final Color sky;
+
+  /// 终端面默认恒深（§7.4），两种外观同值。
   final Color terminalBg;
   final Color terminalFg;
 
-  /// container / surface 层级 token（§7.2 超集）：经典取 M3 值，玻璃取映射值。
+  /// V2 触感扩展键栏与会话尾输出预览专用暗面（不随界面浅色翻白）。
+  final Color terminalChrome;
+  final Color keycapBg;
+  final Color keycapBorder;
+  final Color previewBg;
+
+  /// container / surface 层级 token（§7.2 超集）。
   final Color primaryContainer;
   final Color onPrimaryContainer;
   final Color secondaryContainer;
@@ -115,8 +138,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     ring: Color(0xFF007AFF),
     success: Color(0xFF34C759), // systemGreen
     warning: Color(0xFFFF9500), // systemOrange
+    teal: Color(0xFF0F9D7E),
+    magenta: Color(0xFFD6247C),
+    coral: Color(0xFFC26B4E),
+    sky: Color(0xFF0284C7),
     terminalBg: Color(0xFF000000),
     terminalFg: Color(0xFFE5E5E5),
+    terminalChrome: Color(0xFF13141A),
+    keycapBg: Color(0xFF23242E),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0B0C10),
     // 玻璃体系 container/surface 映射（§7.7），保证既有页面观感不变。
     primaryContainer: Color(0x1A007AFF),
     onPrimaryContainer: Color(0xFF007AFF),
@@ -154,8 +185,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     ring: Color(0xFF0A84FF),
     success: Color(0xFF30D158), // systemGreen (dark)
     warning: Color(0xFFFF9F0A), // systemOrange (dark)
+    teal: Color(0xFF43C1A0),
+    magenta: Color(0xFFE42B87),
+    coral: Color(0xFFD9886A),
+    sky: Color(0xFF38BDF8),
     terminalBg: Color(0xFF000000),
     terminalFg: Color(0xFFE5E5E5),
+    terminalChrome: Color(0xFF13141A),
+    keycapBg: Color(0xFF23242E),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0B0C10),
     primaryContainer: Color(0x260A84FF),
     onPrimaryContainer: Color(0xFF0A84FF),
     secondaryContainer: Color(0xFF2C2C2E),
@@ -174,81 +213,97 @@ class AppTokens extends ThemeExtension<AppTokens> {
     inverseOnSurface: Color(0xFF000000),
   );
 
-  // ---- 体系 A「经典」（默认）：FlClash 风格 Material 3 ----
+  // ---- 体系 A「现代极简」（默认 · V2 Ceramic Daylight / Obsidian Craft） ----
   static const AppTokens classicLight = AppTokens(
-    background: Color(0xFFF8F9FF), // surface
-    foreground: Color(0xFF191C20), // onSurface
-    card: Color(0xFFFFFFFF), // surfaceContainerLowest
-    popover: Color(0xFFE6E8EE), // surfaceContainerHigh
-    primary: Color(0xFF0061A4), // M3 蓝（非品牌色）
-    primaryForeground: Color(0xFFFFFFFF), // onPrimary
-    secondary: Color(0xFFD7E3F7), // secondaryContainer
-    muted: Color(0xFFE1E2E9), // surfaceContainerHighest
-    mutedForeground: Color(0xFF43474E), // onSurfaceVariant
-    accent: Color(0xFFD7E3F7), // 选中 tonal
-    destructive: Color(0xFFBA1A1A), // error
-    destructiveForeground: Color(0xFFFFFFFF), // onError
-    border: Color(0xFFC3C7CF), // outlineVariant
-    input: Color(0xFF73777F), // outline
-    ring: Color(0xFF0061A4),
-    success: Color(0xFF386A20), // M3 绿
-    warning: Color(0xFF8B5000), // M3 琥珀
+    background: Color(0xFFF3F4F8), // ceramic canvas
+    foreground: Color(0xFF0F172A), // deep slate ink
+    card: Color(0xFFFFFFFF),
+    popover: Color(0xFFFFFFFF),
+    primary: Color(0xFF1D5FD6), // electric cobalt (light)
+    primaryForeground: Color(0xFFFFFFFF),
+    secondary: Color(0xFFEAECEF),
+    muted: Color(0xFFEAECEF),
+    mutedForeground: Color(0xFF64748B),
+    accent: Color(0x1A1D5FD6),
+    destructive: Color(0xFFDC2626),
+    destructiveForeground: Color(0xFFFFFFFF),
+    border: Color(0xFFE2E5EC),
+    input: Color(0xFFCBD2DF),
+    ring: Color(0xFF1D5FD6),
+    success: Color(0xFF0F9D7E),
+    warning: Color(0xFFD97706),
+    teal: Color(0xFF0F9D7E),
+    magenta: Color(0xFFD6247C),
+    coral: Color(0xFFC26B4E),
+    sky: Color(0xFF0284C7),
     terminalBg: Color(0xFF000000),
     terminalFg: Color(0xFFE5E5E5),
-    primaryContainer: Color(0xFFD1E4FF),
-    onPrimaryContainer: Color(0xFF001D36),
-    secondaryContainer: Color(0xFFD7E3F7),
-    onSecondaryContainer: Color(0xFF101C2B),
-    surfaceContainerLow: Color(0xFFF2F3FA),
-    surfaceContainer: Color(0xFFECEDF4),
-    surfaceContainerHigh: Color(0xFFE6E8EE),
-    surfaceContainerHighest: Color(0xFFE1E2E9),
-    successContainer: Color(0xFFB7F397),
-    onSuccessContainer: Color(0xFF042100),
-    warningContainer: Color(0xFFFFDCBE),
-    onWarningContainer: Color(0xFF2D1600),
-    destructiveContainer: Color(0xFFFFDAD6),
-    onDestructiveContainer: Color(0xFF410002),
-    inverseSurface: Color(0xFF2E3035),
-    inverseOnSurface: Color(0xFFF0F0F7),
+    terminalChrome: Color(0xFF13141A),
+    keycapBg: Color(0xFF23242E),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0B0C10),
+    primaryContainer: Color(0xFFE5EEFC),
+    onPrimaryContainer: Color(0xFF1D5FD6),
+    secondaryContainer: Color(0xFFE8ECF5),
+    onSecondaryContainer: Color(0xFF1E293B),
+    surfaceContainerLow: Color(0xFFF8F9FC),
+    surfaceContainer: Color(0xFFF1F3F7),
+    surfaceContainerHigh: Color(0xFFFFFFFF),
+    surfaceContainerHighest: Color(0xFFE8EEFA),
+    successContainer: Color(0xFFDCFCE7),
+    onSuccessContainer: Color(0xFF0F766E),
+    warningContainer: Color(0xFFFEF3C7),
+    onWarningContainer: Color(0xFF92400E),
+    destructiveContainer: Color(0xFFFEE2E2),
+    onDestructiveContainer: Color(0xFFB91C1C),
+    inverseSurface: Color(0xFF18181F),
+    inverseOnSurface: Color(0xFFF4F4F6),
   );
 
   static const AppTokens classicDark = AppTokens(
-    background: Color(0xFF111318), // surface
-    foreground: Color(0xFFE1E2E9), // onSurface
-    card: Color(0xFF1D2024), // surfaceContainer
-    popover: Color(0xFF272A2F), // surfaceContainerHigh
-    primary: Color(0xFF9ECAFF), // M3 蓝 (dark)
-    primaryForeground: Color(0xFF003258), // onPrimary
-    secondary: Color(0xFF3B4858), // secondaryContainer
-    muted: Color(0xFF32353A), // surfaceContainerHighest
-    mutedForeground: Color(0xFFC3C7CF), // onSurfaceVariant
-    accent: Color(0xFF3B4858),
-    destructive: Color(0xFFFFB4AB), // error (dark)
-    destructiveForeground: Color(0xFF690005), // onError
-    border: Color(0xFF43474E), // outlineVariant
-    input: Color(0xFF8D9199), // outline
-    ring: Color(0xFF9ECAFF),
-    success: Color(0xFF9DD67D), // M3 绿 (dark)
-    warning: Color(0xFFFFB870), // M3 琥珀 (dark)
+    background: Color(0xFF09090C), // obsidian canvas
+    foreground: Color(0xFFF4F4F6),
+    card: Color(0xFF121217), // surface card
+    popover: Color(0xFF1B1B23),
+    primary: Color(0xFF3B82F6), // electric cobalt (dark)
+    primaryForeground: Color(0xFFFFFFFF),
+    secondary: Color(0xFF1A1A22),
+    muted: Color(0xFF15151C),
+    mutedForeground: Color(0xFF848494),
+    accent: Color(0x263B82F6),
+    destructive: Color(0xFFEF4444),
+    destructiveForeground: Color(0xFFFFFFFF),
+    border: Color(0xFF23232D),
+    input: Color(0xFF2E2E3A),
+    ring: Color(0xFF3B82F6),
+    success: Color(0xFF43C1A0), // WinSSH desktop teal
+    warning: Color(0xFFF59E0B),
+    teal: Color(0xFF43C1A0),
+    magenta: Color(0xFFE42B87), // WinSSH desktop live-session dot
+    coral: Color(0xFFD9886A), // WinSSH desktop host group folder
+    sky: Color(0xFF38BDF8),
     terminalBg: Color(0xFF000000),
     terminalFg: Color(0xFFE5E5E5),
-    primaryContainer: Color(0xFF00497D),
-    onPrimaryContainer: Color(0xFFD1E4FF),
-    secondaryContainer: Color(0xFF3B4858),
-    onSecondaryContainer: Color(0xFFD7E3F7),
-    surfaceContainerLow: Color(0xFF191C20),
-    surfaceContainer: Color(0xFF1D2024),
-    surfaceContainerHigh: Color(0xFF272A2F),
-    surfaceContainerHighest: Color(0xFF32353A),
-    successContainer: Color(0xFF205107),
-    onSuccessContainer: Color(0xFFB7F397),
-    warningContainer: Color(0xFF6A3C00),
-    onWarningContainer: Color(0xFFFFDCBE),
-    destructiveContainer: Color(0xFF93000A),
-    onDestructiveContainer: Color(0xFFFFDAD6),
-    inverseSurface: Color(0xFFE1E2E9),
-    inverseOnSurface: Color(0xFF2E3035),
+    terminalChrome: Color(0xFF13141A),
+    keycapBg: Color(0xFF23242E),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0B0C10),
+    primaryContainer: Color(0x263B82F6),
+    onPrimaryContainer: Color(0xFF60A5FA),
+    secondaryContainer: Color(0xFF1F2029),
+    onSecondaryContainer: Color(0xFFF4F4F6),
+    surfaceContainerLow: Color(0xFF0E0E13),
+    surfaceContainer: Color(0xFF121217),
+    surfaceContainerHigh: Color(0xFF18181F),
+    surfaceContainerHighest: Color(0xFF252530),
+    successContainer: Color(0x2443C1A0),
+    onSuccessContainer: Color(0xFF43C1A0),
+    warningContainer: Color(0x24F59E0B),
+    onWarningContainer: Color(0xFFF59E0B),
+    destructiveContainer: Color(0x26EF4444),
+    onDestructiveContainer: Color(0xFFF87171),
+    inverseSurface: Color(0xFFF4F4F6),
+    inverseOnSurface: Color(0xFF121217),
   );
 
   static AppTokens of(BuildContext context) =>
@@ -273,8 +328,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? ring,
     Color? success,
     Color? warning,
+    Color? teal,
+    Color? magenta,
+    Color? coral,
+    Color? sky,
     Color? terminalBg,
     Color? terminalFg,
+    Color? terminalChrome,
+    Color? keycapBg,
+    Color? keycapBorder,
+    Color? previewBg,
     Color? primaryContainer,
     Color? onPrimaryContainer,
     Color? secondaryContainer,
@@ -311,8 +374,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
       ring: ring ?? this.ring,
       success: success ?? this.success,
       warning: warning ?? this.warning,
+      teal: teal ?? this.teal,
+      magenta: magenta ?? this.magenta,
+      coral: coral ?? this.coral,
+      sky: sky ?? this.sky,
       terminalBg: terminalBg ?? this.terminalBg,
       terminalFg: terminalFg ?? this.terminalFg,
+      terminalChrome: terminalChrome ?? this.terminalChrome,
+      keycapBg: keycapBg ?? this.keycapBg,
+      keycapBorder: keycapBorder ?? this.keycapBorder,
+      previewBg: previewBg ?? this.previewBg,
       primaryContainer: primaryContainer ?? this.primaryContainer,
       onPrimaryContainer: onPrimaryContainer ?? this.onPrimaryContainer,
       secondaryContainer: secondaryContainer ?? this.secondaryContainer,
@@ -363,8 +434,16 @@ class AppTokens extends ThemeExtension<AppTokens> {
       ring: Color.lerp(ring, other.ring, t)!,
       success: Color.lerp(success, other.success, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
+      teal: Color.lerp(teal, other.teal, t)!,
+      magenta: Color.lerp(magenta, other.magenta, t)!,
+      coral: Color.lerp(coral, other.coral, t)!,
+      sky: Color.lerp(sky, other.sky, t)!,
       terminalBg: Color.lerp(terminalBg, other.terminalBg, t)!,
       terminalFg: Color.lerp(terminalFg, other.terminalFg, t)!,
+      terminalChrome: Color.lerp(terminalChrome, other.terminalChrome, t)!,
+      keycapBg: Color.lerp(keycapBg, other.keycapBg, t)!,
+      keycapBorder: Color.lerp(keycapBorder, other.keycapBorder, t)!,
+      previewBg: Color.lerp(previewBg, other.previewBg, t)!,
       primaryContainer: Color.lerp(primaryContainer, other.primaryContainer, t)!,
       onPrimaryContainer: Color.lerp(
         onPrimaryContainer,
@@ -435,9 +514,7 @@ abstract final class AppSpacing {
   static const double xxl = 32;
 }
 
-/// 圆角 token：基准 8（§7.2，移动端触控较桌面 6 放宽一档）；
-/// 其余为组件派生档。经典体系扩展 xl=20 / xxl=28（M3 对话框/弹层）。
-/// dock 胶囊圆角由 GlassTabBar.bottom 玻璃 platter 自持（玻璃体系）。
+/// 圆角 token：基准 8（§7.2）；V2 卡片 16、按钮/输入 11–12、弹层 24–28。
 abstract final class AppRadius {
   static const double xs = 4;
   static const double sm = 6;
@@ -471,7 +548,7 @@ abstract final class AppBreakpoints {
 
 /// 动效时长（§7.3）：列表增删 150–200ms、状态点 200ms；
 /// dock 胶囊滑动 / tab 内容切换 200ms；
-/// reduceMotion 时全部直切（[motionMs] 统一处理）。
+/// reduceMotion 时全部直切。
 abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 150);
   static const Duration normal = Duration(milliseconds: 200);

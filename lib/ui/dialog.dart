@@ -44,18 +44,18 @@ Future<T?> showAppDialog<T>(
           ],
         ],
       );
-      // 经典体系：M3 alert dialog（28 圆角、surfaceContainerHigh 实色面）。
+      // 经典体系（V2 现代极简）：22 圆角卡片 + 1px 精致描边。
       if (AppStyle.isClassic(dialogContext)) {
+        final t = dialogContext.tokens;
         return Dialog(
-          backgroundColor: Theme.of(
-            dialogContext,
-          ).colorScheme.surfaceContainerHigh,
+          backgroundColor: t.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.xxl),
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: t.border),
           ),
           insetPadding: const EdgeInsets.all(AppSpacing.lg),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
+            constraints: const BoxConstraints(maxWidth: 332),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.xl),
               child: column,

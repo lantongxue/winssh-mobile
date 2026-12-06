@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "net.winssh" "\0"
-            VALUE "FileDescription", "winssh" "\0"
+            VALUE "FileDescription", "WinSSH" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "winssh" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 net.winssh. All rights reserved." "\0"
             VALUE "OriginalFilename", "winssh.exe" "\0"
-            VALUE "ProductName", "winssh" "\0"
+            VALUE "ProductName", "WinSSH" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

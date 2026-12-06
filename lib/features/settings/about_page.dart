@@ -35,7 +35,7 @@ class AboutPage extends StatelessWidget {
                 SvgPicture.asset('assets/logo.svg', width: 96, height: 96),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'WinSSH Pro',
+                  'WinSSH',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -59,7 +59,7 @@ class AboutPage extends StatelessWidget {
                 ),
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: 'WinSSH Pro',
+                  applicationName: 'WinSSH',
                   applicationVersion: version,
                   applicationLegalese: '© 2026 WinSSH',
                 ),
