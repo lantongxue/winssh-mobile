@@ -11,12 +11,14 @@ class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
     super.key,
     required this.label,
+    this.count,
     this.selected = false,
     this.dotColor,
     this.onTap,
   });
 
   final String label;
+  final String? count;
   final bool selected;
   final Color? dotColor;
   final VoidCallback? onTap;
@@ -38,15 +40,15 @@ class AppFilterChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: count == null ? label : '$label $count',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.of(context, AppMotion.fast),
           curve: AppMotion.curve,
-          height: 30,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(AppRadius.full),
@@ -77,6 +79,20 @@ class AppFilterChip extends StatelessWidget {
                   color: fg,
                 ),
               ),
+              if (count != null) ...[
+                const SizedBox(width: 4),
+                Text(
+                  count!,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: fg.withValues(alpha: selected ? 0.9 : 0.7),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

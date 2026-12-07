@@ -33,9 +33,9 @@ const double _shadowRoom = 8;
 const double _maxItemExtent = 86;
 const double _fullWidthCount = 5;
 const double _widestPhone = 440;
-const double _iconSize = 28;
+const double _iconSize = 22;
 const double _labelSize = 10;
-const double _labelGap = 1;
+const double _labelGap = 2;
 const double _labelInset = 2;
 const double _contentLift = 1;
 const double _minLabelSize = 9;
@@ -124,7 +124,9 @@ class FloatingDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final inset = visible ? dockInsetOf(context) : 0.0;
+    // Tab 根页的底部滚动净空仅取决于屏幕安全区与 dock 高度，不随二级页/弹层/键盘
+    // 切换 dock 显隐而反复 96↔0 抖动，避免触发全部三个根页滚动视图同步重排。
+    final inset = dockInsetOf(context);
     // FlClash _BodyPadding：mobile body 跑满系统 bar 之下（左/右/底 padding
     // 移除），安全区留白改由 dock 几何与页面滚动净空承担。
     final body = MediaQuery.removePadding(
@@ -138,13 +140,13 @@ class FloatingDock extends StatelessWidget {
       backgroundColor: t.background,
       body: Stack(
         children: [
-          Positioned.fill(child: body),
+          Positioned.fill(child: RepaintBoundary(child: body)),
           if (visible)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: _dock(context, t),
+              child: RepaintBoundary(child: _dock(context, t)),
             ),
         ],
       ),
@@ -179,7 +181,7 @@ class FloatingDock extends StatelessWidget {
     );
   }
 
-  /// 玻璃：库默认 platter，padding 归零后套 FlClash 同一外框几何。
+  /// 玻璃：库默认 platter + standard 轻量着色器管线，padding 归零后套 FlClash 同一外框几何。
   Widget _glassBar() {
     return Material(
       type: MaterialType.transparency,
@@ -189,6 +191,10 @@ class FloatingDock extends StatelessWidget {
         horizontalPadding: 0,
         verticalPadding: 0,
         barHeight: kDockBarHeight,
+        iconSize: _iconSize,
+        labelFontSize: _labelSize,
+        quality: GlassQuality.standard,
+        backgroundQuality: GlassQuality.standard,
         tabs: [
           for (final item in items)
             GlassTab(
@@ -231,8 +237,10 @@ class AppDockBar extends StatefulWidget {
 class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
   late final _Spring _lens = _Spring(this, widget.index.toDouble());
   late final _Spring _jelly = _Spring(this, 0, rest: _jellyRest);
+  late final Listenable _motion = Listenable.merge([_lens, _jelly]);
   List<double> _labelWidths = const [];
   double _labelHeight = 0;
+  String _measureKey = '';
 
   @override
   void initState() {
@@ -282,20 +290,26 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
       color: t.mutedForeground,
     );
     final scaler = MediaQuery.textScalerOf(context);
-    final sizes = [
-      for (final item in widget.items)
-        _measureLabel(context, item.label, labelStyle),
-    ];
-    _labelWidths = [for (final size in sizes) size.width];
-    _labelHeight = sizes.fold(0.0, (m, s) => math.max(m, s.height));
+    final dir = Directionality.of(context);
+    final key =
+        '${widget.items.map((e) => e.label).join('\x00')}|${scaler.scale(_labelSize)}|$dir';
+    if (key != _measureKey) {
+      _measureKey = key;
+      final sizes = [
+        for (final item in widget.items)
+          _measureLabel(context, item.label, labelStyle),
+      ];
+      _labelWidths = [for (final size in sizes) size.width];
+      _labelHeight = sizes.fold(0.0, (m, s) => math.max(m, s.height));
+    }
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
         shadows: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08 * strength),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04 * strength),
@@ -323,8 +337,35 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
                   }
                 }
                 labelScale = math.max(labelScale, _minLabelSize / _labelSize);
+                // 预构建静态双份内容，120Hz 弹簧动画每帧仅更新透镜矩形与裁剪框。
+                final mutedItems = [
+                  for (final item in widget.items)
+                    _itemContent(
+                      item,
+                      t.mutedForeground,
+                      labelStyle,
+                      labelScale,
+                      scaler,
+                    ),
+                ];
+                final primaryItems = [
+                  for (final item in widget.items)
+                    _itemContent(
+                      item,
+                      t.primary,
+                      labelStyle,
+                      labelScale,
+                      scaler,
+                    ),
+                ];
+                final lensPill = DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: t.surfaceContainerHighest,
+                    shape: const StadiumBorder(),
+                  ),
+                );
                 return AnimatedBuilder(
-                  animation: Listenable.merge([_lens, _jelly]),
+                  animation: _motion,
                   builder: (context, _) {
                     final rect = layout.lensRect(
                       position: _lens.value,
@@ -334,34 +375,23 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
                     return Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        Positioned.fromRect(
-                          rect: rect,
-                          child: DecoratedBox(
-                            decoration: ShapeDecoration(
-                              color: t.surfaceContainerHighest,
-                              shape: const StadiumBorder(),
-                            ),
-                          ),
-                        ),
+                        Positioned.fromRect(rect: rect, child: lensPill),
                         Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: layout.inset,
                           ),
                           child: Row(
                             children: [
-                              for (final (i, item) in widget.items.indexed)
+                              for (var i = 0; i < widget.items.length; i++)
                                 SizedBox(
                                   width: layout.cells[i],
                                   child: _item(
-                                    context,
-                                    t,
-                                    item,
+                                    widget.items[i],
                                     i,
                                     layout,
                                     rect,
-                                    labelStyle,
-                                    labelScale,
-                                    scaler,
+                                    mutedItems[i],
+                                    primaryItems[i],
                                   ),
                                 ),
                             ],
@@ -379,19 +409,14 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
     );
   }
 
-  /// 单元格：底份未选中色 + 被 lens 裁出的选中色份（上游 _LensTint 同效果）。
-  Widget _item(
-    BuildContext context,
-    AppTokens t,
+  Widget _itemContent(
     FloatingDockItem item,
-    int i,
-    _DockLayout layout,
-    Rect rect,
+    Color color,
     TextStyle labelStyle,
     double labelScale,
     TextScaler scaler,
   ) {
-    Widget content(Color color) => Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         _labelInset,
         0,
@@ -427,7 +452,17 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
         ],
       ),
     );
+  }
 
+  /// 单元格：底份未选中色 + 被 lens 裁出的选中色份（上游 _LensTint 同效果）。
+  Widget _item(
+    FloatingDockItem item,
+    int i,
+    _DockLayout layout,
+    Rect rect,
+    Widget muted,
+    Widget primary,
+  ) {
     return Semantics(
       container: true,
       button: true,
@@ -442,13 +477,13 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
           onTap: () => _activate(i),
           child: Stack(
             children: [
-              content(t.mutedForeground),
+              muted,
               ClipRect(
                 clipper: _LensClipper(
                   rect: rect,
                   itemStart: layout.cellStart(i),
                 ),
-                child: content(t.primary),
+                child: primary,
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' as mui;
 import 'package:xterm/xterm.dart' hide TerminalController;
 
 import '../../engine/api.dart';
+import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/feedback.dart';
 import '../../ui/field.dart';
@@ -23,18 +24,23 @@ import 'terminal_controller.dart';
 export 'terminal_controller.dart';
 
 /// 终端页（§5.4 核心屏幕）：状态机容器，连接过程不阻塞页面。
-/// 终端 surface 默认恒深（§7.4）；挑定配色方案后整面（页头/状态栏/导航栏）
-/// 跟随方案底色，浅色方案下状态栏内容随之转深。
+///
+/// 性能隔离：
+/// - 键盘高度仅由底部 [_TerminalKeyBar] 订阅，键盘弹起/收起动画零触发终端重建；
+/// - 顶栏（状态/OSC 标题）、断开横幅、终端视图（RepaintBoundary 独立层）分块订阅，
+///   OSC 标题变更不重建 TerminalView。
 class TerminalPage extends StatelessWidget {
   const TerminalPage({super.key});
 
   void _showMenu(BuildContext context, TerminalController c) {
+    final t = context.tokens;
     final ready = c.entry.state.value == SessionState.ready;
     showAppMenu(context, [
       AppMenuEntry(
         id: 'sftp',
         label: 'session.openSftp'.tr,
         icon: AppIcons.folder,
+        iconColor: t.coral,
         onTap: c.openSftp,
       ),
       if (ready)
@@ -42,6 +48,7 @@ class TerminalPage extends StatelessWidget {
           id: 'disconnect',
           label: 'sessions.disconnect'.tr,
           icon: AppIcons.power,
+          iconColor: t.destructive,
           onTap: c.disconnect,
         )
       else
@@ -49,30 +56,35 @@ class TerminalPage extends StatelessWidget {
           id: 'reconnect',
           label: 'sessions.reconnect'.tr,
           icon: AppIcons.refresh,
+          iconColor: t.teal,
           onTap: c.reconnect,
         ),
       AppMenuEntry(
         id: 'copy',
         label: 'session.copyAll'.tr,
         icon: AppIcons.copy,
+        iconColor: t.mutedForeground,
         onTap: c.copyAll,
       ),
       AppMenuEntry(
         id: 'fontSize',
         label: 'session.fontSize'.tr,
         icon: AppIcons.type,
+        iconColor: t.sky,
         onTap: () => c.showFontSizeSheet(context),
       ),
       AppMenuEntry(
         id: 'scheme',
         label: 'session.scheme'.tr,
         icon: AppIcons.palette,
+        iconColor: t.teal,
         onTap: () => c.showSchemeSheet(context),
       ),
       AppMenuEntry(
         id: 'info',
         label: 'session.info'.tr,
         icon: AppIcons.info,
+        iconColor: t.mutedForeground,
         onTap: () => c.showSessionInfo(context),
       ),
     ]);
@@ -82,17 +94,14 @@ class TerminalPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Get.find<TerminalController>();
     final t = context.tokens;
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Obx(() {
-      final state = c.entry.state.value;
-      final title = c.entry.terminalTitle.value;
-      // 配色订阅：会话内主机偏好变更（hostRevision）+ 全局配色变更
-      // （c.scheme 内读 settings.terminalScheme）。
+      // 外层仅订阅配色变化（hostRevision + settings.terminalScheme），不订阅 OSC 标题与键盘高度。
       c.entry.hostRevision.value;
       final scheme = c.scheme;
       final surfaceBg = scheme?.background ?? t.terminalBg;
       final surfaceFg = scheme?.foreground ?? t.terminalFg;
       final lightSurface = scheme?.isLight ?? false;
+      final headerBg = scheme?.background ?? t.terminalChrome;
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value:
             (lightSurface
@@ -107,36 +116,107 @@ class TerminalPage extends StatelessWidget {
                 ),
         child: Scaffold(
           backgroundColor: surfaceBg,
-          appBar: AppHeader(
-            title: c.entry.host.displayName,
-            subtitle:
-                '${c.entry.host.endpoint} · ${TerminalController.stateLabelOf(state)}${title != null ? ' · $title' : ''}',
-            showBack: true,
-            backgroundColor: surfaceBg,
-            foregroundColor: surfaceFg,
-            actions: [
-              if (state == SessionState.ready)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Center(
-                    child: Semantics(
-                      button: true,
-                      label: 'session.openSftp'.tr,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: c.openSftp,
-                        child: Container(
-                          height: 30,
+          appBar: _TerminalHeader(
+            controller: c,
+            headerBg: headerBg,
+            surfaceFg: surfaceFg,
+            lightSurface: lightSurface,
+            onMenu: (ctx) => _showMenu(ctx, c),
+          ),
+          body: Column(
+            children: [
+              _DisconnectBanner(controller: c),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _TerminalCanvas(
+                      controller: c,
+                      surfaceBg: surfaceBg,
+                      surfaceFg: surfaceFg,
+                      lightSurface: lightSurface,
+                    ),
+                    _StateOverlay(controller: c),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: _TerminalKeyBar(controller: c),
+        ),
+      );
+    });
+  }
+}
+
+class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
+  const _TerminalHeader({
+    required this.controller,
+    required this.headerBg,
+    required this.surfaceFg,
+    required this.lightSurface,
+    required this.onMenu,
+  });
+
+  final TerminalController controller;
+  final Color headerBg;
+  final Color surfaceFg;
+  final bool lightSurface;
+  final void Function(BuildContext) onMenu;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final t = context.tokens;
+    return Obx(() {
+      final state = c.entry.state.value;
+      final title = c.entry.terminalTitle.value;
+      final isReady = state == SessionState.ready;
+      final dotColor = switch (state) {
+        SessionState.ready => t.teal,
+        SessionState.connecting ||
+        SessionState.hostkey ||
+        SessionState.auth => t.warning,
+        SessionState.disconnected => t.mutedForeground,
+        SessionState.failed => t.destructive,
+      };
+      return AppHeader(
+        title: c.entry.host.displayName,
+        subtitle:
+            '${c.entry.host.endpoint} · ${TerminalController.stateLabelOf(state)}${title != null ? ' · $title' : ''}',
+        subtitleLeading: AppStatusDot(color: dotColor, size: 6, glow: isReady),
+        showBack: true,
+        bordered: true,
+        backgroundColor: headerBg,
+        foregroundColor: surfaceFg,
+        actions: [
+          if (isReady)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Center(
+                child: Semantics(
+                  button: true,
+                  label: 'session.openSftp'.tr,
+                  child: Material(
+                    color: (lightSurface ? t.primary : t.sky)
+                        .withValues(alpha: 0.14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: (lightSurface ? t.primary : t.sky)
+                            .withValues(alpha: 0.30),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: c.openSftp,
+                      child: SizedBox(
+                        height: 30,
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: (lightSurface ? t.primary : t.sky)
-                                .withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: (lightSurface ? t.primary : t.sky)
-                                  .withValues(alpha: 0.30),
-                            ),
-                          ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -161,124 +241,157 @@ class TerminalPage extends StatelessWidget {
                     ),
                   ),
                 ),
-              AppIconButton(
-                icon: AppIcons.keyboard,
-                color: surfaceFg,
-                tooltip: 'session.focusKeyboard'.tr,
-                onPressed: c.focusTerminal,
               ),
-              Builder(
-                builder: (menuContext) => AppIconButton(
-                  icon: AppIcons.ellipsisVertical,
-                  color: surfaceFg,
-                  onPressed: () => _showMenu(menuContext, c),
-                ),
-              ),
-            ],
+            ),
+          AppIconButton(
+            icon: AppIcons.keyboard,
+            size: 38,
+            iconSize: 18,
+            color: surfaceFg,
+            tooltip: 'session.focusKeyboard'.tr,
+            onPressed: c.focusTerminal,
           ),
-          body: Column(
-            children: [
-              if (c.bannerVisible.value)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: t.destructive.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: t.destructive.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      AppIcon(
-                        AppIcons.wifiOff,
-                        size: AppIconSize.sm,
-                        color: t.destructive,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          'session.disconnectedBanner'.tr,
-                          style: TextStyle(
-                            fontSize: AppFontSize.secondary,
-                            fontWeight: FontWeight.w500,
-                            color: t.destructive,
-                          ),
-                        ),
-                      ),
-                      AppButton(
-                        label: 'session.reconnect'.tr,
-                        size: AppButtonSize.sm,
-                        variant: AppButtonVariant.danger,
-                        onPressed: c.reconnect,
-                      ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // xterm fork 内部选择工具条用 material_ui 控件：
-                    // 供一套跟随终端面的 material_ui Theme（默认深；浅色方案随方案）。
-                    mui.Theme(
-                      data: mui.ThemeData(
-                        brightness: lightSurface
-                            ? Brightness.light
-                            : Brightness.dark,
-                        colorScheme: lightSurface
-                            ? mui.ColorScheme.light(
-                                primary: t.primary,
-                                surface: surfaceBg,
-                                onSurface: surfaceFg,
-                              )
-                            : mui.ColorScheme.dark(
-                                primary: t.primary,
-                                surface: surfaceBg,
-                                onSurface: surfaceFg,
-                              ),
-                      ),
-                      child: TerminalView(
-                        c.terminal,
-                        theme: buildTerminalTheme(t, scheme: scheme),
-                        textStyle: TerminalStyle(
-                          fontSize: c.settings.terminalFontSize.value,
-                          height: 18 / 13, // 行高 18pt @ 13pt（§7.3）
-                          fontFamily: 'JetBrains Mono',
-                          // 桌面端 CJK 回退（宋体点阵不平滑）；移动端 null
-                          // 走 xterm 默认表。见 SystemFonts。
-                          fontFamilyFallback:
-                              SystemFonts.terminalFallback ??
-                              const TerminalStyle().fontFamilyFallback,
-                        ),
-                        focusNode: c.focusNode,
-                        padding: const EdgeInsets.all(AppSpacing.sm),
-                        keyboardType: TextInputType.visiblePassword,
-                        enableSuggestions: false,
-                        deleteDetection: true,
-                      ),
-                    ),
-                    _StateOverlay(controller: c),
-                  ],
+          Builder(
+            builder: (menuContext) => AppIconButton(
+              icon: AppIcons.ellipsisVertical,
+              size: 38,
+              iconSize: 18,
+              color: surfaceFg,
+              onPressed: () => onMenu(menuContext),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _DisconnectBanner extends StatelessWidget {
+  const _DisconnectBanner({required this.controller});
+
+  final TerminalController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final t = context.tokens;
+    return Obx(() {
+      if (!c.bannerVisible.value) return const SizedBox.shrink();
+      return Container(
+        margin: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: t.destructive.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: t.destructive.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            AppIcon(AppIcons.wifiOff, size: AppIconSize.sm, color: t.destructive),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'session.disconnectedBanner'.tr,
+                style: TextStyle(
+                  fontSize: AppFontSize.secondary,
+                  fontWeight: FontWeight.w500,
+                  color: t.destructive,
                 ),
               ),
-            ],
-          ),
-          bottomNavigationBar: keyboardUp
-              ? KeyBar(
-                  controller: c.keyBar,
-                  onSend: c.sendKey,
-                  onPaste: c.paste,
-                  onCollapse: c.collapseKeyboard,
-                )
-              : null,
+            ),
+            AppButton(
+              label: 'session.reconnect'.tr,
+              size: AppButtonSize.sm,
+              variant: AppButtonVariant.danger,
+              onPressed: c.reconnect,
+            ),
+          ],
         ),
       );
     });
+  }
+}
+
+class _TerminalCanvas extends StatelessWidget {
+  const _TerminalCanvas({
+    required this.controller,
+    required this.surfaceBg,
+    required this.surfaceFg,
+    required this.lightSurface,
+  });
+
+  final TerminalController controller;
+  final Color surfaceBg;
+  final Color surfaceFg;
+  final bool lightSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final t = context.tokens;
+    return Obx(() {
+      final fontSize = c.settings.terminalFontSize.value;
+      final scheme = c.scheme;
+      return RepaintBoundary(
+        child: mui.Theme(
+          data: mui.ThemeData(
+            brightness: lightSurface ? Brightness.light : Brightness.dark,
+            colorScheme: lightSurface
+                ? mui.ColorScheme.light(
+                    primary: t.primary,
+                    surface: surfaceBg,
+                    onSurface: surfaceFg,
+                  )
+                : mui.ColorScheme.dark(
+                    primary: t.primary,
+                    surface: surfaceBg,
+                    onSurface: surfaceFg,
+                  ),
+          ),
+          child: TerminalView(
+            c.terminal,
+            theme: buildTerminalTheme(t, scheme: scheme),
+            textStyle: TerminalStyle(
+              fontSize: fontSize,
+              height: 18 / 13, // 行高 18pt @ 13pt（§7.3）
+              fontFamily: 'JetBrains Mono',
+              fontFamilyFallback:
+                  SystemFonts.terminalFallback ??
+                  const TerminalStyle().fontFamilyFallback,
+            ),
+            focusNode: c.focusNode,
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            keyboardType: TextInputType.visiblePassword,
+            enableSuggestions: false,
+            deleteDetection: true,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// 键盘高度隔离层：仅键盘弹起态渲染扩展键栏，动画过程不触动终端画布重建。
+class _TerminalKeyBar extends StatelessWidget {
+  const _TerminalKeyBar({required this.controller});
+
+  final TerminalController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (!keyboardUp) return const SizedBox.shrink();
+    return RepaintBoundary(
+      child: KeyBar(
+        controller: controller.keyBar,
+        onSend: controller.sendKey,
+        onPaste: controller.paste,
+        onCollapse: controller.collapseKeyboard,
+      ),
+    );
   }
 }
 
@@ -292,11 +405,7 @@ class _StateOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     final t = context.tokens;
-    // 终端面文字色随生效配色（父级 Obx 订阅配色变更后会重建本组件）。
     final surfaceFg = c.scheme?.foreground ?? t.terminalFg;
-    // 独立 Obx：认证失败更新时 state 不变（auth→auth），父级 Obx
-    // 只读 state 不会重建；auth 分支经 showAuthCard 订阅挑战值，
-    // 失败文案才及时渲染（M0 认证走查发现）。
     return Obx(() {
       final state = c.entry.state.value;
       switch (state) {
@@ -378,7 +487,7 @@ class _CenterMessage extends StatelessWidget {
   }
 }
 
-/// 认证卡片：终端区域内居中卡片，非全屏弹窗（§5.3）。
+/// 认证卡片：终端区域内居中卡片，非全屏弹窗（§5.3 / V2 §3.3）。
 class _AuthCard extends StatelessWidget {
   const _AuthCard({required this.controller});
 
@@ -398,6 +507,7 @@ class _AuthCard extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: AppSurface(
+            radius: 22,
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,

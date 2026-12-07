@@ -309,6 +309,34 @@ class AppTokens extends ThemeExtension<AppTokens> {
   static AppTokens of(BuildContext context) =>
       Theme.of(context).extension<AppTokens>() ?? AppTokens.light;
 
+  /// V2 衍生语义辅助色（不改动既有静态 token 契约）。
+  bool get isDark => background.computeLuminance() < 0.5;
+
+  /// V2 主实心按钮色（深色 #2563EB、浅色 #1D5FD6，玻璃体系沿用 primary）。
+  Color get primarySolid =>
+      primary == const Color(0xFF3B82F6) ? const Color(0xFF2563EB) : primary;
+
+  /// V2 卡片内部分隔微细线（深色 5% 白 / 浅色 6% 深墨，比外框更轻）。
+  Color get dividerHairline =>
+      isDark ? const Color(0x0DFFFFFF) : const Color(0x0F0F172A);
+
+  /// V2 浅色陶瓷卡轻微层次投影（深色无投影，靠 1px 描边建立层次）。
+  List<BoxShadow>? get cardShadow => isDark
+      ? null
+      : const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ];
+
+  Color get primaryRing => primary.withValues(alpha: isDark ? 0.34 : 0.28);
+  Color get tealSoft => teal.withValues(alpha: isDark ? 0.14 : 0.12);
+  Color get coralSoft => coral.withValues(alpha: isDark ? 0.16 : 0.14);
+  Color get skySoft => sky.withValues(alpha: isDark ? 0.15 : 0.13);
+  Color get magentaSoft => magenta.withValues(alpha: isDark ? 0.16 : 0.13);
+
   @override
   AppTokens copyWith({
     Color? background,

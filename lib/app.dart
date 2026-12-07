@@ -19,10 +19,13 @@ import 'ui/theme.dart';
 class WinSshApp extends StatelessWidget {
   const WinSshApp({super.key});
 
+  static final List<GetPage<dynamic>> _pages = rootPages();
+  static final GlassThemeData _glassTheme = buildGlassTheme();
+
   @override
   Widget build(BuildContext context) {
     return LiquidGlassWidgets.wrap(
-      theme: buildGlassTheme(),
+      theme: _glassTheme,
       // 玻璃明暗跟随 App 主题（GetMaterialApp themeMode），而非仅 OS。
       brightnessResolver: Theme.maybeBrightnessOf,
       child: Obx(() {
@@ -45,7 +48,7 @@ class WinSshApp extends StatelessWidget {
             mui.GlobalMaterialLocalizations.delegate,
           ],
           initialRoute: Routes.root,
-          getPages: rootPages(),
+          getPages: _pages,
           defaultTransition: Transition.cupertino,
           popGesture: true,
           // 系统字体兜底：GlassScaffold / 弹层为 Cupertino 基座，无 Material

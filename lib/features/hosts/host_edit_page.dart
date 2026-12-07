@@ -10,15 +10,15 @@ import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
 import '../../ui/icon.dart';
-import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
+import '../../ui/list_item.dart';
 import '../../ui/page.dart';
 import '../../ui/segmented.dart';
-import '../../ui/select.dart';
+import '../../ui/sheet.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
-/// 主机编辑器（§5.2）：校验内联、认证三分支、私钥导入、删除二次确认。
+/// 主机编辑器（§5.2 / V2 §2.3）：校验内联、内嵌细线分组表单卡、私钥导入、删除二次确认。
 class HostEditController extends GetxController {
   final nameCtrl = TextEditingController();
   final hostCtrl = TextEditingController();
@@ -154,15 +154,12 @@ class HostEditController extends GetxController {
     );
     if (name == null) return;
     final group = await _hostsApi.createGroup(name);
-    // 刷新 HostsController 的分组列表，让选择器立即看到新分组。
     await Get.find<HostsController>().load();
     selectedGroupId.value = group.id;
   }
 
   Future<void> save(BuildContext context) async {
     if (!validate()) return;
-    // 先捕获页面所在嵌套栈的 Navigator，异步落库后原栈 pop（Get.back()
-    // 默认根栈会落空）。
     final nav = Navigator.maybeOf(context);
     saving.value = true;
     try {
@@ -227,32 +224,153 @@ class HostEditPage extends StatelessWidget {
   Widget _sectionLabel(BuildContext context, String label) {
     final t = context.tokens;
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.xs,
-        bottom: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.only(left: 4, bottom: 7, top: 4),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: t.mutedForeground,
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
         ),
       ),
     );
   }
 
-  Widget _sectionCard(BuildContext context, List<Widget> children) {
+  Widget _formCard(BuildContext context, List<Widget> rows) {
     final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: t.card,
+    final kids = <Widget>[];
+    for (var i = 0; i < rows.length; i++) {
+      kids.add(rows[i]);
+      if (i < rows.length - 1) {
+        kids.add(Divider(height: 1, color: t.dividerHairline));
+      }
+    }
+    final card = Material(
+      color: t.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: t.border),
+        side: BorderSide(color: t.border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: kids,
+      ),
+    );
+    final shadows = t.cardShadow;
+    if (shadows == null) return card;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: shadows,
+      ),
+      child: card,
+    );
+  }
+
+  Widget _formRow(Widget child, {EdgeInsetsGeometry? padding}) => Padding(
+    padding:
+        padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    child: child,
+  );
+
+  void _pickGroup(BuildContext context, HostEditController c) {
+    final groups = Get.find<HostsController>().groups;
+    final t = context.tokens;
+    showAppSheet<void>(
+      context,
+      title: 'edit.group'.tr,
+      leadingIcon: AppIcons.folder,
+      leadingIconColor: t.coral,
+      child: Builder(
+        builder: (sheetCtx) => ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final g in groups)
+                AppListItem(
+                  leading: AppIcon(AppIcons.folder, size: 17, color: t.coral),
+                  title: g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name,
+                  selected: c.selectedGroupId.value == g.id,
+                  trailing: c.selectedGroupId.value == g.id
+                      ? AppIcon(AppIcons.check, size: 16, color: t.primary)
+                      : null,
+                  onTap: () {
+                    c.selectedGroupId.value = g.id;
+                    Navigator.of(sheetCtx).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _pickKey(BuildContext context, HostEditController c) {
+    final t = context.tokens;
+    showAppSheet<void>(
+      context,
+      title: 'edit.key'.tr,
+      leadingIcon: AppIcons.key,
+      leadingIconColor: t.teal,
+      child: Builder(
+        builder: (sheetCtx) => ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: c.credentials.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'edit.keyHint'.tr,
+                        style: TextStyle(color: t.mutedForeground),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      AppButton(
+                        label: 'edit.importKey'.tr,
+                        icon: AppIcons.upload,
+                        size: AppButtonSize.sm,
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          c.importKey();
+                        },
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final cred in c.credentials)
+                      AppListItem(
+                        leading: AppIcon(
+                          AppIcons.key,
+                          size: 17,
+                          color: t.teal,
+                        ),
+                        title: cred.name,
+                        subtitle:
+                            '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
+                        selected: c.selectedKeyId.value == cred.id,
+                        trailing: c.selectedKeyId.value == cred.id
+                            ? AppIcon(
+                                AppIcons.check,
+                                size: 16,
+                                color: t.primary,
+                              )
+                            : null,
+                        onTap: () {
+                          c.selectedKeyId.value = cred.id;
+                          Navigator.of(sheetCtx).pop();
+                        },
+                      ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -264,200 +382,393 @@ class HostEditPage extends StatelessWidget {
     return AppPage(
       title: c.original != null ? 'edit.titleEdit'.tr : 'edit.titleNew'.tr,
       showBack: true,
+      centerTitle: true,
+      bordered: true,
       actions: [
-        Obx(
-          () => AppButton(
-            label: 'edit.save'.tr,
-            size: AppButtonSize.sm,
-            loading: c.saving.value,
-            onPressed: () => c.save(context),
+        Center(
+          child: Obx(
+            () => AppButton(
+              label: 'edit.save'.tr,
+              size: AppButtonSize.sm,
+              pill: true,
+              loading: c.saving.value,
+              onPressed: () => c.save(context),
+            ),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: AppSpacing.xs),
       ],
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
         children: [
           _sectionLabel(context, 'edit.sectionBasic'.tr),
-          _sectionCard(context, [
-            AppTextField(
-              controller: c.nameCtrl,
-              label: 'edit.name'.tr,
-              hint: 'edit.nameHint'.tr,
+          _formCard(context, [
+            _formRow(
+              AppTextField(
+                controller: c.nameCtrl,
+                label: 'edit.name'.tr,
+                hint: 'edit.nameHint'.tr,
+                borderless: true,
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Obx(() {
-              final groups = Get.find<HostsController>().groups;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            _formRow(
+              Obx(() {
+                final groups = Get.find<HostsController>().groups;
+                final selectedId = c.selectedGroupId.value;
+                HostGroup? current;
+                for (final g in groups) {
+                  if (g.id == selectedId) {
+                    current = g;
+                    break;
+                  }
+                }
+                final groupLabel = current == null
+                    ? 'edit.groupHint'.tr
+                    : (current.name.isEmpty
+                          ? 'hosts.ungrouped'.tr
+                          : current.name);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'edit.group'.tr,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: t.mutedForeground,
+                          ),
+                        ),
+                        const Spacer(),
+                        Tooltip(
+                          message: 'edit.newGroup'.tr,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => c.createGroup(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AppIcon(
+                                    AppIcons.folderPlus,
+                                    size: 13,
+                                    color: t.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'edit.newGroup'.tr,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: t.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Material(
+                      color: t.coralSoft,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: t.coral.withValues(alpha: 0.30),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _pickGroup(context, c),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              AppIcon(
+                                AppIcons.folder,
+                                size: 15,
+                                color: t.coral,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  groupLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: t.foreground,
+                                  ),
+                                ),
+                              ),
+                              AppIcon(
+                                AppIcons.chevronDown,
+                                size: 14,
+                                color: t.mutedForeground,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          _sectionLabel(context, 'edit.sectionEndpoint'.tr),
+          _formCard(context, [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    child: AppSelect<int>(
-                      label: 'edit.group'.tr,
-                      hint: 'edit.groupHint'.tr,
-                      value: c.selectedGroupId.value,
-                      options: [
-                        for (final g in groups)
-                          AppSelectOption(
-                            value: g.id,
-                            label: g.name.isEmpty
-                                ? 'hosts.ungrouped'.tr
-                                : g.name,
-                            icon: AppIcons.folder,
-                          ),
-                      ],
-                      onChanged: (v) => c.selectedGroupId.value = v,
+                    child: _formRow(
+                      Obx(
+                        () => AppTextField(
+                          controller: c.hostCtrl,
+                          label: 'edit.host'.tr,
+                          required: true,
+                          hint: 'edit.hostHint'.tr,
+                          error: c.errors['host'],
+                          keyboardType: TextInputType.url,
+                          borderless: true,
+                          monospace: true,
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  AppField(
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: t.muted,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: t.border),
+                  VerticalDivider(width: 1, color: t.dividerHairline),
+                  SizedBox(
+                    width: 88,
+                    child: _formRow(
+                      Obx(
+                        () => AppTextField(
+                          controller: c.portCtrl,
+                          label: 'edit.port'.tr,
+                          error: c.errors['port'],
+                          keyboardType: TextInputType.number,
+                          borderless: true,
+                          monospace: true,
+                        ),
                       ),
-                      child: AppIconButton(
-                        icon: AppIcons.folderPlus,
-                        size: 46,
-                        color: t.coral,
-                        tooltip: 'edit.newGroup'.tr,
-                        onPressed: () => c.createGroup(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _formRow(
+              Obx(
+                () => AppTextField(
+                  controller: c.userCtrl,
+                  label: 'edit.user'.tr,
+                  required: true,
+                  hint: 'edit.userHint'.tr,
+                  error: c.errors['user'],
+                  borderless: true,
+                  monospace: true,
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          _sectionLabel(context, 'edit.sectionAuth'.tr),
+          _formCard(context, [
+            _formRow(
+              SizedBox(
+                width: double.infinity,
+                child: Obx(
+                  () => AppSegmentedControl<String>(
+                    value: c.authMethod.value,
+                    segments: [
+                      AppSegment(
+                        value: 'password',
+                        label: 'edit.authPassword'.tr,
                       ),
+                      AppSegment(value: 'key', label: 'edit.authKey'.tr),
+                    ],
+                    onChanged: (v) => c.authMethod.value = v,
+                  ),
+                ),
+              ),
+            ),
+            Obx(() {
+              if (c.authMethod.value != 'key') {
+                return _formRow(
+                  AppTextField(
+                    controller: c.passwordCtrl,
+                    label: 'edit.password'.tr,
+                    secure: true,
+                    borderless: true,
+                  ),
+                );
+              }
+              CredentialEntry? selected;
+              for (final cred in c.credentials) {
+                if (cred.id == c.selectedKeyId.value) {
+                  selected = cred;
+                  break;
+                }
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _formRow(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'edit.key'.tr,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: t.mutedForeground,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Material(
+                          color: t.muted,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                            side: BorderSide(
+                              color: c.errors['key'] != null
+                                  ? t.destructive
+                                  : t.border,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _pickKey(context, c),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: t.tealSoft,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: AppIcon(
+                                      AppIcons.key,
+                                      size: 16,
+                                      color: t.teal,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          selected?.name ?? 'edit.keyHint'.tr,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: selected != null
+                                                ? t.foreground
+                                                : t.mutedForeground,
+                                          ),
+                                        ),
+                                        if (selected != null) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${selected.algorithm} · ${selected.fingerprint.length > 18 ? selected.fingerprint.substring(0, 18) : selected.fingerprint}…',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: 'JetBrains Mono',
+                                              fontSize: 10.5,
+                                              color: t.mutedForeground,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  AppIcon(
+                                    AppIcons.chevronRight,
+                                    size: 15,
+                                    color: t.mutedForeground,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (c.errors['key'] != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            c.errors['key']!,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: t.destructive,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        Obx(
+                          () => AppButton(
+                            label: 'edit.importKey'.tr,
+                            icon: AppIcons.upload,
+                            variant: AppButtonVariant.secondary,
+                            size: AppButtonSize.sm,
+                            expanded: true,
+                            loading: c.importing.value,
+                            onPressed: c.importKey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: t.dividerHairline),
+                  _formRow(
+                    AppTextField(
+                      controller: c.passphraseCtrl,
+                      label: 'edit.passphrase'.tr,
+                      hint: 'edit.passphraseHint'.tr,
+                      secure: true,
+                      borderless: true,
                     ),
                   ),
                 ],
               );
             }),
           ]),
-          const SizedBox(height: AppSpacing.lg),
-          _sectionLabel(context, 'edit.sectionEndpoint'.tr),
-          _sectionCard(context, [
-            Obx(
-              () => AppTextField(
-                controller: c.hostCtrl,
-                label: 'edit.host'.tr,
-                required: true,
-                hint: 'edit.hostHint'.tr,
-                error: c.errors['host'],
-                keyboardType: TextInputType.url,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 108,
-                  child: Obx(
-                    () => AppTextField(
-                      controller: c.portCtrl,
-                      label: 'edit.port'.tr,
-                      error: c.errors['port'],
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Obx(
-                    () => AppTextField(
-                      controller: c.userCtrl,
-                      label: 'edit.user'.tr,
-                      required: true,
-                      hint: 'edit.userHint'.tr,
-                      error: c.errors['user'],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ]),
-          const SizedBox(height: AppSpacing.lg),
-          _sectionLabel(context, 'edit.sectionAuth'.tr),
-          _sectionCard(context, [
-            SizedBox(
-              width: double.infinity,
-              child: Obx(
-                () => AppSegmentedControl<String>(
-                  value: c.authMethod.value,
-                  segments: [
-                    AppSegment(value: 'password', label: 'edit.authPassword'.tr),
-                    AppSegment(value: 'key', label: 'edit.authKey'.tr),
-                  ],
-                  onChanged: (v) => c.authMethod.value = v,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Obx(() {
-              switch (c.authMethod.value) {
-                case 'key':
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppSelect<String>(
-                        label: 'edit.key'.tr,
-                        hint: 'edit.keyHint'.tr,
-                        value: c.selectedKeyId.value,
-                        error: c.errors['key'],
-                        options: [
-                          for (final cred in c.credentials)
-                            AppSelectOption(
-                              value: cred.id,
-                              label: cred.name,
-                              subtitle:
-                                  '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
-                              icon: AppIcons.key,
-                            ),
-                        ],
-                        onChanged: (v) => c.selectedKeyId.value = v,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Obx(
-                        () => AppButton(
-                          label: 'edit.importKey'.tr,
-                          icon: AppIcons.upload,
-                          variant: AppButtonVariant.secondary,
-                          size: AppButtonSize.sm,
-                          expanded: true,
-                          loading: c.importing.value,
-                          onPressed: c.importKey,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppTextField(
-                        controller: c.passphraseCtrl,
-                        label: 'edit.passphrase'.tr,
-                        hint: 'edit.passphraseHint'.tr,
-                        secure: true,
-                      ),
-                    ],
-                  );
-                default:
-                  return AppTextField(
-                    controller: c.passwordCtrl,
-                    label: 'edit.password'.tr,
-                    secure: true,
-                  );
-              }
-            }),
-          ]),
           const SizedBox(height: AppSpacing.md),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: AppIcon(
-                    AppIcons.lock,
-                    size: 13,
-                    color: t.primary,
-                  ),
+                  child: AppIcon(AppIcons.lock, size: 13, color: t.primary),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -482,7 +793,6 @@ class HostEditPage extends StatelessWidget {
               onPressed: () => c.delete(context),
             ),
           ],
-          const SizedBox(height: AppSpacing.xxl),
         ],
       ),
     );

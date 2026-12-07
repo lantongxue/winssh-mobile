@@ -86,6 +86,9 @@ class AppIcon extends StatelessWidget {
     AppIcons.grid: CupertinoIcons.square_grid_2x2,
     AppIcons.laptop: CupertinoIcons.device_laptop,
     AppIcons.history: CupertinoIcons.clock_fill,
+    AppIcons.layers: CupertinoIcons.square_stack_3d_up,
+    AppIcons.cornerUpLeft: CupertinoIcons.arrow_turn_up_left,
+    AppIcons.cloud: CupertinoIcons.cloud,
   };
 
   @override

@@ -28,12 +28,11 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 经典体系：实色 M3 卡片（16 圆角 + outlineVariant 边）。
+    // 经典体系（V2 现代极简）：16 圆角实色卡 + 1px 描边（浅色附轻柔陶瓷投影）。
     if (AppStyle.isClassic(context)) {
       final t = context.tokens;
       final r = radius < AppRadius.lg ? AppRadius.lg : radius;
-      // Material 面（非 DecoratedBox）：内部 ListTile 的 ink 可正常渲染。
-      return Material(
+      final surface = Material(
         color: color ?? t.card,
         clipBehavior: clip ? Clip.antiAlias : Clip.none,
         shape: RoundedRectangleBorder(
@@ -41,6 +40,15 @@ class AppSurface extends StatelessWidget {
           side: bordered ? BorderSide(color: t.border) : BorderSide.none,
         ),
         child: Padding(padding: padding, child: child),
+      );
+      final shadows = t.cardShadow;
+      if (shadows == null) return surface;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r),
+          boxShadow: shadows,
+        ),
+        child: surface,
       );
     }
     return GlassContainer.card(
@@ -88,7 +96,7 @@ class AppGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 经典体系：M3 分组卡（16 圆角实色面 + 内缩分隔线），标题为组外 label。
+    // 经典体系（V2 现代极简）：16 圆角实色分组卡 + 轻细内分隔线 + 浅色陶瓷投影。
     if (AppStyle.isClassic(context)) {
       final t = context.tokens;
       final kids = <Widget>[];
@@ -103,40 +111,51 @@ class AppGroup extends StatelessWidget {
             height: 1,
             indent: hasLeading ? _leadingDividerIndent : AppSpacing.lg,
             endIndent: AppSpacing.lg,
-            color: t.border,
+            color: t.dividerHairline,
           ),
         );
       }
+      final card = Material(
+        color: t.card,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: t.border),
+        ),
+        child: Column(children: kids),
+      );
+      final shadows = t.cardShadow;
       return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm,
+          vertical: 6,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (title != null)
               Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.lg,
-                  bottom: AppSpacing.xs,
-                ),
+                padding: const EdgeInsets.only(left: 4, bottom: 7, top: 4),
                 child: Text(
                   title!,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: t.mutedForeground,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ),
-            Material(
-              color: t.card,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                side: BorderSide(color: t.border),
-              ),
-              child: Column(children: kids),
-            ),
+            if (shadows != null)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  boxShadow: shadows,
+                ),
+                child: card,
+              )
+            else
+              card,
           ],
         ),
       );

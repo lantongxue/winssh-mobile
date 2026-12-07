@@ -8,11 +8,12 @@ import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
+import '../../ui/style.dart';
 import '../../ui/tokens.dart';
 import 'host_actions.dart';
 import 'host_browser.dart';
 
-/// 主机列表（V2 现代化视图）：分组圆角卡片 + 活跃会话快捷回切 + 一键 SFTP 入口。
+/// 主机列表（V2 现代化视图）：总数胶囊 + 紧凑左标搜索井 + 分组圆角卡片 + 活跃会话快捷回切。
 class HostsPage extends StatelessWidget {
   const HostsPage({super.key});
 
@@ -24,41 +25,69 @@ class HostsPage extends StatelessWidget {
     return AppPage(
       title: 'hosts.title'.tr,
       large: true,
+      titleTrailing: Obx(() {
+        final count = hosts.hosts.length;
+        if (count == 0) return const SizedBox.shrink();
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: t.muted,
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            border: Border.all(color: t.border),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: t.mutedForeground,
+              height: 1.15,
+            ),
+          ),
+        );
+      }),
       actions: [
         AppIconButton(
           icon: AppIcons.folderPlus,
+          subtle: true,
           tooltip: 'edit.newGroup'.tr,
           onPressed: () => showCreateGroupDialog(context),
         ),
+        const SizedBox(width: 8),
         Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.sm),
-          child: Semantics(
-            button: true,
-            label: 'hosts.add'.tr,
-            child: Tooltip(
-              message: 'hosts.add'.tr,
-              child: GestureDetector(
-                onTap: () => shell.openHostEdit(),
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: t.primary,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.primary.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+          padding: const EdgeInsets.only(right: AppSpacing.xs),
+          child: Center(
+            child: Semantics(
+              button: true,
+              label: 'hosts.add'.tr,
+              child: Tooltip(
+                message: 'hosts.add'.tr,
+                child: Builder(
+                  builder: (ctx) {
+                    final classic = AppStyle.isClassic(ctx);
+                    final btnSize = classic ? 34.0 : 36.0;
+                    final radius = classic ? 10.0 : 18.0;
+                    return Material(
+                      color: t.primarySolid,
+                      borderRadius: BorderRadius.circular(radius),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => shell.openHostEdit(),
+                        child: SizedBox(
+                          width: btnSize,
+                          height: btnSize,
+                          child: Center(
+                            child: AppIcon(
+                              AppIcons.plus,
+                              size: 18,
+                              color: t.primaryForeground,
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: AppIcon(
-                    AppIcons.plus,
-                    size: AppIconSize.md,
-                    color: t.primaryForeground,
-                  ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -70,21 +99,19 @@ class HostsPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.xs,
+              2,
               AppSpacing.lg,
-              AppSpacing.sm,
+              10,
             ),
             child: AppTextField(
               hint: 'hosts.searchHint'.tr,
-              onChanged: (v) => hosts.query.value = v,
-              suffix: Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: AppIcon(
-                  AppIcons.search,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+              dense: true,
+              prefix: AppIcon(
+                AppIcons.search,
+                size: 15,
+                color: t.mutedForeground,
               ),
+              onChanged: (v) => hosts.query.value = v,
             ),
           ),
           const Expanded(child: HostBrowser()),

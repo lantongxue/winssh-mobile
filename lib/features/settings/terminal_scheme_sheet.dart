@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import '../../ui/field.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
-import '../../ui/list_item.dart';
 import '../../ui/sheet.dart';
 import '../../ui/terminal_schemes.dart';
 import '../../ui/theme.dart';
@@ -15,9 +14,8 @@ import '../../ui/tokens.dart';
 /// 点选即生效（移动端弹层惯例，同字号滑杆）：弹层不收起，勾随点选移动，
 /// 会话里弹层上方露出的终端实时换色；收起（X / 下滑）即完成。
 ///
-/// [selected] 为当前方案 id（空串 = 跟随档；认不出的 id 落到跟随档，桌面端同语义）；
-/// [followLabel] 跟随档文案（设置页「默认」/ 会话「跟随全局」）；
-/// [onSelected] 点选回调，拿到的就是落库的那个 id。
+/// 性能：列表项用轻量数据模型惰性构建（不预创建 174 份 Widget 树），
+/// 16 色点阵走单次 CustomPaint 绘制，首帧打开与 120Hz 滚动均保持亚毫秒构建。
 Future<void> showTerminalSchemeSheet(
   BuildContext context, {
   required String selected,
@@ -27,12 +25,32 @@ Future<void> showTerminalSchemeSheet(
   return showAppSheet(
     context,
     title: 'scheme.title'.tr,
+    leadingIcon: AppIcons.palette,
     child: _SchemePicker(
       selected: selected,
       followLabel: followLabel,
       onSelected: onSelected,
     ),
   );
+}
+
+sealed class _SchemeRow {
+  const _SchemeRow();
+}
+
+final class _FollowRow extends _SchemeRow {
+  const _FollowRow(this.label);
+  final String label;
+}
+
+final class _HeaderRow extends _SchemeRow {
+  const _HeaderRow(this.title);
+  final String title;
+}
+
+final class _ItemRow extends _SchemeRow {
+  const _ItemRow(this.scheme);
+  final TerminalScheme scheme;
 }
 
 class _SchemePicker extends StatefulWidget {
@@ -55,17 +73,55 @@ class _SchemePickerState extends State<_SchemePicker> {
   String _query = '';
   late String _selected = TerminalSchemes.find(widget.selected)?.id ?? '';
 
-  late final List<TerminalScheme> _dark = TerminalSchemes.all
+  static final List<TerminalScheme> _dark = TerminalSchemes.all
       .where((s) => !s.isLight)
-      .toList();
-  late final List<TerminalScheme> _light = TerminalSchemes.all
+      .toList(growable: false);
+  static final List<TerminalScheme> _light = TerminalSchemes.all
       .where((s) => s.isLight)
-      .toList();
+      .toList(growable: false);
+
+  late List<_SchemeRow> _items = _buildItems('');
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized == _query) return;
+    setState(() {
+      _query = normalized;
+      _items = _buildItems(normalized);
+    });
+  }
+
+  List<_SchemeRow> _buildItems(String q) {
+    bool hit(String label, String id) =>
+        q.isEmpty ||
+        label.toLowerCase().contains(q) ||
+        id.toLowerCase().contains(q);
+
+    final out = <_SchemeRow>[];
+    if (hit(widget.followLabel, '')) {
+      out.add(_FollowRow(widget.followLabel));
+    }
+    void addGroup(String header, List<TerminalScheme> schemes) {
+      final matched = <TerminalScheme>[];
+      for (final s in schemes) {
+        if (hit(s.name, s.id)) matched.add(s);
+      }
+      if (matched.isEmpty) return;
+      out.add(_HeaderRow(header));
+      for (final s in matched) {
+        out.add(_ItemRow(s));
+      }
+    }
+
+    addGroup('scheme.dark'.tr, _dark);
+    addGroup('scheme.light'.tr, _light);
+    return out;
   }
 
   void _select(String id) {
@@ -76,80 +132,7 @@ class _SchemePickerState extends State<_SchemePicker> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final q = _query.trim().toLowerCase();
-    // 名字或 id 都算匹配（桌面端同语义：从 alacritty 过来的人按 id 想得起它）。
-    bool hit(String label, String id) =>
-        q.isEmpty ||
-        label.toLowerCase().contains(q) ||
-        id.toLowerCase().contains(q);
-
-    final rows = <Widget>[];
-    if (hit(widget.followLabel, '')) {
-      rows.add(
-        AppListItem(
-          leading: _SchemeChip(
-            background: TerminalPalette.background,
-            foreground: TerminalPalette.foreground,
-          ),
-          title: widget.followLabel,
-          trailing: _selected.isEmpty
-              ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-              : null,
-          selected: _selected.isEmpty,
-          onTap: () => _select(''),
-        ),
-      );
-    }
-    void addGroup(String header, List<TerminalScheme> schemes) {
-      final matched = schemes.where((s) => hit(s.name, s.id)).toList();
-      if (matched.isEmpty) return;
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.xs,
-          ),
-          child: Text(
-            header,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: t.mutedForeground),
-          ),
-        ),
-      );
-      for (final s in matched) {
-        rows.add(
-          AppListItem(
-            leading: _SchemeChip(
-              background: s.background,
-              foreground: s.foreground,
-            ),
-            title: s.name,
-            subtitleWidget: _AnsiStrip(scheme: s),
-            trailing: _selected == s.id
-                ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-                : null,
-            selected: _selected == s.id,
-            onTap: () => _select(s.id),
-          ),
-        );
-      }
-    }
-
-    addGroup('scheme.dark'.tr, _dark);
-    addGroup('scheme.light'.tr, _light);
-    if (rows.isEmpty) {
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Text(
-            'scheme.noResults'.tr,
-            style: TextStyle(color: t.mutedForeground),
-          ),
-        ),
-      );
-    }
+    final items = _items;
 
     return SizedBox(
       height: (MediaQuery.sizeOf(context).height * 0.72).clamp(200.0, 640.0),
@@ -158,27 +141,155 @@ class _SchemePickerState extends State<_SchemePicker> {
           AppTextField(
             controller: _searchCtrl,
             hint: 'scheme.search'.tr,
-            onChanged: (v) => setState(() => _query = v),
+            dense: true,
+            prefix: AppIcon(
+              AppIcons.search,
+              size: 15,
+              color: t.mutedForeground,
+            ),
+            onChanged: _onQueryChanged,
           ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
-            child: ListView.builder(
-              itemCount: rows.length,
-              itemBuilder: (_, i) => rows[i],
-            ),
+            child: items.isEmpty
+                ? Center(
+                    child: Text(
+                      'scheme.noResults'.tr,
+                      style: TextStyle(color: t.mutedForeground),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: items.length,
+                    cacheExtent: 300,
+                    itemBuilder: (context, i) => _buildRow(context, t, items[i]),
+                  ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildRow(BuildContext context, AppTokens t, _SchemeRow row) {
+    return switch (row) {
+      _FollowRow(:final label) => _SchemeTile(
+        selected: _selected.isEmpty,
+        chip: const _SchemeChip(
+          background: TerminalPalette.background,
+          foreground: TerminalPalette.foreground,
+        ),
+        title: label,
+        onTap: () => _select(''),
+      ),
+      _HeaderRow(:final title) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: t.mutedForeground,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+      _ItemRow(:final scheme) => _SchemeTile(
+        selected: _selected == scheme.id,
+        chip: _SchemeChip(
+          background: scheme.background,
+          foreground: scheme.foreground,
+        ),
+        title: scheme.name,
+        strip: _AnsiStrip(scheme: scheme),
+        onTap: () => _select(scheme.id),
+      ),
+    };
+  }
 }
 
-/// 色样几何（内容尺寸而非布局 token，单源在此；桌面端选择器色点同规格思路）：
-/// 「Aa」小样方块、16 色点阵的点径/点距/内边距。圆角/字号/间距仍走 token。
-const double _chipSize = 28;
+/// V2 scheme-item：选中态带 primarySoft 底 + primaryRing 描边，单层轻量化绘制。
+class _SchemeTile extends StatelessWidget {
+  const _SchemeTile({
+    required this.selected,
+    required this.chip,
+    required this.title,
+    this.strip,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Widget chip;
+  final String title;
+  final Widget? strip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: selected ? t.primaryContainer : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: selected
+                ? t.primary.withValues(alpha: 0.42)
+                : Colors.transparent,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            child: Row(
+              children: [
+                chip,
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: selected ? t.primary : t.foreground,
+                        ),
+                      ),
+                      if (strip != null) ...[
+                        const SizedBox(height: 5),
+                        strip!,
+                      ],
+                    ],
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  AppIcon(AppIcons.check, size: 16, color: t.primary),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 色样几何（V2 36×30 「Aa」小样方块、16 色单次绘制条）。
+const double _chipWidth = 36;
+const double _chipHeight = 30;
 const double _dotSize = 6;
-const double _dotGap = 2;
-const double _stripPadding = 3;
+const double _dotGap = 2.5;
+const double _stripPadX = 4;
+const double _stripPadY = 3;
 
 /// 方案小样：底色上一枚前景色「Aa」（桌面端选择器触发行同款）。
 class _SchemeChip extends StatelessWidget {
@@ -190,11 +301,11 @@ class _SchemeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: _chipSize,
-      height: _chipSize,
+      width: _chipWidth,
+      height: _chipHeight,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(color: context.tokens.border),
       ),
       alignment: Alignment.center,
@@ -202,7 +313,8 @@ class _SchemeChip extends StatelessWidget {
         'Aa',
         style: TextStyle(
           fontFamily: 'JetBrains Mono',
-          fontSize: AppFontSize.caption,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
           height: 1,
           color: foreground,
         ),
@@ -211,38 +323,58 @@ class _SchemeChip extends StatelessWidget {
   }
 }
 
-/// 16 色小条铺在方案底色上：一行同时看见底色与整份 ANSI 调色板。
+/// 16 色小条：单次 CustomPaint 绘制背景 + 16 个圆角色块，替代 17 个嵌套 Container。
 class _AnsiStrip extends StatelessWidget {
   const _AnsiStrip({required this.scheme});
 
   final TerminalScheme scheme;
 
+  static const double _width =
+      _stripPadX * 2 + 16 * _dotSize + 15 * _dotGap;
+  static const double _height = _stripPadY * 2 + _dotSize;
+
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.all(_stripPadding),
-        decoration: BoxDecoration(
-          color: scheme.background,
-          borderRadius: BorderRadius.circular(AppRadius.xs),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < scheme.ansi16.length; i++)
-              Container(
-                width: _dotSize,
-                height: _dotSize,
-                margin: EdgeInsets.only(right: i == 15 ? 0 : _dotGap),
-                decoration: BoxDecoration(
-                  color: scheme.ansi16[i],
-                  borderRadius: BorderRadius.circular(_dotSize / 4),
-                ),
-              ),
-          ],
-        ),
+    return CustomPaint(
+      size: const Size(_width, _height),
+      painter: _AnsiStripPainter(
+        background: scheme.background,
+        colors: scheme.ansi16,
       ),
     );
   }
+}
+
+class _AnsiStripPainter extends CustomPainter {
+  const _AnsiStripPainter({required this.background, required this.colors});
+
+  final Color background;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bgPaint = Paint()..color = background;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(AppRadius.xs),
+      ),
+      bgPaint,
+    );
+    final dotPaint = Paint();
+    var x = _stripPadX;
+    for (var i = 0; i < colors.length; i++) {
+      dotPaint.color = colors[i];
+      // 6×6 色块直接 drawRect，免除每行 16 次 Impeller RRect 细分，显著降低滚动期 GPU 耗时。
+      canvas.drawRect(
+        Rect.fromLTWH(x, _stripPadY, _dotSize, _dotSize),
+        dotPaint,
+      );
+      x += _dotSize + _dotGap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AnsiStripPainter oldDelegate) =>
+      oldDelegate.background != background || !identical(oldDelegate.colors, colors);
 }

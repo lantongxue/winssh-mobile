@@ -28,6 +28,11 @@ class SessionEntry {
   /// V2 会话中心迷你预览：剥离 ANSI 转义后的最近 2 行非空终端输出。
   final recentLines = <String>[].obs;
 
+  /// 节流预览更新：高频终端输出期间限制至 4Hz，避免离屏会话页频繁重建。
+  Timer? _previewTimer;
+  final StringBuffer _previewPending = StringBuffer();
+  DateTime _lastPreviewFlush = DateTime.fromMillisecondsSinceEpoch(0);
+
   String get id => session.id;
 
   /// 终端页是否正挂着该会话：主机密钥/认证交互由终端页内联呈现；
@@ -37,6 +42,9 @@ class SessionEntry {
   final List<StreamSubscription<dynamic>> subscriptions = [];
 
   void dispose() {
+    _previewTimer?.cancel();
+    _previewTimer = null;
+    _previewPending.clear();
     for (final s in subscriptions) {
       s.cancel();
     }
@@ -156,11 +164,49 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   static final RegExp _ansiEscape = RegExp(
     r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])',
   );
+  static const Duration _previewThrottle = Duration(milliseconds: 250);
+  static const int _previewTailLimit = 512;
 
   void _appendPreview(SessionEntry entry, String chunk) {
-    final cleaned = chunk
-        .replaceAll(_ansiEscape, '')
-        .replaceAll('\r', '\n');
+    if (chunk.isEmpty) return;
+    // 仅保留尾部片段，避免大块终端输出（cat/build log）把正则拖慢。
+    if (chunk.length > _previewTailLimit) {
+      entry._previewPending.clear();
+      entry._previewPending.write(
+        chunk.substring(chunk.length - _previewTailLimit),
+      );
+    } else {
+      entry._previewPending.write(chunk);
+      if (entry._previewPending.length > _previewTailLimit * 2) {
+        final s = entry._previewPending.toString();
+        entry._previewPending
+          ..clear()
+          ..write(s.substring(s.length - _previewTailLimit));
+      }
+    }
+    final now = DateTime.now();
+    final elapsed = now.difference(entry._lastPreviewFlush);
+    if (elapsed >= _previewThrottle) {
+      entry._previewTimer?.cancel();
+      entry._previewTimer = null;
+      _flushPreview(entry, now);
+    } else {
+      entry._previewTimer ??= Timer(
+        _previewThrottle - elapsed,
+        () {
+          entry._previewTimer = null;
+          _flushPreview(entry, DateTime.now());
+        },
+      );
+    }
+  }
+
+  void _flushPreview(SessionEntry entry, DateTime now) {
+    entry._lastPreviewFlush = now;
+    if (entry._previewPending.isEmpty) return;
+    final raw = entry._previewPending.toString();
+    entry._previewPending.clear();
+    final cleaned = raw.replaceAll(_ansiEscape, '').replaceAll('\r', '\n');
     final lines = cleaned
         .split('\n')
         .map((l) => l.trim())

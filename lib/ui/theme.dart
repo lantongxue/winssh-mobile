@@ -61,10 +61,14 @@ abstract final class SystemFonts {
   };
 }
 
-/// Liquid Glass 全局主题：完全采用库默认光学（`GlassThemeData()` = ios27）。
+/// Liquid Glass 全局主题：采用库默认光学（ios27）+ `GlassQuality.standard`
+/// 轻量着色器管线（5–10× 快于 BackdropFilter，保障 120Hz 帧率）。
 /// 明暗两套由 wrap 的 brightnessResolver 跟随 App 主题；玻璃 accent 交
 /// Cupertino 系统蓝（CupertinoTheme.primaryColor），不再注入品牌色。
-GlassThemeData buildGlassTheme() => const GlassThemeData();
+GlassThemeData buildGlassTheme() => const GlassThemeData(
+  light: GlassThemeVariant(quality: GlassQuality.standard),
+  dark: GlassThemeVariant(quality: GlassQuality.standard),
+);
 
 /// 双端同一 ThemeData：系统字体 + 体系 token（桌面端字体栈见 [SystemFonts]）。
 /// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass。

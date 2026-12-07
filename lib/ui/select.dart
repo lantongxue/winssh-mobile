@@ -56,27 +56,29 @@ class AppSelect<T> extends StatelessWidget {
     final result = await showAppSheet<T>(
       context,
       title: label ?? hint,
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          for (final o in options)
-            AppListItem(
-              leading: o.icon == null
-                  ? null
-                  : AppIcon(o.icon!, size: AppIconSize.md),
-              title: o.label,
-              subtitle: o.subtitle,
-              selected: o.value == value,
-              trailing: o.value == value
-                  ? AppIcon(
-                      AppIcons.check,
-                      size: AppIconSize.sm,
-                      color: context.tokens.primary,
-                    )
-                  : null,
-              onTap: () => Navigator.of(context).pop(o.value),
-            ),
-        ],
+      child: Builder(
+        builder: (sheetCtx) => ListView(
+          shrinkWrap: true,
+          children: [
+            for (final o in options)
+              AppListItem(
+                leading: o.icon == null
+                    ? null
+                    : AppIcon(o.icon!, size: AppIconSize.md),
+                title: o.label,
+                subtitle: o.subtitle,
+                selected: o.value == value,
+                trailing: o.value == value
+                    ? AppIcon(
+                        AppIcons.check,
+                        size: AppIconSize.sm,
+                        color: sheetCtx.tokens.primary,
+                      )
+                    : null,
+                onTap: () => Navigator.of(sheetCtx).pop(o.value),
+              ),
+          ],
+        ),
       ),
     );
     if (result != null) onChanged(result);

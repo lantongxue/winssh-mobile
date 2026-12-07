@@ -4,10 +4,12 @@ import 'package:get/get.dart';
 import '../../engine/api.dart';
 import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
+import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
@@ -60,48 +62,63 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
     return AppPage(
       title: 'knownHosts.title'.tr,
       showBack: true,
+      bordered: true,
       body: _loading
           ? const Center(child: AppSpinner())
           : _entries.isEmpty
           ? AppEmpty(icon: AppIcons.shieldCheck, title: 'knownHosts.empty'.tr)
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              itemCount: _entries.length,
-              separatorBuilder: (_, _) => const Padding(
-                padding: EdgeInsets.only(left: AppSpacing.lg),
-                child: Divider(height: 1),
-              ),
-              itemBuilder: (context, i) {
-                final e = _entries[i];
-                return AppListItem(
-                  title: '${e.hostname}:${e.port}',
-                  subtitleWidget: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${e.keyType} · ${e.fingerprint}',
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontFamily: 'JetBrains Mono',
-                          fontSize: AppFontSize.caption,
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              children: [
+                AppGroup(
+                  children: [
+                    for (final e in _entries)
+                      AppListItem(
+                        leading: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: t.tealSoft,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          alignment: Alignment.center,
+                          child: AppIcon(
+                            AppIcons.shieldCheck,
+                            size: 15,
+                            color: t.teal,
+                          ),
+                        ),
+                        title: '${e.hostname}:${e.port}',
+                        subtitleWidget: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${e.keyType} · ${e.fingerprint}',
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    fontFamily: 'JetBrains Mono',
+                                    fontSize: AppFontSize.caption,
+                                  ),
+                            ),
+                            Text(
+                              '${'knownHosts.trustedAt'.tr} ${e.createdAt}',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: t.mutedForeground),
+                            ),
+                          ],
+                        ),
+                        trailing: AppIconButton(
+                          icon: AppIcons.trash,
+                          size: 34,
+                          iconSize: AppIconSize.sm,
+                          color: t.destructive,
+                          onPressed: () => _delete(e),
                         ),
                       ),
-                      Text(
-                        '${'knownHosts.trustedAt'.tr} ${e.createdAt}',
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: t.mutedForeground),
-                      ),
-                    ],
-                  ),
-                  trailing: AppIconButton(
-                    icon: AppIcons.trash,
-                    size: 36,
-                    iconSize: AppIconSize.sm,
-                    color: t.destructive,
-                    onPressed: () => _delete(e),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ],
             ),
     );
   }

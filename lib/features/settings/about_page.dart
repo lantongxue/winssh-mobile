@@ -24,6 +24,7 @@ class AboutPage extends StatelessWidget {
     return AppPage(
       title: 'about.title'.tr,
       showBack: true,
+      bordered: true,
       body: ListView(
         // 横向留白由 AppGroup 的库默认 margin(16) 提供。
         padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -32,16 +33,21 @@ class AboutPage extends StatelessWidget {
           Center(
             child: Column(
               children: [
-                SvgPicture.asset('assets/logo.svg', width: 96, height: 96),
+                SvgPicture.asset('assets/logo.svg', width: 92, height: 92),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
                   'WinSSH',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   '${'about.version'.tr} $version',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: t.mutedForeground,
+                  ),
                 ),
               ],
             ),
@@ -50,7 +56,16 @@ class AboutPage extends StatelessWidget {
           AppGroup(
             children: [
               AppListItem(
-                leading: const AppIcon(AppIcons.fileText),
+                leading: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: t.primaryContainer,
+                    borderRadius: BorderRadius.circular(7.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIcon(AppIcons.fileText, size: 14, color: t.primary),
+                ),
                 title: 'about.licenses'.tr,
                 trailing: AppIcon(
                   AppIcons.chevronRight,
@@ -65,7 +80,16 @@ class AboutPage extends StatelessWidget {
                 ),
               ),
               AppListItem(
-                leading: const AppIcon(AppIcons.externalLink),
+                leading: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: t.skySoft,
+                    borderRadius: BorderRadius.circular(7.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIcon(AppIcons.externalLink, size: 14, color: t.sky),
+                ),
                 title: 'about.feedback'.tr,
                 subtitle: feedbackUrl,
                 onTap: () {

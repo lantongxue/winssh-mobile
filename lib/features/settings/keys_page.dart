@@ -13,6 +13,7 @@ import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/menu.dart';
 import '../../ui/page.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
@@ -87,11 +88,13 @@ class _KeysPageState extends State<KeysPage> {
   }
 
   void _menu(BuildContext context, CredentialEntry e) {
+    final t = context.tokens;
     showAppMenu(context, [
       AppMenuEntry(
         id: 'rename',
         label: 'keys.rename'.tr,
         icon: AppIcons.pencil,
+        iconColor: t.sky,
         onTap: () => _rename(e),
       ),
       AppMenuEntry(
@@ -110,9 +113,11 @@ class _KeysPageState extends State<KeysPage> {
     return AppPage(
       title: 'keys.title'.tr,
       showBack: true,
+      bordered: true,
       actions: [
         AppIconButton(
           icon: AppIcons.plus,
+          subtle: true,
           tooltip: 'keys.import'.tr,
           onPressed: _import,
         ),
@@ -127,42 +132,54 @@ class _KeysPageState extends State<KeysPage> {
               actionLabel: 'keys.import'.tr,
               onAction: _import,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              itemCount: _entries.length,
-              separatorBuilder: (_, _) => const Padding(
-                padding: EdgeInsets.only(left: AppSpacing.lg),
-                child: Divider(height: 1),
-              ),
-              itemBuilder: (context, i) {
-                final e = _entries[i];
-                return Builder(
-                  builder: (itemContext) => AppListItem(
-                    leading: AppIcon(AppIcons.key, color: t.mutedForeground),
-                    title: e.name,
-                    subtitleWidget: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          e.algorithm,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          e.fingerprint,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                fontFamily: 'JetBrains Mono',
-                                fontSize: AppFontSize.caption,
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              children: [
+                AppGroup(
+                  children: [
+                    for (final e in _entries)
+                      Builder(
+                        builder: (itemContext) => AppListItem(
+                          leading: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: t.coralSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            alignment: Alignment.center,
+                            child: AppIcon(
+                              AppIcons.key,
+                              size: 15,
+                              color: t.coral,
+                            ),
+                          ),
+                          title: e.name,
+                          subtitleWidget: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.algorithm,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
+                              Text(
+                                e.fingerprint,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      fontFamily: 'JetBrains Mono',
+                                      fontSize: AppFontSize.caption,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          onTap: () => _menu(itemContext, e),
+                          onLongPress: () => _menu(itemContext, e),
                         ),
-                      ],
-                    ),
-                    onTap: () => _menu(itemContext, e),
-                    onLongPress: () => _menu(itemContext, e),
-                  ),
-                );
-              },
+                      ),
+                  ],
+                ),
+              ],
             ),
     );
   }

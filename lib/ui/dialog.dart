@@ -13,8 +13,11 @@ import 'tokens.dart';
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
+  Widget? icon,
   required Widget content,
   List<Widget> actions = const [],
+  Color? borderColor,
+  bool equalWidthActions = false,
   bool barrierDismissible = true,
 }) {
   return showDialog<T>(
@@ -25,7 +28,17 @@ Future<T?> showAppDialog<T>(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
+          if (icon != null) ...[
+            icon,
+            const SizedBox(height: 12),
+          ],
+          Text(
+            title,
+            style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
           DefaultTextStyle(
             style: Theme.of(dialogContext).textTheme.bodySmall!,
@@ -33,25 +46,34 @@ Future<T?> showAppDialog<T>(
           ),
           if (actions.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.lg),
-            // Wrap 而非 Row：长按钮（如 Trust & continue）超宽时换行，
-            // 不溢出 320pt platter。
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: actions,
-            ),
+            if (equalWidthActions && actions.length == 2)
+              Row(
+                children: [
+                  Expanded(child: actions[0]),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: actions[1]),
+                ],
+              )
+            else
+              // Wrap 而非 Row：长按钮（如 Trust & continue）超宽时换行，
+              // 不溢出 320pt platter。
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: actions,
+              ),
           ],
         ],
       );
-      // 经典体系（V2 现代极简）：22 圆角卡片 + 1px 精致描边。
+      // 经典体系（V2 现代极简）：22 圆角卡片 + 1px 精致描边（危险态可着红边）。
       if (AppStyle.isClassic(dialogContext)) {
         final t = dialogContext.tokens;
         return Dialog(
           backgroundColor: t.surfaceContainerHigh,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: BorderSide(color: t.border),
+            side: BorderSide(color: borderColor ?? t.border),
           ),
           insetPadding: const EdgeInsets.all(AppSpacing.lg),
           child: ConstrainedBox(

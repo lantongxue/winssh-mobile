@@ -7,123 +7,157 @@ import 'icons.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/AppHeader：liquid glass 页头（GlassAppBar），返回 + 标题/副标题 + 动作，
-/// 双端同一形态。玻璃归导航层（§7.0）；终端页可传深色 background。
+/// ui/AppHeader：双体系页头（Classic 现代极简 / Glass 液态玻璃），
+/// 支持返回/自定义 leading、标题旁徽标（titleTrailing）、副标题前状态点（subtitleLeading）、
+/// 居中标题（centerTitle）与 V2 底部 1px 细分隔线（bordered）。
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({
     super.key,
     required this.title,
+    this.titleTrailing,
     this.subtitle,
+    this.subtitleLeading,
     this.actions = const [],
+    this.leading,
+    this.leadingWidth,
     this.showBack = false,
     this.large = false,
+    this.centerTitle = false,
+    this.bordered = false,
     this.backgroundColor,
     this.foregroundColor,
     this.onBack,
   });
 
   final String title;
+  final Widget? titleTrailing;
   final String? subtitle;
+  final Widget? subtitleLeading;
   final List<Widget> actions;
+  final Widget? leading;
+  final double? leadingWidth;
   final bool showBack;
   final bool large;
+  final bool centerTitle;
+  final bool bordered;
   final Color? backgroundColor;
   final Color? foregroundColor;
   final VoidCallback? onBack;
 
   @override
   Size get preferredSize =>
-      Size.fromHeight(subtitle != null ? 64 : kToolbarHeight);
+      Size.fromHeight(subtitle != null ? 60 : (large ? 52 : kToolbarHeight));
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final fg = foregroundColor ?? t.foreground;
     final textTheme = Theme.of(context).textTheme;
+    final titleText = Text(
+      title,
+      overflow: TextOverflow.ellipsis,
+      style: (large ? textTheme.headlineSmall : textTheme.titleMedium)
+          ?.copyWith(
+            color: fg,
+            fontSize: large ? 22 : 16,
+            fontWeight: large ? FontWeight.w700 : FontWeight.w600,
+            letterSpacing: large ? -0.45 : -0.2,
+          ),
+    );
+    final titleRow = titleTrailing == null
+        ? titleText
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: titleText),
+              const SizedBox(width: AppSpacing.sm),
+              titleTrailing!,
+            ],
+          );
+    final subtitleWidget = subtitle == null
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (subtitleLeading != null) ...[
+                subtitleLeading!,
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  subtitle!,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    color: foregroundColor != null
+                        ? fg.withValues(alpha: 0.72)
+                        : t.mutedForeground,
+                  ),
+                ),
+              ),
+            ],
+          );
     final titleColumn = Column(
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          centerTitle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          overflow: TextOverflow.ellipsis,
-          style: (large ? textTheme.headlineSmall : textTheme.titleMedium)
-              ?.copyWith(
-                color: fg,
-                fontWeight: large ? FontWeight.w700 : FontWeight.w600,
-                letterSpacing: large ? -0.4 : -0.2,
-              ),
-        ),
-        if (subtitle != null)
-          Text(
-            subtitle!,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.bodySmall?.copyWith(
-              color: foregroundColor != null
-                  ? fg.withValues(alpha: 0.72)
-                  : t.mutedForeground,
-            ),
-          ),
+        titleRow,
+        if (subtitleWidget != null) ...[
+          const SizedBox(height: 1),
+          subtitleWidget,
+        ],
       ],
     );
-    final leading = showBack
-        ? AppIconButton(
-            icon: AppIcons.chevronLeft,
-            color: fg,
-            tooltip: 'common.back'.tr,
-            onPressed: onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
-          )
-        : null;
-    // 经典体系：M3 实色页头（surface 底、无模糊、无 hairline）。
+    final effectiveLeading =
+        leading ??
+        (showBack
+            ? AppIconButton(
+                icon: AppIcons.chevronLeft,
+                color: fg,
+                tooltip: 'common.back'.tr,
+                // 页面都在嵌套导航栈内；pop 页面所在的最近 Navigator。
+                onPressed:
+                    onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
+              )
+            : null);
+
+    // 经典体系（V2 现代极简）：实色页头，二级页可开启底部 1px 细分隔线。
     if (AppStyle.isClassic(context)) {
       return AppBar(
-        centerTitle: false,
+        centerTitle: centerTitle,
         toolbarHeight: preferredSize.height,
         backgroundColor: backgroundColor ?? t.background,
         foregroundColor: fg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: leading,
+        automaticallyImplyLeading: false,
+        leading: effectiveLeading,
+        leadingWidth: leadingWidth,
+        titleSpacing: effectiveLeading == null ? AppSpacing.lg : 4,
         title: titleColumn,
-        actions: actions,
+        actions: actions.isEmpty
+            ? null
+            : [...actions, const SizedBox(width: AppSpacing.sm)],
+        bottom: bordered
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(height: 1, color: t.border),
+              )
+            : null,
       );
     }
+
+    // 玻璃体系：body 不滚到页头下方（extendBody:false），surfaceStyle 设为 transparent
+    // 跳过全宽 scroll-under 高斯模糊，避免滚动时额外 GPU 着色器开销。
     return GlassAppBar(
-      centerTitle: false,
+      centerTitle: centerTitle,
       toolbarHeight: preferredSize.height,
+      surfaceStyle: GlassAppBarSurfaceStyle.transparent,
       backgroundColor: backgroundColor ?? const Color(0x00000000),
       backdropTint: backgroundColor,
-      leading: showBack
-          ? AppIconButton(
-              icon: AppIcons.chevronLeft,
-              color: fg,
-              tooltip: 'common.back'.tr,
-              // 页面都在嵌套导航栈内；pop 页面所在的最近 Navigator。
-              onPressed: onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
-            )
-          : null,
-      title: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            overflow: TextOverflow.ellipsis,
-            style: (large ? textTheme.titleLarge : textTheme.titleMedium)
-                ?.copyWith(color: fg),
-          ),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: foregroundColor != null
-                    ? fg.withValues(alpha: 0.7)
-                    : t.mutedForeground,
-              ),
-            ),
-        ],
-      ),
+      leading: effectiveLeading,
+      title: titleColumn,
       actions: actions,
     );
   }

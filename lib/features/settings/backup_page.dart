@@ -153,6 +153,7 @@ class _BackupPageState extends State<BackupPage> {
     return AppPage(
       title: 'backup.title'.tr,
       showBack: true,
+      bordered: true,
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [

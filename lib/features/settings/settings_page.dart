@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 import '../../routes.dart';
@@ -11,8 +12,6 @@ import '../../ui/icon.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
-import '../../ui/segmented.dart';
-import '../../ui/select.dart';
 import '../../ui/sheet.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
@@ -21,14 +20,69 @@ import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
 import 'terminal_scheme_sheet.dart';
 
-/// 设置页（V2）：顶部桌面端 .wspbak 互通品牌横幅 + 语义色圆角图标分组列表。
+/// 设置页（V2 §5.2）：顶部桌面端 .wspbak 互通矢量品牌横幅 + 统一紧凑语义图标分组列表。
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
+  String _themeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => 'settings.followSystem'.tr,
+    ThemeMode.light => 'settings.light'.tr,
+    ThemeMode.dark => 'settings.dark'.tr,
+  };
+
+  String _styleLabel(VisualStyle style) => switch (style) {
+    VisualStyle.classic => 'settings.styleClassic'.tr,
+    VisualStyle.glass => 'settings.styleGlass'.tr,
+  };
+
+  String _keepaliveLabel(int secs) =>
+      secs <= 0 ? 'settings.keepaliveOff'.tr : '${secs}s';
+
+  void _showOptionSheet<T>(
+    BuildContext context, {
+    required String title,
+    required String icon,
+    required Color iconColor,
+    required T value,
+    required List<(T value, String label, String? subtitle)> options,
+    required ValueChanged<T> onSelected,
+  }) {
+    final t = context.tokens;
+    showAppSheet<void>(
+      context,
+      title: title,
+      leadingIcon: icon,
+      leadingIconColor: iconColor,
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final opt in options)
+              AppListItem(
+                title: opt.$2,
+                subtitle: opt.$3,
+                selected: opt.$1 == value,
+                trailing: opt.$1 == value
+                    ? AppIcon(AppIcons.check, size: 16, color: t.primary)
+                    : null,
+                onTap: () {
+                  onSelected(opt.$1);
+                  Navigator.of(sheetCtx).pop();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _fontSizeSheet(BuildContext context, SettingsController s) {
+    final t = context.tokens;
     showAppSheet(
       context,
       title: 'settings.fontSize'.tr,
+      leadingIcon: AppIcons.type,
+      leadingIconColor: t.primary,
       child: Obx(
         () => Column(
           mainAxisSize: MainAxisSize.min,
@@ -38,16 +92,16 @@ class SettingsPage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: context.tokens.previewBg,
+                color: t.previewBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: context.tokens.keycapBorder),
+                border: Border.all(color: t.keycapBorder),
               ),
               child: Text(
                 'root@prod-web-01:~# 中文样例 sample',
                 style: TextStyle(
                   fontFamily: 'JetBrains Mono',
                   fontSize: s.terminalFontSize.value,
-                  color: context.tokens.terminalFg,
+                  color: t.terminalFg,
                 ),
               ),
             ),
@@ -66,6 +120,44 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  Widget _valueTrailing(
+    BuildContext context,
+    String text, {
+    bool monospace = false,
+  }) {
+    final t = context.tokens;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 132),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: monospace ? 'JetBrains Mono' : null,
+              fontSize: monospace ? 12.5 : 13,
+              color: t.mutedForeground,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        AppIcon(
+          AppIcons.chevronRight,
+          size: AppIconSize.sm,
+          color: t.mutedForeground.withValues(alpha: 0.6),
+        ),
+      ],
+    );
+  }
+
+  Widget _chevron(AppTokens t) => AppIcon(
+    AppIcons.chevronRight,
+    size: AppIconSize.sm,
+    color: t.mutedForeground.withValues(alpha: 0.6),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = Get.find<SettingsController>();
@@ -80,11 +172,11 @@ class SettingsPage extends StatelessWidget {
           bottom: AppSpacing.xxl + DockInsetScope.of(context),
         ),
         children: [
-          // V2 顶部桌面端数据互通品牌横幅
+          // V2 §5.2 顶部桌面端数据互通矢量品牌横幅（矢量 logo.svg 替代 1024px 位图解码）
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              AppSpacing.xs,
+              2,
               AppSpacing.lg,
               AppSpacing.sm,
             ),
@@ -94,31 +186,35 @@ class SettingsPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.lg),
                 onTap: () => shell.push(Routes.backup),
                 child: Ink(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        t.sky.withValues(alpha: 0.14),
-                        t.primary.withValues(alpha: 0.11),
-                        t.teal.withValues(alpha: 0.10),
+                        t.sky.withValues(alpha: t.isDark ? 0.14 : 0.12),
+                        t.primary.withValues(alpha: t.isDark ? 0.12 : 0.10),
+                        t.teal.withValues(alpha: t.isDark ? 0.10 : 0.08),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     border: Border.all(
                       color: t.primary.withValues(alpha: 0.28),
                     ),
+                    boxShadow: t.cardShadow,
                   ),
                   child: Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
-                          'assets/app-icon.png',
-                          width: 40,
-                          height: 40,
+                      Container(
+                        width: 40,
+                        height: 40,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: t.card.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: t.border),
                         ),
+                        child: SvgPicture.asset('assets/logo.svg'),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -128,11 +224,16 @@ class SettingsPage extends StatelessWidget {
                             Text(
                               'settings.syncHeroTitle'.tr,
                               style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                                  ?.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'settings.syncHeroDesc'.tr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11.5,
                                 color: t.mutedForeground,
@@ -156,54 +257,48 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.appearance'.tr,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(
-                  () => SizedBox(
-                    width: double.infinity,
-                    child: AppSegmentedControl<ThemeMode>(
-                      value: s.themeMode.value,
-                      segments: [
-                        AppSegment(
-                          value: ThemeMode.system,
-                          label: 'settings.followSystem'.tr,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.light,
-                          label: 'settings.light'.tr,
-                        ),
-                        AppSegment(
-                          value: ThemeMode.dark,
-                          label: 'settings.dark'.tr,
-                        ),
-                      ],
-                      onChanged: s.setThemeMode,
-                    ),
+              Obx(
+                () => AppListItem(
+                  leading: _SettingIcon(icon: AppIcons.moon, color: t.primary),
+                  title: 'settings.appearance'.tr,
+                  trailing: _valueTrailing(
+                    context,
+                    _themeLabel(s.themeMode.value),
+                  ),
+                  onTap: () => _showOptionSheet<ThemeMode>(
+                    context,
+                    title: 'settings.appearance'.tr,
+                    icon: AppIcons.moon,
+                    iconColor: t.primary,
+                    value: s.themeMode.value,
+                    options: [
+                      (ThemeMode.system, 'settings.followSystem'.tr, null),
+                      (ThemeMode.light, 'settings.light'.tr, null),
+                      (ThemeMode.dark, 'settings.dark'.tr, null),
+                    ],
+                    onSelected: s.setThemeMode,
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                ),
-                child: Obx(
-                  () => AppSelect<VisualStyle>(
-                    label: 'settings.visualStyle'.tr,
+              Obx(
+                () => AppListItem(
+                  leading: _SettingIcon(icon: AppIcons.layers, color: t.sky),
+                  title: 'settings.visualStyle'.tr,
+                  trailing: _valueTrailing(
+                    context,
+                    _styleLabel(SettingsController.visualStyle.value),
+                  ),
+                  onTap: () => _showOptionSheet<VisualStyle>(
+                    context,
+                    title: 'settings.visualStyle'.tr,
+                    icon: AppIcons.layers,
+                    iconColor: t.sky,
                     value: SettingsController.visualStyle.value,
                     options: [
-                      AppSelectOption(
-                        value: VisualStyle.classic,
-                        label: 'settings.styleClassic'.tr,
-                      ),
-                      AppSelectOption(
-                        value: VisualStyle.glass,
-                        label: 'settings.styleGlass'.tr,
-                      ),
+                      (VisualStyle.classic, 'settings.styleClassic'.tr, null),
+                      (VisualStyle.glass, 'settings.styleGlass'.tr, null),
                     ],
-                    onChanged: s.setVisualStyle,
+                    onSelected: s.setVisualStyle,
                   ),
                 ),
               ),
@@ -216,13 +311,10 @@ class SettingsPage extends StatelessWidget {
                 () => AppListItem(
                   leading: _SettingIcon(icon: AppIcons.type, color: t.primary),
                   title: 'settings.fontSize'.tr,
-                  trailing: Text(
+                  trailing: _valueTrailing(
+                    context,
                     '${s.terminalFontSize.value.round()}pt',
-                    style: TextStyle(
-                      fontFamily: 'JetBrains Mono',
-                      fontSize: 12.5,
-                      color: t.mutedForeground,
-                    ),
+                    monospace: true,
                   ),
                   onTap: () => _fontSizeSheet(context, s),
                 ),
@@ -235,13 +327,9 @@ class SettingsPage extends StatelessWidget {
                     color: t.teal,
                   ),
                   title: 'settings.scheme'.tr,
-                  trailing: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
-                    child: Text(
-                      scheme?.name ?? 'scheme.defaultShort'.tr,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                  trailing: _valueTrailing(
+                    context,
+                    scheme?.name ?? 'scheme.defaultShort'.tr,
                   ),
                   onTap: () => showTerminalSchemeSheet(
                     context,
@@ -251,18 +339,30 @@ class SettingsPage extends StatelessWidget {
                   ),
                 );
               }),
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(
-                  () => AppSelect<int>(
-                    label: 'settings.scrollback'.tr,
+              Obx(
+                () => AppListItem(
+                  leading: _SettingIcon(
+                    icon: AppIcons.history,
+                    color: t.sky,
+                  ),
+                  title: 'settings.scrollback'.tr,
+                  trailing: _valueTrailing(
+                    context,
+                    '${s.scrollback.value}',
+                    monospace: true,
+                  ),
+                  onTap: () => _showOptionSheet<int>(
+                    context,
+                    title: 'settings.scrollback'.tr,
+                    icon: AppIcons.history,
+                    iconColor: t.sky,
                     value: s.scrollback.value,
                     options: const [
-                      AppSelectOption(value: 500, label: '500'),
-                      AppSelectOption(value: 1000, label: '1000'),
-                      AppSelectOption(value: 5000, label: '5000'),
+                      (500, '500', null),
+                      (1000, '1000', null),
+                      (5000, '5000', null),
                     ],
-                    onChanged: s.setScrollback,
+                    onSelected: s.setScrollback,
                   ),
                 ),
               ),
@@ -281,22 +381,28 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.connection'.tr,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Obx(
-                  () => AppSelect<int>(
-                    label: 'settings.keepalive'.tr,
+              Obx(
+                () => AppListItem(
+                  leading: _SettingIcon(icon: AppIcons.wifi, color: t.teal),
+                  title: 'settings.keepalive'.tr,
+                  trailing: _valueTrailing(
+                    context,
+                    _keepaliveLabel(s.keepaliveSecs.value),
+                    monospace: s.keepaliveSecs.value > 0,
+                  ),
+                  onTap: () => _showOptionSheet<int>(
+                    context,
+                    title: 'settings.keepalive'.tr,
+                    icon: AppIcons.wifi,
+                    iconColor: t.teal,
                     value: s.keepaliveSecs.value,
                     options: [
-                      AppSelectOption(
-                        value: 0,
-                        label: 'settings.keepaliveOff'.tr,
-                      ),
-                      const AppSelectOption(value: 15, label: '15s'),
-                      const AppSelectOption(value: 30, label: '30s'),
-                      const AppSelectOption(value: 60, label: '60s'),
+                      (0, 'settings.keepaliveOff'.tr, null),
+                      (15, '15s', null),
+                      (30, '30s', null),
+                      (60, '60s', null),
                     ],
-                    onChanged: s.setKeepaliveSecs,
+                    onSelected: s.setKeepaliveSecs,
                   ),
                 ),
               ),
@@ -311,21 +417,13 @@ class SettingsPage extends StatelessWidget {
                   color: t.success,
                 ),
                 title: 'settings.knownHosts'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.knownHosts),
               ),
               AppListItem(
                 leading: _SettingIcon(icon: AppIcons.key, color: t.coral),
                 title: 'settings.keys'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.keys),
               ),
             ],
@@ -340,22 +438,14 @@ class SettingsPage extends StatelessWidget {
                 ),
                 title: 'settings.backupManage'.tr,
                 subtitle: 'settings.backupDesc'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.backup),
               ),
               AppListItem(
-                leading: _SettingIcon(icon: AppIcons.globe, color: t.sky),
+                leading: _SettingIcon(icon: AppIcons.cloud, color: t.sky),
                 title: 'settings.backupSync'.tr,
                 subtitle: 'settings.backupSyncDesc'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.backupSync),
               ),
             ],
@@ -369,11 +459,7 @@ class SettingsPage extends StatelessWidget {
                   color: t.mutedForeground,
                 ),
                 title: 'settings.downloads'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.downloads),
               ),
             ],
@@ -387,11 +473,7 @@ class SettingsPage extends StatelessWidget {
                   color: t.mutedForeground,
                 ),
                 title: 'settings.aboutWinSSH'.tr,
-                trailing: AppIcon(
-                  AppIcons.chevronRight,
-                  size: AppIconSize.sm,
-                  color: t.mutedForeground,
-                ),
+                trailing: _chevron(t),
                 onTap: () => shell.push(Routes.about),
               ),
               if (kDebugMode)
@@ -399,11 +481,7 @@ class SettingsPage extends StatelessWidget {
                   leading: _SettingIcon(icon: AppIcons.grid, color: t.magenta),
                   title: 'ui Gallery',
                   subtitle: 'debug',
-                  trailing: AppIcon(
-                    AppIcons.chevronRight,
-                    size: AppIconSize.sm,
-                    color: t.mutedForeground,
-                  ),
+                  trailing: _chevron(t),
                   onTap: () => shell.push(Routes.gallery),
                 ),
             ],
@@ -414,7 +492,7 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// V2 设置行语义色圆角图标徽标（28×28）。
+/// V2 设置行语义色圆角图标徽标（26×26）。
 class _SettingIcon extends StatelessWidget {
   const _SettingIcon({required this.icon, required this.color});
 
@@ -424,14 +502,14 @@ class _SettingIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 28,
-      height: 28,
+      width: 26,
+      height: 26,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(7.5),
       ),
       alignment: Alignment.center,
-      child: AppIcon(icon, size: 15, color: color),
+      child: AppIcon(icon, size: 14, color: color),
     );
   }
 }

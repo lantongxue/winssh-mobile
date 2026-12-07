@@ -42,9 +42,13 @@ class AppField extends StatelessWidget {
                   ),
               ],
             ),
-            style: textTheme.labelMedium,
+            style: textTheme.labelMedium?.copyWith(
+              color: t.mutedForeground,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 6),
         ],
         child,
         if (error != null) ...[
@@ -55,14 +59,20 @@ class AppField extends StatelessWidget {
           ),
         ] else if (helper != null) ...[
           const SizedBox(height: AppSpacing.xs),
-          Text(helper!, style: textTheme.labelSmall),
+          Text(
+            helper!,
+            style: textTheme.labelSmall?.copyWith(color: t.mutedForeground),
+          ),
         ],
       ],
     );
   }
 }
 
-/// ui/Input：liquid glass 输入井（GlassTextField + solid），secure 变体带显示/隐藏。
+/// ui/Input：双体系输入框。
+/// - [prefix]：左侧前置图标（V2 搜索井用左侧放大镜）。
+/// - [dense]：紧凑 38pt 高度（搜索栏 / 弹层筛选）。
+/// - [borderless]：V2 细线分隔表单卡内嵌无框行输入（保留 AppTextField 类型与语义）。
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -79,7 +89,11 @@ class AppTextField extends StatefulWidget {
     this.maxLines = 1,
     this.onChanged,
     this.onSubmitted,
+    this.prefix,
     this.suffix,
+    this.dense = false,
+    this.borderless = false,
+    this.monospace = false,
   });
 
   final TextEditingController? controller;
@@ -95,7 +109,11 @@ class AppTextField extends StatefulWidget {
   final int maxLines;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final Widget? prefix;
   final Widget? suffix;
+  final bool dense;
+  final bool borderless;
+  final bool monospace;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -107,6 +125,9 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final secure = widget.secure && _obscured;
+    if (widget.borderless && AppStyle.isClassic(context)) {
+      return _borderlessClassic(context, secure);
+    }
     return AppField(
       label: widget.label,
       required: widget.required,
@@ -125,15 +146,109 @@ class _AppTextFieldState extends State<AppTextField> {
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               surfaceStyle: GlassSurfaceStyle.solid,
+              prefixIcon: widget.prefix,
               suffixIcon: widget.secure
                   ? AppIconButton(
                       icon: secure ? AppIcons.eye : AppIcons.eyeOff,
-                      size: 40,
+                      size: 38,
                       iconSize: AppIconSize.sm,
                       onPressed: () => setState(() => _obscured = !_obscured),
                     )
                   : widget.suffix,
             ),
+    );
+  }
+
+  /// V2 现代极简内嵌表单行输入（form-row）：上行微标签 + 下行无框输入，消除双层描边。
+  Widget _borderlessClassic(BuildContext context, bool secure) {
+    final t = context.tokens;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.label != null) ...[
+          Text.rich(
+            TextSpan(
+              text: widget.label!,
+              children: [
+                if (widget.required)
+                  TextSpan(
+                    text: ' *',
+                    style: TextStyle(color: t.destructive),
+                  ),
+              ],
+            ),
+            style: textTheme.labelSmall?.copyWith(
+              color: t.mutedForeground,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 3),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: widget.controller,
+                obscureText: secure,
+                keyboardType: widget.keyboardType,
+                autofocus: widget.autofocus,
+                enabled: widget.enabled,
+                maxLines: widget.secure ? 1 : widget.maxLines,
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
+                style: TextStyle(
+                  fontFamily: widget.monospace ? 'JetBrains Mono' : null,
+                  fontSize: widget.monospace ? 14 : 14.5,
+                  color: t.foreground,
+                ),
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: TextStyle(
+                    color: t.mutedForeground.withValues(alpha: 0.72),
+                  ),
+                  isDense: true,
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                ),
+              ),
+            ),
+            if (widget.secure)
+              AppIconButton(
+                icon: secure ? AppIcons.eye : AppIcons.eyeOff,
+                size: 32,
+                iconSize: 16,
+                onPressed: () => setState(() => _obscured = !_obscured),
+              )
+            else if (widget.suffix != null)
+              widget.suffix!,
+          ],
+        ),
+        if (widget.error != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            widget.error!,
+            style: textTheme.labelSmall?.copyWith(
+              color: t.destructive,
+              fontSize: 11.5,
+            ),
+          ),
+        ] else if (widget.helper != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            widget.helper!,
+            style: textTheme.labelSmall?.copyWith(
+              color: t.mutedForeground,
+              fontSize: 11.5,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -154,16 +269,23 @@ class _AppTextFieldState extends State<AppTextField> {
       maxLines: widget.secure ? 1 : widget.maxLines,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
-      style: TextStyle(fontSize: AppFontSize.body, color: t.foreground),
+      style: TextStyle(
+        fontFamily: widget.monospace ? 'JetBrains Mono' : null,
+        fontSize: widget.dense ? 13.5 : AppFontSize.body,
+        color: t.foreground,
+      ),
       decoration: InputDecoration(
         hintText: widget.hint,
-        hintStyle: TextStyle(color: t.mutedForeground),
+        hintStyle: TextStyle(
+          fontSize: widget.dense ? 13.5 : AppFontSize.body,
+          color: t.mutedForeground,
+        ),
         filled: true,
         fillColor: t.muted,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
+        contentPadding: EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: 11,
+          vertical: widget.dense ? 9 : 11,
         ),
         border: border,
         enabledBorder: border,
@@ -175,14 +297,22 @@ class _AppTextFieldState extends State<AppTextField> {
           borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(color: t.destructive),
         ),
+        prefixIcon: widget.prefix == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(left: 11, right: 8),
+                child: widget.prefix,
+              ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         suffixIcon: widget.secure
             ? AppIconButton(
                 icon: secure ? AppIcons.eye : AppIcons.eyeOff,
-                size: 40,
+                size: 38,
                 iconSize: AppIconSize.sm,
                 onPressed: () => setState(() => _obscured = !_obscured),
               )
             : widget.suffix,
+        suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       ),
     );
   }

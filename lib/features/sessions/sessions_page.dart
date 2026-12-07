@@ -15,7 +15,8 @@ import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/tokens.dart';
 
-/// 会话中心（V2）：活跃会话卡内嵌 2 行实时终端尾输出预览 + 一键 SFTP；断开会话保留供重连。
+/// 会话中心（V2）：活跃会话数胶囊 + 活跃会话卡内嵌 2 行实时终端尾输出预览 + 一键 SFTP；
+/// 断开会话保留供重连。采用 ListView.builder 懒加载并移除 Opacity saveLayer。
 class SessionsPage extends StatelessWidget {
   const SessionsPage({super.key});
 
@@ -49,28 +50,59 @@ class SessionsPage extends StatelessWidget {
     return AppPage(
       title: 'sessions.title'.tr,
       large: true,
+      titleTrailing: Obx(() {
+        final active = sessions.activeCount;
+        if (active == 0) return const SizedBox.shrink();
+        return AppBadge(
+          label: '$active ${'hosts.filterActive'.tr}',
+          tone: AppBadgeTone.teal,
+        );
+      }),
       actions: [
         Obx(() {
           final count = transfers.activeCount;
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AppIconButton(
-                icon: AppIcons.arrowUpDown,
-                tooltip: 'transfers.title'.tr,
-                onPressed: shell.openTransfers,
-              ),
-              if (count > 0)
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: AppBadge(
-                    label: '$count',
-                    tone: AppBadgeTone.primary,
-                    monospace: true,
-                  ),
+          return Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                AppIconButton(
+                  icon: AppIcons.arrowUpDown,
+                  subtle: true,
+                  tooltip: 'transfers.title'.tr,
+                  onPressed: shell.openTransfers,
                 ),
-            ],
+                if (count > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: IgnorePointer(
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 17,
+                          minHeight: 17,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.primarySolid,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          border: Border.all(color: t.background, width: 1.8),
+                        ),
+                        child: Text(
+                          count > 99 ? '99+' : '$count',
+                          style: TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: t.primaryForeground,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         }),
         const SizedBox(width: AppSpacing.xs),
@@ -102,51 +134,81 @@ class SessionsPage extends StatelessWidget {
                 .toList()
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-        return ListView(
+        final items = <_SessionListItem>[
+          if (active.isNotEmpty) ...[
+            _SectionItem('${'sessions.activeSection'.tr} · ${active.length}'),
+            for (final e in active) _ActiveItem(e),
+          ],
+          if (inactive.isNotEmpty) ...[
+            _SectionItem(
+              '${'sessions.disconnectedSection'.tr} · ${inactive.length}',
+              topPad: active.isNotEmpty ? 8 : 0,
+            ),
+            for (final e in inactive) _InactiveItem(e),
+          ],
+        ];
+
+        return ListView.builder(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.xs,
             AppSpacing.lg,
             AppSpacing.xl + DockInsetScope.of(context),
           ),
-          children: [
-            if (active.isNotEmpty) ...[
-              _SectionHeading(
-                '${'sessions.activeSection'.tr} · ${active.length}',
-                color: t.mutedForeground,
-              ),
-              for (final e in active) _ActiveSessionCard(entry: e),
-            ],
-            if (inactive.isNotEmpty) ...[
-              if (active.isNotEmpty) const SizedBox(height: AppSpacing.sm),
-              _SectionHeading(
-                '${'sessions.disconnectedSection'.tr} · ${inactive.length}',
-                color: t.mutedForeground,
-              ),
-              for (final e in inactive) _InactiveSessionCard(entry: e),
-            ],
-          ],
+          itemCount: items.length,
+          itemBuilder: (context, index) => switch (items[index]) {
+            _SectionItem(:final title, :final topPad) => _SectionHeading(
+              title,
+              color: t.mutedForeground,
+              topPad: topPad,
+            ),
+            _ActiveItem(:final entry) => _ActiveSessionCard(entry: entry),
+            _InactiveItem(:final entry) => _InactiveSessionCard(entry: entry),
+          },
         );
       }),
     );
   }
 }
 
+sealed class _SessionListItem {
+  const _SessionListItem();
+}
+
+final class _SectionItem extends _SessionListItem {
+  const _SectionItem(this.title, {this.topPad = 0});
+  final String title;
+  final double topPad;
+}
+
+final class _ActiveItem extends _SessionListItem {
+  const _ActiveItem(this.entry);
+  final SessionEntry entry;
+}
+
+final class _InactiveItem extends _SessionListItem {
+  const _InactiveItem(this.entry);
+  final SessionEntry entry;
+}
+
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.text, {required this.color});
+  const _SectionHeading(this.text, {required this.color, this.topPad = 0});
 
   final String text;
   final Color color;
+  final double topPad;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 8),
+      padding: EdgeInsets.only(left: 4, top: 4 + topPad, bottom: 8),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: color,
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.3,
         ),
       ),
     );
@@ -177,6 +239,7 @@ class _ActiveSessionCard extends StatelessWidget {
           color: t.card,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(color: t.border),
+          boxShadow: t.cardShadow,
         ),
         clipBehavior: Clip.antiAlias,
         child: Material(
@@ -192,7 +255,7 @@ class _ActiveSessionCard extends StatelessWidget {
                     children: [
                       AppStatusDot(
                         color: SessionsPage.stateColor(context, state),
-                        size: 9,
+                        size: 8,
                         glow: isReady,
                       ),
                       const SizedBox(width: 10),
@@ -246,52 +309,56 @@ class _ActiveSessionCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Tooltip(
                           message: 'session.openSftp'.tr,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => shell.openSftp(e.id),
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: t.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: t.border),
-                              ),
-                              alignment: Alignment.center,
-                              child: AppIcon(
-                                AppIcons.folder,
-                                size: 14,
-                                color: t.coral,
+                          child: Material(
+                            color: t.surfaceContainerLow,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              side: BorderSide(color: t.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => shell.openSftp(e.id),
+                              child: SizedBox(
+                                width: 30,
+                                height: 30,
+                                child: Center(
+                                  child: AppIcon(
+                                    AppIcons.folder,
+                                    size: 14,
+                                    color: t.coral,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ],
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 5),
                       Tooltip(
                         message: 'sessions.disconnect'.tr,
-                        child: InkWell(
+                        child: Material(
+                          color: t.destructive.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
-                          onTap: () => sessions.disconnect(e),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: t.destructive.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: AppIcon(
-                              AppIcons.power,
-                              size: 14,
-                              color: t.destructive,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => sessions.disconnect(e),
+                            child: SizedBox(
+                              width: 30,
+                              height: 30,
+                              child: Center(
+                                child: AppIcon(
+                                  AppIcons.power,
+                                  size: 14,
+                                  color: t.destructive,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                       AppIconButton(
                         icon: AppIcons.x,
-                        size: 32,
+                        size: 30,
                         iconSize: 14,
                         tooltip: 'sessions.close'.tr,
                         onPressed: () => sessions.close(e),
@@ -366,73 +433,72 @@ class _InactiveSessionCard extends StatelessWidget {
     return Obx(() {
       final state = e.state.value;
       final minutes = DateTime.now().difference(e.createdAt).inMinutes;
-      return Opacity(
-        opacity: 0.82,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: t.card,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: t.border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => shell.openSession(e.id),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(13, 11, 8, 11),
-                child: Row(
-                  children: [
-                    AppStatusDot(
-                      color: SessionsPage.stateColor(context, state),
-                      size: 9,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            e.host.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                  color: t.foreground.withValues(alpha: 0.85),
-                                ),
+      // 直接以柔和文字色呈现已断开态，避免 Opacity Widget 触发整卡 saveLayer。
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: t.border),
+          boxShadow: t.cardShadow,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => shell.openSession(e.id),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
+              child: Row(
+                children: [
+                  AppStatusDot(
+                    color: SessionsPage.stateColor(context, state),
+                    size: 8,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.host.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: t.foreground.withValues(alpha: 0.72),
+                              ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${SessionsPage.stateLabel(state)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: t.mutedForeground,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${SessionsPage.stateLabel(state)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: t.mutedForeground,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    AppButton(
-                      label: 'sessions.reconnect'.tr,
-                      icon: AppIcons.refresh,
-                      variant: AppButtonVariant.secondary,
-                      size: AppButtonSize.sm,
-                      onPressed: () => sessions.reconnect(e),
-                    ),
-                    AppIconButton(
-                      icon: AppIcons.x,
-                      size: 32,
-                      iconSize: 14,
-                      tooltip: 'sessions.close'.tr,
-                      onPressed: () => sessions.close(e),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: 'sessions.reconnect'.tr,
+                    icon: AppIcons.refresh,
+                    variant: AppButtonVariant.secondary,
+                    size: AppButtonSize.sm,
+                    onPressed: () => sessions.reconnect(e),
+                  ),
+                  AppIconButton(
+                    icon: AppIcons.x,
+                    size: 30,
+                    iconSize: 14,
+                    tooltip: 'sessions.close'.tr,
+                    onPressed: () => sessions.close(e),
+                  ),
+                ],
               ),
             ),
           ),

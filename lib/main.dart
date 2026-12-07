@@ -10,8 +10,8 @@ import 'engine/registry.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Liquid Glass 设计语言（§7.0）：预热着色器后再启动，避免首帧白闪。
-  // 玻璃主题 wrap 在 WinSshApp.build 内（测试入口共享）。
-  await LiquidGlassWidgets.initialize();
+  // 玻璃主题 wrap 在 WinSshApp.build 内（测试入口共享）；关闭调试期性能监控回调避免额外开销。
+  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   // 真实 Dart 引擎：dartssh2 + sqlite3 + pointycastle（§3.5）。
   Engine.register(await createEngineApi());
   _registerAssetLicenses();

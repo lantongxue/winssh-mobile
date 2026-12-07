@@ -11,6 +11,7 @@ import '../../ui/icons.dart';
 import '../../ui/menu.dart';
 import '../../ui/toast.dart';
 import '../../ui/toggle.dart';
+import '../../ui/tokens.dart';
 
 /// 主机行上的认证方式副标题。与列表/菜单共用同一个口径。
 String hostAuthLabel(HostRow h) {
@@ -24,12 +25,14 @@ String hostAuthLabel(HostRow h) {
 /// 紧凑壳与平板侧栏共用，菜单内的动作语义只在这里定义一份。
 void showHostMenu(BuildContext context, HostRow h) {
   final shell = Get.find<ShellController>();
+  final t = context.tokens;
   showAppMenu(context, [
     if (h.connectable)
       AppMenuEntry(
         id: 'connect',
         label: 'hosts.connect'.tr,
         icon: AppIcons.terminal,
+        iconColor: t.teal,
         onTap: () => shell.connectHost(h),
       ),
     if (h.connectable)
@@ -37,6 +40,7 @@ void showHostMenu(BuildContext context, HostRow h) {
         id: 'sftp',
         label: 'hosts.sftpOnly'.tr,
         icon: AppIcons.folder,
+        iconColor: t.coral,
         onTap: () async {
           final entry = await Get.find<SessionsController>().connect(h);
           shell.openSftp(entry.id);
@@ -46,12 +50,14 @@ void showHostMenu(BuildContext context, HostRow h) {
       id: 'edit',
       label: 'common.edit'.tr,
       icon: AppIcons.pencil,
+      iconColor: t.sky,
       onTap: () => shell.openHostEdit(hostId: h.id),
     ),
     AppMenuEntry(
       id: 'duplicate',
       label: 'hosts.duplicate'.tr,
       icon: AppIcons.copy,
+      iconColor: t.mutedForeground,
       onTap: () async {
         await Get.find<HostsController>().create(
           h.copyWith(id: '', name: '${h.displayName} copy'),

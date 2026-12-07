@@ -48,12 +48,23 @@ abstract final class Fmt {
 
   static String dateTime(DateTime time) => '${_date(time)} ${_hm(time)}';
 
+  static final Map<String, DateFormat> _hmCache = {};
+  static final Map<String, DateFormat> _dateCache = {};
+
   static String _locale() =>
       Get.locale?.languageCode == 'zh' ? 'zh_CN' : 'en_US';
 
-  static String _hm(DateTime t) => DateFormat.Hm(_locale()).format(t);
+  static String _hm(DateTime t) {
+    final loc = _locale();
+    final fmt = _hmCache[loc] ??= DateFormat.Hm(loc);
+    return fmt.format(t);
+  }
 
-  static String _date(DateTime t) => DateFormat.MMMd(_locale()).format(t);
+  static String _date(DateTime t) {
+    final loc = _locale();
+    final fmt = _dateCache[loc] ??= DateFormat.MMMd(loc);
+    return fmt.format(t);
+  }
 
   /// Unix mode → `rwxr-xr-x` 形式（含类型位）。
   static String mode(int mode, {bool isDir = false, bool isLink = false}) {

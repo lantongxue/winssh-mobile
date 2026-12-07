@@ -8,6 +8,7 @@ import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
@@ -23,6 +24,7 @@ class DownloadsPage extends StatelessWidget {
     return AppPage(
       title: 'downloads.title'.tr,
       showBack: true,
+      bordered: true,
       body: Obx(() {
         if (c.loading.value) {
           return const Center(child: AppSpinner());
@@ -30,10 +32,16 @@ class DownloadsPage extends StatelessWidget {
         if (c.files.isEmpty) {
           return AppEmpty(icon: AppIcons.download, title: 'downloads.empty'.tr);
         }
-        return Column(
+        return ListView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
           children: [
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
               child: Row(
                 children: [
                   AppIcon(
@@ -46,22 +54,27 @@ class DownloadsPage extends StatelessWidget {
                     'downloads.total'.trParams({
                       'size': Fmt.bytes(c.totalSize.value),
                     }),
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: t.mutedForeground,
+                    ),
                   ),
                 ],
               ),
             ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                itemCount: c.files.length,
-                separatorBuilder: (_, _) => const Padding(
-                  padding: EdgeInsets.only(left: AppSpacing.lg),
-                  child: Divider(height: 1),
-                ),
-                itemBuilder: (context, i) {
-                  final f = c.files[i];
-                  return AppListItem(
+            AppGroup(
+              children: [
+                for (final f in c.files)
+                  AppListItem(
+                    leading: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: t.skySoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: AppIcon(AppIcons.file, size: 15, color: t.sky),
+                    ),
                     title: f.name,
                     subtitle:
                         '${Fmt.bytes(f.size)} · ${Fmt.relativeTime(f.modified)}',
@@ -70,14 +83,14 @@ class DownloadsPage extends StatelessWidget {
                       children: [
                         AppIconButton(
                           icon: AppIcons.share,
-                          size: 36,
+                          size: 34,
                           iconSize: AppIconSize.sm,
                           tooltip: 'transfers.share'.tr,
                           onPressed: () => c.share(f.path),
                         ),
                         AppIconButton(
                           icon: AppIcons.trash,
-                          size: 36,
+                          size: 34,
                           iconSize: AppIconSize.sm,
                           color: t.destructive,
                           tooltip: 'common.delete'.tr,
@@ -88,9 +101,8 @@ class DownloadsPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
           ],
         );

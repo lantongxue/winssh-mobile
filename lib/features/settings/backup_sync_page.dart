@@ -362,6 +362,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     return AppPage(
       title: 'backupSync.title'.tr,
       showBack: true,
+      bordered: true,
       body: _loading
           ? const Center(child: AppSpinner())
           : ListView(

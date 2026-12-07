@@ -32,6 +32,9 @@ class RegularShell extends StatelessWidget {
   static const double _railWidth = 48;
   static const double _expandedWidth = 320;
 
+  static final List<GetPage<dynamic>> _contentPages = contentPages();
+  static const Widget _hostBrowser = Expanded(child: HostBrowser(dense: true));
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -48,10 +51,11 @@ class RegularShell extends StatelessWidget {
                 const Duration(milliseconds: 250),
               ),
               curve: AppMotion.curve,
-              builder: (context, progress, _) => SizedBox(
+              child: _hostBrowser,
+              builder: (context, progress, browser) => SizedBox(
                 key: const ValueKey('regular-sidebar'),
                 width: lerpDouble(_railWidth, _expandedWidth, progress),
-                child: _Sidebar(progress: progress),
+                child: _Sidebar(progress: progress, hostBrowser: browser!),
               ),
             ),
           ),
@@ -65,7 +69,7 @@ class RegularShell extends StatelessWidget {
                 Get.find<ShellController>().observerFor(NavIds.content),
               ],
               onGenerateRoute: (settings) {
-                for (final page in contentPages()) {
+                for (final page in _contentPages) {
                   if (page.name == settings.name) {
                     return GetPageRoute(
                       settings: settings,
@@ -87,10 +91,11 @@ class RegularShell extends StatelessWidget {
 }
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.progress});
+  const _Sidebar({required this.progress, required this.hostBrowser});
 
   /// 0 = rail，1 = 展开；过渡期间行按展开宽排布并裁切（FlClash 同手法）。
   final double progress;
+  final Widget hostBrowser;
 
   double get _labelOpacity => ((progress - 0.4) / 0.6).clamp(0.0, 1.0);
 
@@ -175,9 +180,9 @@ class _Sidebar extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 minWidth: 312,
                 maxWidth: 312,
-                child: Opacity(
-                  opacity: _labelOpacity,
-                  child: IgnorePointer(
+                child: _maybeFade(
+                  _labelOpacity,
+                  IgnorePointer(
                     ignoring: _rail,
                     child: Column(
                       children: [
@@ -201,7 +206,7 @@ class _Sidebar extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        const Expanded(child: HostBrowser(dense: true)),
+                        hostBrowser,
                       ],
                     ),
                   ),
@@ -270,6 +275,9 @@ class _Sidebar extends StatelessWidget {
       ),
     );
   }
+
+  Widget _maybeFade(double opacity, Widget child) =>
+      opacity >= 0.999 ? child : Opacity(opacity: opacity, child: child);
 
   /// rail 态入口只余图标，标签改 tooltip（FlClash rowTooltip 同语义）。
   Widget _entry({

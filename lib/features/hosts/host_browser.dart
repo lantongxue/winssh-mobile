@@ -16,7 +16,7 @@ import '../../ui/tokens.dart';
 import '../../utils/format.dart';
 import 'host_actions.dart';
 
-/// 主机浏览器（V2）：协议筛选片 + 后台活跃会话回切条 + 暖珊瑚分组头 + 圆角分组卡片。
+/// 主机浏览器（V2）：协议/活跃筛选片 + 后台活跃会话回切条 + 暖珊瑚吸顶分组头 + 圆角分组卡片。
 ///
 /// 紧凑壳主机页与平板侧栏共用同一个组件；[dense] 只调整内缩与信息密度，
 /// 分组/筛选/交互语义完全同源（双端、手机/平板一致性硬规则）。
@@ -39,11 +39,21 @@ class HostBrowser extends StatelessWidget {
             : _fullEmpty();
       }
 
-      final views = hosts.grouped;
       final activeCount = sessions.activeCount;
+      // 最后一个活跃会话关闭后自动退出「仅看活跃」筛选，避免列表空掉。
+      if (activeCount == 0 && hosts.activeOnly.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (hosts.activeOnly.value) hosts.setActiveOnly(false);
+        });
+      }
+      final views = hosts.grouped;
       return Column(
         children: [
-          _FilterChips(hosts: hosts, dense: dense),
+          _FilterChips(
+            hosts: hosts,
+            activeCount: activeCount,
+            dense: dense,
+          ),
           if (!dense && activeCount > 0)
             _LiveSessionsBanner(activeCount: activeCount),
           Expanded(
@@ -56,9 +66,14 @@ class HostBrowser extends StatelessWidget {
                           message: 'hosts.noResultsMessage'.tr,
                         ))
                 : CustomScrollView(
+                    cacheExtent: 400,
                     slivers: [
                       for (final view in views)
-                        _GroupSection(view: view, dense: dense),
+                        _GroupSection(
+                          key: ValueKey('group-${view.group.id}'),
+                          view: view,
+                          dense: dense,
+                        ),
                       SliverToBoxAdapter(
                         child: SizedBox(
                           // dock 净空：内容可滚到悬浮 dock 下方，resting 不遮。
@@ -100,7 +115,7 @@ class _LiveSessionsBanner extends StatelessWidget {
         AppSpacing.lg,
         0,
         AppSpacing.lg,
-        AppSpacing.sm,
+        10,
       ),
       child: Material(
         color: Colors.transparent,
@@ -173,33 +188,53 @@ class _DenseEmpty extends StatelessWidget {
   }
 }
 
-/// 一行筛选片：全部 + 数据里出现过的协议。横向可滚，不换行。
+/// V2 筛选片条：全部 N + 活跃 N（洋红圆点）+ 数据里出现过的协议（带计数）。横向可滚，不换行。
 class _FilterChips extends StatelessWidget {
-  const _FilterChips({required this.hosts, required this.dense});
+  const _FilterChips({
+    required this.hosts,
+    required this.activeCount,
+    required this.dense,
+  });
 
   final HostsController hosts;
+  final int activeCount;
   final bool dense;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final padding = dense ? AppSpacing.md : AppSpacing.lg;
+    final counts = hosts.kindCounts;
+    final activeOnly = hosts.activeOnly.value;
+    final currentKind = hosts.kindFilter.value;
     final chips = <Widget>[
       AppFilterChip(
         label: '${'hosts.filterAll'.tr} ${hosts.matchedCount}',
-        selected: hosts.kindFilter.value == null,
+        selected: !activeOnly && currentKind == null,
         onTap: () => hosts.setKindFilter(null),
       ),
+      if (activeCount > 0)
+        AppFilterChip(
+          label: 'hosts.filterActive'.tr,
+          count: '$activeCount',
+          dotColor: t.magenta,
+          selected: activeOnly,
+          onTap: () => hosts.setActiveOnly(!activeOnly),
+        ),
       for (final kind in hosts.presentKinds)
         AppFilterChip(
           label: kind.label,
-          selected: hosts.kindFilter.value == kind,
+          count: counts[kind] != null && counts[kind]! > 0
+              ? '${counts[kind]}'
+              : null,
+          selected: !activeOnly && currentKind == kind,
           onTap: () => hosts.setKindFilter(kind),
         ),
     ];
     return Padding(
-      padding: EdgeInsets.fromLTRB(padding, 0, padding, AppSpacing.sm),
+      padding: EdgeInsets.fromLTRB(padding, 0, padding, 10),
       child: SizedBox(
-        height: 30,
+        height: 28,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: chips.length,
@@ -213,10 +248,10 @@ class _FilterChips extends StatelessWidget {
 
 /// 一个分组：吸顶暖珊瑚组头 + 展开时的 V2 圆角分组卡片行。
 ///
-/// 保持 [SliverMainAxisGroup] + pinned [SliverPersistentHeader] + 懒加载 [SliverList]，
-/// 同时每行按首/中/尾动态圆角与描边拼成无缝 16pt 圆角卡片，兼具 120fps 虚拟化与 V2 质感。
+/// 保持 [SliverMainAxisGroup] + pinned [SliverPersistentHeader] + 懒加载 [SliverList]；
+/// 收起完成后卸载子 Sliver，稳定回调引用避免滚动期重复重建组头。
 class _GroupSection extends StatefulWidget {
-  const _GroupSection({required this.view, required this.dense});
+  const _GroupSection({super.key, required this.view, required this.dense});
 
   final HostGroupView view;
   final bool dense;
@@ -238,7 +273,16 @@ class _GroupSectionState extends State<_GroupSection>
       duration: AppMotion.normal,
       value: widget.view.expanded ? 1 : 0,
     );
+    _controller.addStatusListener(_onAnimStatus);
     _curved = CurvedAnimation(parent: _controller, curve: AppMotion.curve);
+  }
+
+  void _onAnimStatus(AnimationStatus status) {
+    // 动画完全收起或刚展开时刷新一次，收起态彻底卸掉子行以减少滚动树节点。
+    if (status == AnimationStatus.dismissed ||
+        status == AnimationStatus.completed) {
+      if (mounted) setState(() {});
+    }
   }
 
   @override
@@ -258,64 +302,77 @@ class _GroupSectionState extends State<_GroupSection>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_onAnimStatus);
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }
 
+  void _handleToggle() =>
+      Get.find<HostsController>().toggleGroup(widget.view.group.id);
+
+  void _handleMenu(BuildContext ctx) => showGroupMenu(ctx, widget.view.group);
+
   @override
   Widget build(BuildContext context) {
-    final hosts = Get.find<HostsController>();
     final view = widget.view;
     final t = context.tokens;
     final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
     final hPad = widget.dense ? AppSpacing.md : AppSpacing.lg;
     final cardRadius = widget.dense ? 13.0 : AppRadius.lg;
+    final showRows =
+        view.hosts.isNotEmpty && (view.expanded || !_controller.isDismissed);
+    final animating = _controller.isAnimating;
+
     return SliverMainAxisGroup(
       slivers: [
         SliverPersistentHeader(
           pinned: true,
           delegate: _GroupHeaderDelegate(
+            groupId: view.group.id,
             title: title,
             count: view.count,
             expanded: view.expanded,
             dense: widget.dense,
             background: widget.dense ? t.surfaceContainerLow : t.background,
-            onTap: () => hosts.toggleGroup(view.group.id),
-            onMenu: view.group.id == -1
-                ? null
-                : (ctx) => showGroupMenu(ctx, view.group),
+            onTap: _handleToggle,
+            onMenu: view.group.id == -1 ? null : _handleMenu,
           ),
         ),
-        if (view.hosts.isNotEmpty)
+        if (showRows)
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
               final host = view.hosts[index];
               final isFirst = index == 0;
               final isLast = index == view.hosts.length - 1;
+              final row = Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: _CardRowShell(
+                  isFirst: isFirst,
+                  isLast: isLast,
+                  radius: cardRadius,
+                  child: _HostTile(host: host, dense: widget.dense),
+                ),
+              );
+              // 静止展开态跳过 SizeTransition 包装，减少滚动树深度与裁剪开销。
+              if (!animating && view.expanded) return row;
               return SizeTransition(
                 axis: Axis.vertical,
                 sizeFactor: _curved,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: hPad),
-                  child: _CardRowShell(
-                    isFirst: isFirst,
-                    isLast: isLast,
-                    radius: cardRadius,
-                    child: _HostTile(host: host, dense: widget.dense),
-                  ),
-                ),
+                child: row,
               );
             }, childCount: view.hosts.length),
           ),
         SliverToBoxAdapter(
-          child: SizedBox(height: widget.dense ? AppSpacing.sm : AppSpacing.md),
+          child: SizedBox(height: widget.dense ? 6 : 10),
         ),
       ],
     );
   }
 }
 
-/// 将虚拟化 SliverList 的首/中/尾项无缝拼接成 V2 圆角卡片容器（1px 描边 + 内缩分割线）。
+/// 将虚拟化 SliverList 的首/中/尾项无缝拼接成 V2 圆角卡片容器（1px 描边 + 轻细内分割线）。
+/// 仅首/尾项按需施加 ClipRRect，中间行零裁剪开销。
 class _CardRowShell extends StatelessWidget {
   const _CardRowShell({
     required this.isFirst,
@@ -332,12 +389,28 @@ class _CardRowShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final borderRadius = BorderRadius.vertical(
-      top: isFirst ? Radius.circular(radius) : Radius.zero,
-      bottom: isLast ? Radius.circular(radius) : Radius.zero,
-    );
+    final hasCorners = isFirst || isLast;
+    final borderRadius = hasCorners
+        ? BorderRadius.vertical(
+            top: isFirst ? Radius.circular(radius) : Radius.zero,
+            bottom: isLast ? Radius.circular(radius) : Radius.zero,
+          )
+        : null;
     final side = BorderSide(color: t.border);
-    return Container(
+    final inner = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        child,
+        if (!isLast)
+          Divider(
+            height: 1,
+            indent: 58,
+            endIndent: 12,
+            color: t.dividerHairline,
+          ),
+      ],
+    );
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: t.card,
         borderRadius: borderRadius,
@@ -348,28 +421,16 @@ class _CardRowShell extends StatelessWidget {
           bottom: isLast ? side : BorderSide.none,
         ),
       ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            child,
-            if (!isLast)
-              Divider(
-                height: 1,
-                indent: 58,
-                endIndent: 12,
-                color: t.border.withValues(alpha: 0.75),
-              ),
-          ],
-        ),
-      ),
+      child: hasCorners
+          ? ClipRRect(borderRadius: borderRadius!, child: inner)
+          : inner,
     );
   }
 }
 
 class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   _GroupHeaderDelegate({
+    required this.groupId,
     required this.title,
     required this.count,
     required this.expanded,
@@ -379,6 +440,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
     this.onMenu,
   });
 
+  final int groupId;
   final String title;
   final int count;
   final bool expanded;
@@ -387,7 +449,7 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
-  double get _height => dense ? 36.0 : 40.0;
+  double get _height => dense ? 34.0 : 38.0;
 
   @override
   double get minExtent => _height;
@@ -421,13 +483,13 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _GroupHeaderDelegate oldDelegate) {
-    return title != oldDelegate.title ||
+    return groupId != oldDelegate.groupId ||
+        title != oldDelegate.title ||
         count != oldDelegate.count ||
         expanded != oldDelegate.expanded ||
         dense != oldDelegate.dense ||
         background != oldDelegate.background ||
-        onTap != oldDelegate.onTap ||
-        onMenu != oldDelegate.onMenu;
+        (onMenu == null) != (oldDelegate.onMenu == null);
   }
 }
 
@@ -462,73 +524,74 @@ class _GroupHeader extends StatelessWidget {
         onTap: onTap,
         onLongPress: onMenu == null ? null : () => onMenu!(context),
         child: SizedBox(
-          height: dense ? 36.0 : 40.0,
+          height: dense ? 34.0 : 38.0,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: hPad),
+            padding: EdgeInsets.fromLTRB(hPad, 0, hPad - 4, 0),
             child: Row(
-            children: [
-              AnimatedRotation(
-                turns: expanded ? 0.25 : 0,
-                duration: motion,
-                curve: AppMotion.curve,
-                child: AppIcon(
-                  AppIcons.chevronRight,
-                  size: 14,
-                  color: t.mutedForeground,
-                ),
-              ),
-              const SizedBox(width: 5),
-              AnimatedSwitcher(
-                duration: motion,
-                switchInCurve: AppMotion.curve,
-                switchOutCurve: AppMotion.curve,
-                transitionBuilder: (child, anim) =>
-                    FadeTransition(opacity: anim, child: child),
-                child: AppIcon(
-                  expanded ? AppIcons.folderOpen : AppIcons.folder,
-                  key: ValueKey(expanded),
-                  size: dense ? 15 : 16,
-                  color: t.coral,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    fontSize: dense ? 12 : 13,
-                    fontWeight: FontWeight.w600,
-                    color: t.foreground.withValues(alpha: 0.85),
+              children: [
+                // 左侧标题组独占 Expanded，确保右侧 ⋮ 按钮严丝合缝贴齐卡片右缘。
+                Expanded(
+                  child: Row(
+                    children: [
+                      AnimatedRotation(
+                        turns: expanded ? 0.25 : 0,
+                        duration: motion,
+                        curve: AppMotion.curve,
+                        child: AppIcon(
+                          AppIcons.chevronRight,
+                          size: 13,
+                          color: t.mutedForeground,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      AppIcon(
+                        expanded ? AppIcons.folderOpen : AppIcons.folder,
+                        size: dense ? 14 : 15,
+                        color: t.coral,
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            fontSize: dense ? 12 : 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.foreground.withValues(alpha: 0.86),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.muted,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Text(
+                          '$count',
+                          style: TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.mutedForeground,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: t.muted,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: t.mutedForeground,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              if (onMenu != null) _GroupMenuButton(onTap: onMenu!),
-            ],
+                if (onMenu != null) _GroupMenuButton(onTap: onMenu!),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }
@@ -551,7 +614,7 @@ class _GroupMenuButton extends StatelessWidget {
           child: Center(
             child: AppIcon(
               AppIcons.ellipsisVertical,
-              size: AppIconSize.sm,
+              size: 15,
               color: t.mutedForeground,
             ),
           ),
@@ -575,145 +638,141 @@ class _HostTile extends StatelessWidget {
     final shell = Get.find<ShellController>();
     final lastMs = hosts.lastConnectedMs(host.id);
     final address = _displayEndpoint(host);
+    // 桌面专用行直接用柔和文字色，避免 Opacity Widget 触发整行 saveLayer 离屏合成。
+    final titleColor = host.connectable
+        ? t.foreground
+        : t.foreground.withValues(alpha: 0.65);
+    final subColor = host.connectable
+        ? t.mutedForeground
+        : t.mutedForeground.withValues(alpha: 0.72);
 
     return Obx(() {
       final isLive = sessions.hasActiveSessionForHost(host.id);
-      return Opacity(
-        opacity: host.connectable ? 1.0 : 0.68,
-        child: Material(
-          color: Colors.transparent,
-          child: Builder(
-            builder: (itemContext) => InkWell(
-              onTap: () => shell.connectHost(host),
-              onLongPress: () => showHostMenu(itemContext, host),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: dense ? 10 : 12,
-                  vertical: dense ? 9 : 11,
-                ),
-                child: Row(
-                  children: [
-                    _KindTile(
-                      kind: host.kind,
-                      connectable: host.connectable,
-                      live: isLive,
-                      dense: dense,
-                    ),
-                    SizedBox(width: dense ? 10 : 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  host.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        fontSize: dense ? 13.5 : 14.5,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: -0.15,
-                                      ),
-                                ),
-                              ),
-                              if (isLive) ...[
-                                const SizedBox(width: 6),
-                                AppBadge(
-                                  label: 'hosts.filterActive'.tr,
-                                  tone: AppBadgeTone.teal,
-                                ),
-                              ] else if (!host.connectable) ...[
-                                const SizedBox(width: 6),
-                                AppBadge(label: 'hosts.desktopOnly'.tr),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  address,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'JetBrains Mono',
-                                    fontSize: dense ? 11 : 11.5,
-                                    color: t.mutedForeground,
-                                  ),
-                                ),
-                              ),
-                              if (host.connectable) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: t.muted,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    hostAuthLabel(host),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: t.mutedForeground,
-                                      height: 1.1,
+      return Material(
+        color: Colors.transparent,
+        child: Builder(
+          builder: (itemContext) => InkWell(
+            onTap: () => shell.connectHost(host),
+            onLongPress: () => showHostMenu(itemContext, host),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: dense ? 10 : 12,
+                vertical: dense ? 8 : 10,
+              ),
+              child: Row(
+                children: [
+                  _KindTile(
+                    kind: host.kind,
+                    connectable: host.connectable,
+                    live: isLive,
+                    dense: dense,
+                  ),
+                  SizedBox(width: dense ? 10 : 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                host.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      fontSize: dense ? 13.5 : 14,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: -0.15,
+                                      color: titleColor,
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (lastMs != null && !dense) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              Fmt.relativeTime(
-                                DateTime.fromMillisecondsSinceEpoch(lastMs),
                               ),
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: t.mutedForeground.withValues(
-                                  alpha: 0.75,
+                            ),
+                            if (isLive) ...[
+                              const SizedBox(width: 6),
+                              AppBadge(
+                                label: 'hosts.filterActive'.tr,
+                                tone: AppBadgeTone.teal,
+                              ),
+                            ] else if (!host.connectable) ...[
+                              const SizedBox(width: 6),
+                              AppBadge(label: 'hosts.desktopOnly'.tr),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                lastMs != null && !dense
+                                    ? '$address · ${Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(lastMs))}'
+                                    : address,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'JetBrains Mono',
+                                  fontSize: dense ? 11 : 11.5,
+                                  color: subColor,
                                 ),
                               ),
                             ),
+                            if (host.connectable) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.muted,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  hostAuthLabel(host),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: t.mutedForeground,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    if (host.connectable && !dense) ...[
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: 'hosts.sftpShortcut'.tr,
-                        child: InkWell(
+                  ),
+                  if (host.connectable && !dense) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'hosts.sftpShortcut'.tr,
+                      child: Material(
+                        color: t.surfaceContainerLow,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(9),
+                          side: BorderSide(color: t.border),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
                           onTap: () => shell.openHostSftp(host),
-                          child: Container(
+                          child: SizedBox(
                             width: 32,
                             height: 32,
-                            decoration: BoxDecoration(
-                              color: t.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: t.border),
-                            ),
-                            alignment: Alignment.center,
-                            child: AppIcon(
-                              AppIcons.folder,
-                              size: 15,
-                              color: t.coral,
+                            child: Center(
+                              child: AppIcon(
+                                AppIcons.folder,
+                                size: 15,
+                                color: t.coral,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
@@ -803,12 +862,27 @@ class _KindTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: t.magenta,
               shape: BoxShape.circle,
-              border: Border.all(color: t.card, width: 2),
+              border: Border.all(color: t.card, width: 1.8),
             ),
           ),
         ),
       ],
     );
+  }
+
+  static String _kindTileLabel(String raw) {
+    return switch (HostKind.fromStrOrDefault(raw)) {
+      HostKind.ssh => 'SSH',
+      HostKind.sftp => 'SFTP',
+      HostKind.ftp => 'FTP',
+      HostKind.s3 => 'S3',
+      HostKind.webdav => 'DAV',
+      HostKind.vnc => 'VNC',
+      HostKind.rdp => 'RDP',
+      HostKind.telnet => 'TEL',
+      HostKind.serial => 'SER',
+      HostKind.easyTier => 'ET',
+    };
   }
 }
 
@@ -823,21 +897,6 @@ String _displayEndpoint(HostRow host) {
   };
 }
 
-String _kindTileLabel(String raw) {
-  return switch (HostKind.fromStrOrDefault(raw)) {
-    HostKind.ssh => 'SSH',
-    HostKind.sftp => 'SFTP',
-    HostKind.ftp => 'FTP',
-    HostKind.s3 => 'S3',
-    HostKind.webdav => 'DAV',
-    HostKind.vnc => 'VNC',
-    HostKind.rdp => 'RDP',
-    HostKind.telnet => 'TEL',
-    HostKind.serial => 'SER',
-    HostKind.easyTier => 'ET',
-  };
-}
-
 class _BrowserSkeleton extends StatelessWidget {
   const _BrowserSkeleton({required this.dense});
 
@@ -845,17 +904,20 @@ class _BrowserSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
-      children: const [
-        AppSkeleton(height: 30, radius: AppRadius.full),
-        SizedBox(height: AppSpacing.md),
-        AppSkeleton(height: 60, radius: AppRadius.lg),
-        SizedBox(height: AppSpacing.sm),
-        AppSkeleton(height: 60, radius: AppRadius.lg),
-        SizedBox(height: AppSpacing.sm),
-        AppSkeleton(height: 60, radius: AppRadius.lg),
-      ],
+    final t = context.tokens;
+    final hPad = dense ? AppSpacing.md : AppSpacing.lg;
+    return ListView.separated(
+      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppSpacing.sm),
+      itemCount: 5,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => Container(
+        height: 58,
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: t.border),
+        ),
+      ),
     );
   }
 }

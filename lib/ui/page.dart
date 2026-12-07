@@ -5,17 +5,24 @@ import 'header.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/AppPage：liquid glass 页面骨架（GlassScaffold + 玻璃页头）。
+/// ui/AppPage：页面骨架（Classic Scaffold / Glass GlassScaffold）。
 /// extendBody:false → body 排在页头之下、底栏之上（与原生 Scaffold 同布局，
-/// 页面内容不被玻璃页头遮挡）；dock clearance 由壳层 GlassScaffold 预留。
+/// 页面内容不被玻璃页头遮挡）；关闭 GlassScaffold edgeFade（extendBody:false 下
+/// 内容本就不穿越页头，跳过全宽 18px 边缘模糊着色器以保障 120fps）。
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
     required this.title,
+    this.titleTrailing,
     this.subtitle,
+    this.subtitleLeading,
     this.actions = const [],
+    this.leading,
+    this.leadingWidth,
     this.showBack = false,
     this.large = false,
+    this.centerTitle = false,
+    this.bordered = false,
     required this.body,
     this.floatingActionButton,
     this.bottomNavigationBar,
@@ -27,10 +34,16 @@ class AppPage extends StatelessWidget {
   });
 
   final String title;
+  final Widget? titleTrailing;
   final String? subtitle;
+  final Widget? subtitleLeading;
   final List<Widget> actions;
+  final Widget? leading;
+  final double? leadingWidth;
   final bool showBack;
   final bool large;
+  final bool centerTitle;
+  final bool bordered;
   final Widget body;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
@@ -45,10 +58,16 @@ class AppPage extends StatelessWidget {
     final t = context.tokens;
     final header = AppHeader(
       title: title,
+      titleTrailing: titleTrailing,
       subtitle: subtitle,
+      subtitleLeading: subtitleLeading,
       actions: actions,
+      leading: leading,
+      leadingWidth: leadingWidth,
       showBack: showBack,
       large: large,
+      centerTitle: centerTitle,
+      bordered: bordered,
       backgroundColor: headerBackgroundColor,
       foregroundColor: headerForegroundColor,
       onBack: onBack,
@@ -66,17 +85,9 @@ class AppPage extends StatelessWidget {
     return GlassScaffold(
       backgroundColor: backgroundColor ?? t.background,
       extendBody: false,
-      appBarHeight: subtitle != null ? 64 : kToolbarHeight,
-      appBar: AppHeader(
-        title: title,
-        subtitle: subtitle,
-        actions: actions,
-        showBack: showBack,
-        large: large,
-        backgroundColor: headerBackgroundColor,
-        foregroundColor: headerForegroundColor,
-        onBack: onBack,
-      ),
+      edgeFade: false,
+      appBarHeight: header.preferredSize.height,
+      appBar: header,
       bottomBar: bottomNavigationBar,
       // GlassScaffold 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
       // 供页面内残留 Material 控件（InkWell 等）正常工作，不改玻璃观感。

@@ -12,15 +12,58 @@ import 'shell_controller.dart';
 /// 紧凑壳（手机 / 平板窄分屏）：三 tab 各持导航栈 + 悬浮 Glass dock。
 /// dock 仅根页显示、push 二级页隐藏、键盘弹起隐藏（§7.5）；
 /// BottomBar 自身管理 body 底部留白与安全区。
-class CompactShell extends StatelessWidget {
+class CompactShell extends StatefulWidget {
   const CompactShell({super.key});
+
+  @override
+  State<CompactShell> createState() => _CompactShellState();
+}
+
+class _CompactShellState extends State<CompactShell> {
+  static final List<GetPage<dynamic>> _hostPages = hostTabPages();
+  static final List<GetPage<dynamic>> _sessionPages = sessionTabPages();
+  static final List<GetPage<dynamic>> _settingsPages = settingsTabPages();
+
+  late final List<Widget> _navigators = [
+    RepaintBoundary(
+      child: _TabNavigator(
+        navId: NavIds.hosts,
+        initialRoute: Routes.hosts,
+        pages: _hostPages,
+      ),
+    ),
+    RepaintBoundary(
+      child: _TabNavigator(
+        navId: NavIds.sessions,
+        initialRoute: Routes.sessions,
+        pages: _sessionPages,
+      ),
+    ),
+    RepaintBoundary(
+      child: _TabNavigator(
+        navId: NavIds.settings,
+        initialRoute: Routes.settings,
+        pages: _settingsPages,
+      ),
+    ),
+  ];
+
+  // 将 Tab 切换区与 Dock 状态（键盘高度 / 会话角标 / 显隐）完全解耦，
+  // 避免键盘弹起逐帧动画或会话角标变更触发全页 IndexedStack 重建。
+  late final Widget _tabStackBody = Obx(() {
+    final tabIndex = Get.find<ShellController>().tab.value;
+    return _TabBody(
+      index: tabIndex,
+      child: IndexedStack(index: tabIndex, children: _navigators),
+    );
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = Get.find<ShellController>();
     final sessions = Get.find<SessionsController>();
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Obx(() {
-      final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
       final showDock = c.dockVisible && !keyboardUp;
       final activeSessions = sessions.activeCount;
       // FloatingDock = FlClash home shell：body 满铺、dock 叠放底缘，
@@ -38,29 +81,7 @@ class CompactShell extends StatelessWidget {
         ],
         index: c.tab.value,
         onTap: c.switchTab,
-        body: _TabBody(
-          index: c.tab.value,
-          child: IndexedStack(
-            index: c.tab.value,
-            children: [
-              _TabNavigator(
-                navId: NavIds.hosts,
-                initialRoute: Routes.hosts,
-                pages: hostTabPages(),
-              ),
-              _TabNavigator(
-                navId: NavIds.sessions,
-                initialRoute: Routes.sessions,
-                pages: sessionTabPages(),
-              ),
-              _TabNavigator(
-                navId: NavIds.settings,
-                initialRoute: Routes.settings,
-                pages: settingsTabPages(),
-              ),
-            ],
-          ),
-        ),
+        body: _tabStackBody,
       );
     });
   }
@@ -90,12 +111,22 @@ class _TabBodyState extends State<_TabBody>
     curve: AppMotion.curve,
   );
   double _direction = 1;
+  late Animation<Offset> _slide = _buildSlide(1);
+
+  Animation<Offset> _buildSlide(double dir) => Tween<Offset>(
+    begin: Offset(dir * AppMotion.tabSlideFraction, 0),
+    end: Offset.zero,
+  ).animate(_curve);
 
   @override
   void didUpdateWidget(_TabBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index == widget.index) return;
-    _direction = widget.index > oldWidget.index ? 1 : -1;
+    final nextDir = widget.index > oldWidget.index ? 1.0 : -1.0;
+    if (nextDir != _direction) {
+      _direction = nextDir;
+      _slide = _buildSlide(nextDir);
+    }
     final duration = AppMotion.of(context, AppMotion.normal);
     if (duration == Duration.zero) {
       _controller.value = 1;
@@ -116,11 +147,11 @@ class _TabBodyState extends State<_TabBody>
   @override
   Widget build(BuildContext context) {
     return SlideTransition(
-      position: Tween<Offset>(
-        begin: Offset(_direction * AppMotion.tabSlideFraction, 0),
-        end: Offset.zero,
-      ).animate(_curve),
-      child: FadeTransition(opacity: _curve, child: widget.child),
+      position: _slide,
+      child: FadeTransition(
+        opacity: _curve,
+        child: RepaintBoundary(child: widget.child),
+      ),
     );
   }
 }

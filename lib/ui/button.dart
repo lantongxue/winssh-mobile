@@ -26,6 +26,7 @@ class AppButton extends StatelessWidget {
     this.loading = false,
     this.disabled = false,
     this.expanded = false,
+    this.pill = false,
     this.onPressed,
   });
 
@@ -36,6 +37,7 @@ class AppButton extends StatelessWidget {
   final bool loading;
   final bool disabled;
   final bool expanded;
+  final bool pill;
   final VoidCallback? onPressed;
 
   @override
@@ -102,10 +104,10 @@ class AppButton extends StatelessWidget {
   Widget _classic(BuildContext context) {
     final t = context.tokens;
     final enabled = !disabled && !loading && onPressed != null;
-    final height = size == AppButtonSize.md ? 42.0 : 34.0;
-    final radius = size == AppButtonSize.md ? 11.0 : 9.0;
+    final height = size == AppButtonSize.md ? 42.0 : 32.0;
+    final radius = pill ? 99.0 : (size == AppButtonSize.md ? 11.0 : 9.0);
     final (bg, fg, side) = switch (variant) {
-      AppButtonVariant.primary => (t.primary, t.primaryForeground, null),
+      AppButtonVariant.primary => (t.primarySolid, t.primaryForeground, null),
       AppButtonVariant.secondary => (
         t.secondaryContainer,
         t.onSecondaryContainer,

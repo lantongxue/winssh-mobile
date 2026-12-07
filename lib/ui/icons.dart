@@ -78,4 +78,7 @@ abstract final class AppIcons {
   static const String grid = 'grid-2x2';
   static const String laptop = 'laptop';
   static const String history = 'history';
+  static const String layers = 'layers';
+  static const String cornerUpLeft = 'corner-up-left';
+  static const String cloud = 'cloud';
 }

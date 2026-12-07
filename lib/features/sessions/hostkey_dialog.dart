@@ -8,12 +8,11 @@ import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/icon.dart';
-import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
-/// 主机密钥确认对话框（V2 视觉升级：语义盾牌徽标 + 凹陷等宽指纹盒 + 防误触主次按钮）。
+/// 主机密钥确认对话框（V2 §3.1/3.2：顶部 40×40 语义盾牌徽标 + 凹陷等宽指纹盒 + 等宽主次按钮）。
 ///
 /// 终端页与「仅 SFTP」直连共用：任一入口收到 challenge 都由当前负责的
 /// 页面调用一次（终端页优先；无终端页时 SFTP 页负责）。
@@ -28,29 +27,30 @@ void showHostKeyDialog(SessionEntry entry) {
   final accent = changed ? t.destructive : t.primary;
   showAppDialog(
     ctx,
+    icon: Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: AppIcon(
+        changed ? AppIcons.shieldAlert : AppIcons.shieldCheck,
+        size: 21,
+        color: accent,
+      ),
+    ),
     title: changed
         ? 'session.hostkeyChangedTitle'.tr
         : 'session.hostkeyUnknownTitle'.tr,
+    borderColor: changed ? t.destructive.withValues(alpha: 0.45) : null,
+    equalWidthActions: true,
     barrierDismissible: false,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          alignment: Alignment.center,
-          child: AppIcon(
-            changed ? AppIcons.shieldAlert : AppIcons.shieldCheck,
-            size: 22,
-            color: accent,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
         if (changed)
           Text(
             'session.hostkeyChangedMessage'.tr,
@@ -65,7 +65,10 @@ void showHostKeyDialog(SessionEntry entry) {
             'session.hostkeyUnknownMessage'.trParams({
               'endpoint': '${entry.host.hostname}:${entry.host.port}',
             }),
-            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(height: 1.5),
+            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+              color: t.mutedForeground,
+              height: 1.5,
+            ),
           ),
         const SizedBox(height: AppSpacing.md),
         Container(
@@ -92,22 +95,39 @@ void showHostKeyDialog(SessionEntry entry) {
                     monospace: true,
                   ),
                   const Spacer(),
-                  AppIconButton(
-                    icon: AppIcons.copy,
-                    size: 28,
-                    iconSize: 14,
-                    color: t.primary,
-                    tooltip: 'common.copy'.tr,
-                    onPressed: () {
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
                       Clipboard.setData(
                         ClipboardData(text: e.fingerprintSha256),
                       );
                       AppToast.success('common.copied'.tr);
                     },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppIcon(AppIcons.copy, size: 13, color: t.primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            'common.copy'.tr,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: t.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
               SelectableText(
                 e.fingerprintSha256,
                 style: TextStyle(
@@ -129,6 +149,7 @@ void showHostKeyDialog(SessionEntry entry) {
               label: 'session.hostkeyConnectAnyway'.tr,
               variant: AppButtonVariant.danger,
               size: AppButtonSize.sm,
+              expanded: true,
               onPressed: () {
                 Navigator.of(ctx).pop();
                 sessions.respondHostKey(entry, true);
@@ -138,6 +159,7 @@ void showHostKeyDialog(SessionEntry entry) {
               label: 'common.cancel'.tr,
               variant: AppButtonVariant.primary,
               size: AppButtonSize.sm,
+              expanded: true,
               onPressed: () {
                 Navigator.of(ctx).pop();
                 sessions.respondHostKey(entry, false);
@@ -149,6 +171,7 @@ void showHostKeyDialog(SessionEntry entry) {
               label: 'common.cancel'.tr,
               variant: AppButtonVariant.secondary,
               size: AppButtonSize.sm,
+              expanded: true,
               onPressed: () {
                 Navigator.of(ctx).pop();
                 sessions.respondHostKey(entry, false);
@@ -158,6 +181,7 @@ void showHostKeyDialog(SessionEntry entry) {
               label: 'session.hostkeyTrust'.tr,
               variant: AppButtonVariant.primary,
               size: AppButtonSize.sm,
+              expanded: true,
               onPressed: () {
                 Navigator.of(ctx).pop();
                 sessions.respondHostKey(entry, true);

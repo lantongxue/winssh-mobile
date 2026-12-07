@@ -197,9 +197,11 @@ class _DartHostsApi implements HostsApi {
     groupRepo.delete(id);
   }
 
+  static int _idSeq = 0;
+
   String _generateId() {
     final ts = DateTime.now().millisecondsSinceEpoch;
-    return 'h$ts';
+    return 'h$ts-${_idSeq++}';
   }
 }
 

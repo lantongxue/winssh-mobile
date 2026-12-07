@@ -143,26 +143,57 @@ class _AppSkeletonState extends State<AppSkeleton>
   }
 }
 
-/// ui/Progress：liquid glass 传输进度条（GlassProgressIndicator.linear）。
+/// ui/Progress：双体系传输进度条（Classic V2 渐变胶囊轨道 / Glass 线性进度）。
 class AppProgress extends StatelessWidget {
-  const AppProgress({super.key, this.value, this.height = 6, this.color});
+  const AppProgress({
+    super.key,
+    this.value,
+    this.height = 6,
+    this.color,
+    this.gradientEnd,
+  });
 
   final double? value;
   final double height;
   final Color? color;
+  final Color? gradientEnd;
 
   @override
   Widget build(BuildContext context) {
-    // 经典体系：M3 线性进度（4pt 轨道、full 圆角）。
+    // 经典体系（V2 现代极简）：圆角凹槽轨道 + 渐变填充。
     if (AppStyle.isClassic(context)) {
-      return SizedBox(
+      final t = context.tokens;
+      final v = value;
+      if (v == null) {
+        return SizedBox(
+          height: height,
+          child: LinearProgressIndicator(
+            color: color ?? t.primarySolid,
+            backgroundColor: t.muted,
+            minHeight: height,
+            borderRadius: BorderRadius.circular(AppRadius.full),
+          ),
+        );
+      }
+      final clamped = v.clamp(0.0, 1.0);
+      final start = color ?? t.primarySolid;
+      final end = gradientEnd ?? t.sky;
+      return Container(
         height: height,
-        child: LinearProgressIndicator(
-          value: value,
-          color: color,
-          backgroundColor: context.tokens.muted,
-          minHeight: height,
+        decoration: BoxDecoration(
+          color: t.muted,
           borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: clamped,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [start, end]),
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+          ),
         ),
       );
     }

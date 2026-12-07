@@ -5,9 +5,8 @@ import 'icon.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/IconButton：liquid glass 图标按钮（透明态，触控目标 ≥44，§7.3）。
-/// 导航/浮层上的玻璃控件用 GlassIconButton；transparent 态无持久玻璃层，
-/// 可安全置于玻璃页头内（避免玻璃嵌套玻璃）。
+/// ui/IconButton：双体系图标按钮（Classic M3/V2 subtle 胶囊 / Glass GlassIconButton）。
+/// [subtle] 对应 V2 页头 34×34 10pt 圆角轻底描边动作钮（新建分组 / 传输队列等）。
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
     super.key,
@@ -17,6 +16,7 @@ class AppIconButton extends StatelessWidget {
     this.size = 44,
     this.iconSize = AppIconSize.md,
     this.tooltip,
+    this.subtle = false,
   });
 
   final String icon;
@@ -25,11 +25,40 @@ class AppIconButton extends StatelessWidget {
   final double size;
   final double iconSize;
   final String? tooltip;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
     if (AppStyle.isClassic(context)) {
-      // 经典体系：M3 IconButton（状态层 + tonal 悬浮），触控目标 ≥ size。
+      if (subtle) {
+        final t = context.tokens;
+        final boxSize = size < 38 ? size : 34.0;
+        final btn = Material(
+          color: t.muted,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: t.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: boxSize,
+              height: boxSize,
+              child: Center(
+                child: AppIcon(
+                  icon,
+                  size: iconSize == AppIconSize.md ? 17 : iconSize,
+                  color: color ?? t.mutedForeground,
+                ),
+              ),
+            ),
+          ),
+        );
+        return Center(
+          child: tooltip == null ? btn : Tooltip(message: tooltip!, child: btn),
+        );
+      }
       return SizedBox(
         width: size,
         height: size,
@@ -42,13 +71,16 @@ class AppIconButton extends StatelessWidget {
         ),
       );
     }
-    final button = GlassIconButton(
-      icon: AppIcon(icon, size: iconSize),
-      onPressed: onPressed,
-      size: size,
-      iconSize: iconSize,
-      iconColor: color,
-      semanticLabel: tooltip,
+    final glassSize = subtle ? 36.0 : size;
+    final button = Center(
+      child: GlassIconButton(
+        icon: AppIcon(icon, size: subtle ? 17 : iconSize),
+        onPressed: onPressed,
+        size: glassSize,
+        iconSize: subtle ? 17 : iconSize,
+        iconColor: color,
+        semanticLabel: tooltip,
+      ),
     );
     if (tooltip == null) return button;
     return Tooltip(message: tooltip!, child: button);

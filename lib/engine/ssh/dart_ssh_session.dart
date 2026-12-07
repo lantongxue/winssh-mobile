@@ -124,7 +124,7 @@ class DartSshSession implements SshSessionApi {
   );
 
   static const _backlogCap = 256 * 1024; // §3.4：256KB 环形缓冲
-  static const _batchIntervalMs = 12; // 8–16ms 合帧
+  static const _batchIntervalMs = 8; // 8ms 合帧（匹配 120Hz 刷新周期）
   static const _pauseThreshold = 256 * 1024; // 合帧缓冲上限（背压阈值）
 
   final StringBuffer _backlog = StringBuffer();

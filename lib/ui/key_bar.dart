@@ -76,7 +76,7 @@ class KeyBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Container(
-      height: 48,
+      height: 46,
       decoration: BoxDecoration(
         color: t.terminalChrome,
         border: Border(top: BorderSide(color: t.keycapBorder)),
@@ -87,7 +87,7 @@ class KeyBar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
-            vertical: 6,
+            vertical: 7,
           ),
           children: [
             _KeyCap(label: 'Esc', onTap: () => onSend('\x1b')),
@@ -192,31 +192,26 @@ class _KeyCap extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.of(context, AppMotion.fast),
           constraints: const BoxConstraints(minWidth: 38),
-          height: 34,
+          height: 32,
           margin: const EdgeInsets.only(right: 5),
           padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: sticky ? t.primary : t.keycapBg,
-            borderRadius: BorderRadius.circular(7),
+            color: sticky ? t.primarySolid : t.keycapBg,
+            borderRadius: BorderRadius.circular(6.5),
             border: Border.all(
               color: sticky
                   ? t.sky.withValues(alpha: 0.7)
                   : t.keycapBorder,
             ),
+            // 仅修饰键激活时绘制发光阴影；常规 14 枚键帽免除每帧模糊阴影开销。
             boxShadow: sticky
                 ? [
                     BoxShadow(
-                      color: t.primary.withValues(alpha: 0.45),
+                      color: t.primary.withValues(alpha: 0.42),
                       blurRadius: 10,
                     ),
                   ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      blurRadius: 2,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -298,20 +293,13 @@ class _RepeatKeyCapState extends State<_RepeatKeyCap> {
       onLongPressEnd: (_) => _stopRepeat(),
       onLongPressCancel: _stopRepeat,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 36),
-        height: 34,
+        constraints: const BoxConstraints(minWidth: 34),
+        height: 32,
         margin: const EdgeInsets.only(right: 5),
         decoration: BoxDecoration(
           color: t.keycapBg,
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(6.5),
           border: Border.all(color: t.keycapBorder),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 2,
-              offset: const Offset(0, 1),
-            ),
-          ],
         ),
         child: Center(
           child: AppIcon(widget.icon, size: 15, color: t.terminalFg),

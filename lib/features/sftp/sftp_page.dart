@@ -23,28 +23,92 @@ import 'sftp_controller.dart';
 
 export 'sftp_controller.dart';
 
-/// SFTP 文件浏览器（V2）：胶囊面包屑 + 类型彩色编码图标 + 权限标签 + 悬浮批量操作胶囊。
+/// SFTP 文件浏览器（V2）：胶囊面包屑 + 内联 `..` 返回上级行 + 类型彩色图标 +
+/// 权限标签 + 悬浮批量操作胶囊。
+///
+/// 性能优化：拆分 Obx 作用域，多选勾选仅重绘单行 + 顶栏计数 + 底部栏，
+/// 消除整目录重复排序与全页重建；中间行免除 ClipRRect。
 class SftpPage extends StatelessWidget {
   const SftpPage({super.key});
 
+  static const _codeExts = {
+    'env',
+    'yml',
+    'yaml',
+    'json',
+    'conf',
+    'cfg',
+    'toml',
+    'ini',
+    'sh',
+    'bash',
+    'zsh',
+    'py',
+    'rs',
+    'dart',
+    'js',
+    'ts',
+    'go',
+    'xml',
+    'md',
+    'sql',
+  };
+  static const _archiveExts = {
+    'tar',
+    'gz',
+    'tgz',
+    'zip',
+    'bz2',
+    'xz',
+    '7z',
+    'rar',
+    'wspbak',
+  };
+
+  static (String icon, Color color, Color bg) visualTypeOf(
+    RemoteEntry entry,
+    AppTokens t,
+  ) {
+    if (entry.kind == RemoteEntryKind.dir) {
+      return (AppIcons.folder, t.coral, t.coralSoft);
+    }
+    if (entry.kind == RemoteEntryKind.link) {
+      return (AppIcons.link, t.sky, t.skySoft);
+    }
+    final name = entry.name.toLowerCase();
+    final dot = name.lastIndexOf('.');
+    final ext = dot >= 0 && dot < name.length - 1 ? name.substring(dot + 1) : '';
+    if (name.startsWith('.env') || _codeExts.contains(ext)) {
+      return (AppIcons.fileText, t.teal, t.tealSoft);
+    }
+    if (_archiveExts.contains(ext)) {
+      return (AppIcons.archive, t.warning, t.warning.withValues(alpha: 0.14));
+    }
+    return (AppIcons.file, t.mutedForeground, t.muted);
+  }
+
   void _showMenu(BuildContext context, SftpController c) {
+    final t = context.tokens;
     showAppMenu(context, [
       AppMenuEntry(
         id: 'refresh',
         label: 'common.refresh'.tr,
         icon: AppIcons.refresh,
+        iconColor: t.sky,
         onTap: c.load,
       ),
       AppMenuEntry(
         id: 'upload',
         label: 'sftp.upload'.tr,
         icon: AppIcons.upload,
+        iconColor: t.primary,
         onTap: c.upload,
       ),
       AppMenuEntry(
         id: 'mkdir',
         label: 'sftp.newDir'.tr,
         icon: AppIcons.folderPlus,
+        iconColor: t.coral,
         onTap: c.mkdir,
       ),
       AppMenuEntry(
@@ -79,36 +143,42 @@ class SftpPage extends StatelessWidget {
         id: 'select',
         label: 'sftp.select'.tr,
         icon: AppIcons.circleCheck,
+        iconColor: t.teal,
         onTap: c.enterSelect,
       ),
     ]);
   }
 
   void _showEntryMenu(BuildContext context, SftpController c, RemoteEntry e) {
+    final t = context.tokens;
     showAppMenu(context, [
       if (e.kind == RemoteEntryKind.file)
         AppMenuEntry(
           id: 'download',
           label: 'sftp.download'.tr,
           icon: AppIcons.download,
+          iconColor: t.primary,
           onTap: () => c.download(e),
         ),
       AppMenuEntry(
         id: 'rename',
         label: 'sftp.rename'.tr,
         icon: AppIcons.pencil,
+        iconColor: t.sky,
         onTap: () => c.rename(e),
       ),
       AppMenuEntry(
         id: 'details',
         label: 'sftp.details'.tr,
         icon: AppIcons.info,
+        iconColor: t.mutedForeground,
         onTap: () => _showDetails(context, c, e),
       ),
       AppMenuEntry(
         id: 'copyPath',
         label: 'sftp.copyPath'.tr,
         icon: AppIcons.copy,
+        iconColor: t.mutedForeground,
         onTap: () => c.copyPath(e),
       ),
       AppMenuEntry(
@@ -124,6 +194,7 @@ class SftpPage extends StatelessWidget {
   void _showDetails(BuildContext context, SftpController c, RemoteEntry e) {
     final isDir = e.kind == RemoteEntryKind.dir;
     final t = context.tokens;
+    final (icon, color, bg) = visualTypeOf(e, t);
     final rows = <Widget>[
       _DetailRow(
         label: 'sftp.fullPath'.tr,
@@ -158,74 +229,83 @@ class SftpPage extends StatelessWidget {
     showAppSheet(
       context,
       title: e.name,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: t.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: t.border),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  rows[i],
-                  if (i < rows.length - 1)
-                    Divider(
-                      height: 1,
-                      indent: 14,
-                      endIndent: 14,
-                      color: t.border.withValues(alpha: 0.75),
-                    ),
+      leading: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        alignment: Alignment.center,
+        child: AppIcon(icon, size: 15, color: color),
+      ),
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                color: t.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: t.border),
+              ),
+              child: Column(
+                children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    rows[i],
+                    if (i < rows.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: t.dividerHairline,
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              if (e.kind == RemoteEntryKind.file) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                if (e.kind == RemoteEntryKind.file) ...[
+                  Expanded(
+                    flex: 14,
+                    child: AppButton(
+                      label: 'sftp.download'.tr,
+                      icon: AppIcons.download,
+                      onPressed: () {
+                        Navigator.of(sheetCtx).pop();
+                        c.download(e);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
                 Expanded(
-                  flex: 14,
+                  flex: 10,
                   child: AppButton(
-                    label: 'sftp.download'.tr,
-                    icon: AppIcons.download,
-                    size: AppButtonSize.sm,
+                    label: 'sftp.rename'.tr,
+                    variant: AppButtonVariant.secondary,
                     onPressed: () {
-                      Navigator.of(context).pop();
-                      c.download(e);
+                      Navigator.of(sheetCtx).pop();
+                      c.rename(e);
                     },
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                flex: 10,
-                child: AppButton(
-                  label: 'sftp.rename'.tr,
-                  variant: AppButtonVariant.secondary,
-                  size: AppButtonSize.sm,
+                AppButton(
+                  label: 'common.delete'.tr,
+                  variant: AppButtonVariant.danger,
                   onPressed: () {
-                    Navigator.of(context).pop();
-                    c.rename(e);
+                    Navigator.of(sheetCtx).pop();
+                    c.delete(e);
                   },
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppButton(
-                label: 'common.delete'.tr,
-                variant: AppButtonVariant.danger,
-                size: AppButtonSize.sm,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  c.delete(e);
-                },
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -234,30 +314,35 @@ class SftpPage extends StatelessWidget {
     final t = context.tokens;
     showAppSheet(
       context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppListItem(
-            leading: _SmallActionTile(icon: AppIcons.upload, color: t.primary),
-            title: 'sftp.upload'.tr,
-            subtitle: 'sftp.uploadHint'.tr,
-            onTap: () {
-              Navigator.of(context).pop();
-              c.upload();
-            },
-          ),
-          AppListItem(
-            leading: _SmallActionTile(
-              icon: AppIcons.folderPlus,
-              color: t.coral,
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppListItem(
+              leading: _SmallActionTile(
+                icon: AppIcons.upload,
+                color: t.primary,
+              ),
+              title: 'sftp.upload'.tr,
+              subtitle: 'sftp.uploadHint'.tr,
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                c.upload();
+              },
             ),
-            title: 'sftp.newDir'.tr,
-            onTap: () {
-              Navigator.of(context).pop();
-              c.mkdir();
-            },
-          ),
-        ],
+            AppListItem(
+              leading: _SmallActionTile(
+                icon: AppIcons.folderPlus,
+                color: t.coral,
+              ),
+              title: 'sftp.newDir'.tr,
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                c.mkdir();
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -282,12 +367,13 @@ class SftpPage extends StatelessWidget {
     final shell = Get.find<ShellController>();
     final transfers = Get.find<TransfersController>();
     final t = context.tokens;
+    // 外层 Obx 仅订阅 selecting / selected.length / path=='/'，绝不在此调用 c.visible 排序。
     return Obx(() {
       final selecting = c.selecting.value;
       final selCount = c.selected.length;
-      final list = c.visible;
+      final atRoot = c.path.value == '/';
       return PopScope(
-        canPop: !selecting && c.path.value == '/',
+        canPop: !selecting && atRoot,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
           if (selecting) {
@@ -301,49 +387,113 @@ class SftpPage extends StatelessWidget {
               ? 'sftp.selectedCount'.trParams({'count': '$selCount'})
               : c.entry.host.displayName,
           subtitle: selecting ? null : 'sftp.channelReused'.tr,
-          showBack: true,
-          onBack: () {
-            if (selecting) {
-              c.exitSelect();
-              return;
-            }
-            Navigator.of(context).pop();
-          },
+          subtitleLeading: selecting
+              ? null
+              : AppStatusDot(color: t.teal, size: 6, glow: true),
+          centerTitle: selecting,
+          bordered: true,
+          showBack: !selecting,
+          leadingWidth: selecting ? 72 : null,
+          leading: selecting
+              ? Center(
+                  child: TextButton(
+                    onPressed: c.exitSelect,
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.mutedForeground,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 34),
+                    ),
+                    child: Text(
+                      'common.cancel'.tr,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          onBack: () => Navigator.of(context).pop(),
           actions: selecting
               ? [
-                  AppIconButton(
-                    icon: AppIcons.circleCheck,
-                    tooltip: 'sftp.selectAll'.tr,
-                    onPressed: c.toggleSelectAll,
+                  Center(
+                    child: TextButton(
+                      onPressed: c.toggleSelectAll,
+                      style: TextButton.styleFrom(
+                        foregroundColor: t.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        minimumSize: const Size(0, 34),
+                      ),
+                      child: Text(
+                        'sftp.selectAll'.tr,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ]
               : [
                   Obx(() {
                     final count = transfers.activeCount;
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        AppIconButton(
-                          icon: AppIcons.arrowUpDown,
-                          tooltip: 'transfers.title'.tr,
-                          onPressed: shell.openTransfers,
-                        ),
-                        if (count > 0)
-                          Positioned(
-                            right: 4,
-                            top: 4,
-                            child: AppBadge(
-                              label: '$count',
-                              tone: AppBadgeTone.primary,
-                              monospace: true,
-                            ),
+                    return Center(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AppIconButton(
+                            icon: AppIcons.arrowUpDown,
+                            subtle: true,
+                            tooltip: 'transfers.title'.tr,
+                            onPressed: shell.openTransfers,
                           ),
-                      ],
+                          if (count > 0)
+                            Positioned(
+                              right: -4,
+                              top: -4,
+                              child: IgnorePointer(
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 17,
+                                    minHeight: 17,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: t.primarySolid,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.full,
+                                    ),
+                                    border: Border.all(
+                                      color: t.background,
+                                      width: 1.8,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    count > 99 ? '99+' : '$count',
+                                    style: TextStyle(
+                                      fontFamily: 'JetBrains Mono',
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: t.primaryForeground,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     );
                   }),
+                  const SizedBox(width: 4),
                   Builder(
                     builder: (menuContext) => AppIconButton(
                       icon: AppIcons.ellipsisVertical,
+                      size: 38,
+                      iconSize: 18,
                       onPressed: () => _showMenu(menuContext, c),
                     ),
                   ),
@@ -351,9 +501,9 @@ class SftpPage extends StatelessWidget {
           floatingActionButton: selecting
               ? null
               : FloatingActionButton.extended(
-                  backgroundColor: t.primary,
+                  backgroundColor: t.primarySolid,
                   foregroundColor: t.primaryForeground,
-                  elevation: 4,
+                  elevation: 3,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
@@ -376,164 +526,16 @@ class SftpPage extends StatelessWidget {
               Column(
                 children: [
                   if (!selecting)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: t.surfaceContainerLow,
-                        border: Border(bottom: BorderSide(color: t.border)),
-                      ),
-                      child: Row(
-                        children: [
-                          AppIconButton(
-                            icon: AppIcons.arrowUp,
-                            size: 38,
-                            iconSize: 16,
-                            tooltip: 'sftp.parentDirectory'.tr,
-                            onPressed: c.path.value == '/' ? null : c.goUp,
-                          ),
-                          Expanded(
-                            child: AppBreadcrumb(
-                              segments: c.segments,
-                              onTap: c.jumpTo,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (!selecting && list.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        8,
-                        AppSpacing.lg,
-                        6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${'sftp.itemsCount'.trParams({'n': '${list.length}'})}${c.showHidden.value ? ' · ${'sftp.withHidden'.tr}' : ''}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: t.mutedForeground,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _MiniToolPill(
-                            icon: AppIcons.arrowUpDown,
-                            label: _sortLabel(c.sort.value),
-                            onTap: () => _cycleSort(c),
-                          ),
-                          const SizedBox(width: 6),
-                          _MiniToolPill(
-                            icon: AppIcons.circleCheck,
-                            label: 'sftp.select'.tr,
-                            onTap: c.enterSelect,
-                          ),
-                        ],
-                      ),
-                    ),
+                    _SftpBreadcrumbBar(controller: c),
                   Expanded(
-                    child: Obx(() {
-                      if (c.loading.value && c.entries.isEmpty) {
-                        return ListView(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          children: [
-                            for (var i = 0; i < 8; i++) ...[
-                              const AppSkeleton(
-                                height: 50,
-                                radius: AppRadius.md,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                            ],
-                          ],
-                        );
-                      }
-                      final error = c.error.value;
-                      if (error != null) {
-                        return AppEmpty(
-                          icon: AppIcons.circleAlert,
-                          title: SftpController.errorText(error),
-                          actionLabel: 'common.retry'.tr,
-                          onAction: c.load,
-                        );
-                      }
-                      final visibleList = c.visible;
-                      if (visibleList.isEmpty) {
-                        return AppEmpty(
-                          icon: AppIcons.folder,
-                          title: 'sftp.emptyDir'.tr,
-                        );
-                      }
-                      final isSelecting = c.selecting.value;
-                      return RefreshIndicator(
-                        onRefresh: c.load,
-                        color: t.primary,
-                        child: ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.fromLTRB(
-                            AppSpacing.lg,
-                            isSelecting ? AppSpacing.sm : 2,
-                            AppSpacing.lg,
-                            isSelecting ? 94 : 96,
-                          ),
-                          itemCount: visibleList.length,
-                          itemBuilder: (context, i) {
-                            final e = visibleList[i];
-                            final isFirst = i == 0;
-                            final isLast = i == visibleList.length - 1;
-                            final borderRadius = BorderRadius.vertical(
-                              top: isFirst
-                                  ? const Radius.circular(AppRadius.lg)
-                                  : Radius.zero,
-                              bottom: isLast
-                                  ? const Radius.circular(AppRadius.lg)
-                                  : Radius.zero,
-                            );
-                            final side = BorderSide(color: t.border);
-                            return Container(
-                              decoration: BoxDecoration(
-                                color: t.card,
-                                borderRadius: borderRadius,
-                                border: Border(
-                                  left: side,
-                                  right: side,
-                                  top: isFirst ? side : BorderSide.none,
-                                  bottom: isLast ? side : BorderSide.none,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: borderRadius,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _EntryRow(
-                                      entry: e,
-                                      controller: c,
-                                      selecting: isSelecting,
-                                      selected: c.isSelected(e.name),
-                                      onMenu: (itemContext) =>
-                                          _showEntryMenu(itemContext, c, e),
-                                      onDetails: () =>
-                                          _showDetails(context, c, e),
-                                    ),
-                                    if (!isLast)
-                                      Divider(
-                                        height: 1,
-                                        indent: 58,
-                                        endIndent: 12,
-                                        color: t.border.withValues(alpha: 0.75),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    }),
+                    child: _SftpDirectoryBody(
+                      controller: c,
+                      selecting: selecting,
+                      onCycleSort: () => _cycleSort(c),
+                      sortLabel: _sortLabel,
+                      onEntryMenu: (ctx, e) => _showEntryMenu(ctx, c, e),
+                      onDetails: (e) => _showDetails(context, c, e),
+                    ),
                   ),
                 ],
               ),
@@ -549,6 +551,282 @@ class SftpPage extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+class _SftpBreadcrumbBar extends StatelessWidget {
+  const _SftpBreadcrumbBar({required this.controller});
+
+  final SftpController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Obx(() {
+      final isRoot = controller.path.value == '/';
+      return Container(
+        height: 40,
+        decoration: BoxDecoration(
+          color: t.surfaceContainerLow,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: Row(
+          children: [
+            AppIconButton(
+              icon: AppIcons.arrowUp,
+              size: 36,
+              iconSize: 15,
+              tooltip: 'sftp.parentDirectory'.tr,
+              onPressed: isRoot ? null : controller.goUp,
+            ),
+            Expanded(
+              child: AppBreadcrumb(
+                segments: controller.segments,
+                onTap: controller.jumpTo,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _SftpDirectoryBody extends StatelessWidget {
+  const _SftpDirectoryBody({
+    required this.controller,
+    required this.selecting,
+    required this.onCycleSort,
+    required this.sortLabel,
+    required this.onEntryMenu,
+    required this.onDetails,
+  });
+
+  final SftpController controller;
+  final bool selecting;
+  final VoidCallback onCycleSort;
+  final String Function(SftpSort) sortLabel;
+  final void Function(BuildContext, RemoteEntry) onEntryMenu;
+  final void Function(RemoteEntry) onDetails;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final t = context.tokens;
+    return Obx(() {
+      if (c.loading.value && c.entries.isEmpty) {
+        return ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            for (var i = 0; i < 8; i++) ...[
+              const AppSkeleton(height: 50, radius: AppRadius.md),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ],
+        );
+      }
+      final error = c.error.value;
+      if (error != null) {
+        return AppEmpty(
+          icon: AppIcons.circleAlert,
+          title: SftpController.errorText(error),
+          actionLabel: 'common.retry'.tr,
+          onAction: c.load,
+        );
+      }
+      final visibleList = c.visible;
+      final showParentRow = !selecting && c.path.value != '/';
+      if (visibleList.isEmpty && !showParentRow) {
+        return AppEmpty(
+          icon: AppIcons.folder,
+          title: 'sftp.emptyDir'.tr,
+        );
+      }
+      final totalRows = visibleList.length + (showParentRow ? 1 : 0);
+      final side = BorderSide(color: t.border);
+      return Column(
+        children: [
+          if (!selecting && visibleList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                8,
+                AppSpacing.lg,
+                6,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${'sftp.itemsCount'.trParams({'n': '${visibleList.length}'})}${c.showHidden.value ? ' · ${'sftp.withHidden'.tr}' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: t.mutedForeground,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _MiniToolPill(
+                    icon: AppIcons.arrowUpDown,
+                    label: sortLabel(c.sort.value),
+                    onTap: onCycleSort,
+                  ),
+                  const SizedBox(width: 6),
+                  _MiniToolPill(
+                    icon: AppIcons.circleCheck,
+                    label: 'sftp.select'.tr,
+                    onTap: c.enterSelect,
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: c.load,
+              color: t.primary,
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                cacheExtent: 400,
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  selecting ? AppSpacing.sm : 2,
+                  AppSpacing.lg,
+                  selecting ? 94 : 96,
+                ),
+                itemCount: totalRows,
+                itemBuilder: (context, i) {
+                  final isFirst = i == 0;
+                  final isLast = i == totalRows - 1;
+                  final hasCorners = isFirst || isLast;
+                  final borderRadius = hasCorners
+                      ? BorderRadius.vertical(
+                          top: isFirst
+                              ? const Radius.circular(AppRadius.lg)
+                              : Radius.zero,
+                          bottom: isLast
+                              ? const Radius.circular(AppRadius.lg)
+                              : Radius.zero,
+                        )
+                      : null;
+
+                  final Widget rowWidget;
+                  if (showParentRow && i == 0) {
+                    rowWidget = _ParentDirRow(onTap: c.goUp);
+                  } else {
+                    final e = visibleList[showParentRow ? i - 1 : i];
+                    rowWidget = _EntryRow(
+                      entry: e,
+                      controller: c,
+                      selecting: selecting,
+                      onMenu: (itemContext) => onEntryMenu(itemContext, e),
+                      onDetails: () => onDetails(e),
+                    );
+                  }
+
+                  final inner = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      rowWidget,
+                      if (!isLast)
+                        Divider(
+                          height: 1,
+                          indent: 58,
+                          endIndent: 12,
+                          color: t.dividerHairline,
+                        ),
+                    ],
+                  );
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: t.card,
+                      borderRadius: borderRadius,
+                      border: Border(
+                        left: side,
+                        right: side,
+                        top: isFirst ? side : BorderSide.none,
+                        bottom: isLast ? side : BorderSide.none,
+                      ),
+                    ),
+                    child: hasCorners
+                        ? ClipRRect(borderRadius: borderRadius!, child: inner)
+                        : inner,
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// V2 内联 `..` 返回上级目录行，单手拇指无需够顶部面包屑即可回退。
+class _ParentDirRow extends StatelessWidget {
+  const _ParentDirRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: t.muted,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: AppIcon(
+                  AppIcons.cornerUpLeft,
+                  size: 16,
+                  color: t.mutedForeground,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      '..',
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.foreground,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'sftp.parentDirectory'.tr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: t.mutedForeground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -570,7 +848,7 @@ class _MiniToolPill extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 25,
+        height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: t.muted,
@@ -625,7 +903,6 @@ class _EntryRow extends StatelessWidget {
     required this.onMenu,
     required this.onDetails,
     this.selecting = false,
-    this.selected = false,
   });
 
   final RemoteEntry entry;
@@ -633,71 +910,18 @@ class _EntryRow extends StatelessWidget {
   final void Function(BuildContext) onMenu;
   final VoidCallback onDetails;
   final bool selecting;
-  final bool selected;
-
-  static const _codeExts = {
-    'env',
-    'yml',
-    'yaml',
-    'json',
-    'conf',
-    'cfg',
-    'toml',
-    'ini',
-    'sh',
-    'bash',
-    'zsh',
-    'py',
-    'rs',
-    'dart',
-    'js',
-    'ts',
-    'go',
-    'xml',
-    'md',
-    'sql',
-  };
-  static const _archiveExts = {
-    'tar',
-    'gz',
-    'tgz',
-    'zip',
-    'bz2',
-    'xz',
-    '7z',
-    'rar',
-    'wspbak',
-  };
-
-  (String icon, Color color, Color bg) _visualType(AppTokens t) {
-    if (entry.kind == RemoteEntryKind.dir) {
-      return (AppIcons.folder, t.coral, t.coral.withValues(alpha: 0.14));
-    }
-    if (entry.kind == RemoteEntryKind.link) {
-      return (AppIcons.link, t.sky, t.sky.withValues(alpha: 0.14));
-    }
-    final name = entry.name.toLowerCase();
-    final dot = name.lastIndexOf('.');
-    final ext = dot >= 0 && dot < name.length - 1 ? name.substring(dot + 1) : '';
-    if (name.startsWith('.env') || _codeExts.contains(ext)) {
-      return (AppIcons.fileText, t.teal, t.teal.withValues(alpha: 0.14));
-    }
-    if (_archiveExts.contains(ext)) {
-      return (AppIcons.archive, t.warning, t.warning.withValues(alpha: 0.14));
-    }
-    return (AppIcons.file, t.mutedForeground, t.muted);
-  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final e = entry;
-    final (icon, color, bg) = _visualType(t);
+    final (icon, color, bg) = SftpPage.visualTypeOf(e, t);
     final octal = Fmt.modeOctal(e.mode);
     final timeStr = Fmt.relativeTime(
       DateTime.fromMillisecondsSinceEpoch(e.mtimeMs),
     );
-    return Material(
+
+    Widget buildRow(bool selected) => Material(
       color: selecting && selected ? t.accent : Colors.transparent,
       child: Builder(
         builder: (itemContext) => InkWell(
@@ -712,7 +936,7 @@ class _EntryRow extends StatelessWidget {
           },
           onLongPress: selecting ? null : () => onMenu(itemContext),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9.5),
             child: Row(
               children: [
                 if (selecting) ...[
@@ -720,10 +944,10 @@ class _EntryRow extends StatelessWidget {
                     width: 20,
                     height: 20,
                     decoration: BoxDecoration(
-                      color: selected ? t.primary : Colors.transparent,
+                      color: selected ? t.primarySolid : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected ? t.primary : t.input,
+                        color: selected ? t.primarySolid : t.input,
                         width: 1.5,
                       ),
                     ),
@@ -831,6 +1055,10 @@ class _EntryRow extends StatelessWidget {
         ),
       ),
     );
+
+    if (!selecting) return buildRow(false);
+    // 仅多选模式下订阅本行选中状态，勾选单行零触发整列表重建。
+    return Obx(() => buildRow(controller.isSelected(e.name)));
   }
 }
 
@@ -847,7 +1075,9 @@ class _BatchBar extends StatelessWidget {
       final count = c.selected.length;
       final fileCount = c.selectedFileCount;
       final totalBytes = c.entries
-          .where((e) => c.selected.contains(e.name) && e.kind == RemoteEntryKind.file)
+          .where(
+            (e) => c.selected.contains(e.name) && e.kind == RemoteEntryKind.file,
+          )
           .fold<int>(0, (acc, e) => acc + e.size);
       return Container(
         height: 58,
@@ -858,9 +1088,9 @@ class _BatchBar extends StatelessWidget {
           border: Border.all(color: t.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.28),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(alpha: t.isDark ? 0.34 : 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),

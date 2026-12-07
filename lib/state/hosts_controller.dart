@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/enums.dart';
 import '../engine/api.dart';
+import 'sessions_controller.dart';
 import 'settings_controller.dart';
 import 'transfers_controller.dart';
 
@@ -35,6 +36,9 @@ class HostsController extends GetxController {
 
   /// 当前协议筛选；null = 全部。
   final kindFilter = Rxn<HostKind>();
+
+  /// V2 仅看活跃会话主机筛选片（与协议筛选互斥）。
+  final activeOnly = false.obs;
 
   /// 用户手动收起的分组 id。搜索时强制展开、但不清掉这份选择，
   /// 清空搜索后恢复用户自己的开合状态（与桌面端一致）。
@@ -124,6 +128,18 @@ class HostsController extends GetxController {
     return hosts.where((h) => _matches(h, _groupName(h.groupId), q)).length;
   }
 
+  /// 各协议在当前搜索词下的主机数（供 V2 筛选片显示如 `SSH 11`）。
+  Map<HostKind, int> get kindCounts {
+    final q = _normalizedQuery;
+    final counts = <HostKind, int>{};
+    for (final h in hosts) {
+      if (q.isNotEmpty && !_matches(h, _groupName(h.groupId), q)) continue;
+      final k = HostKind.fromStrOrDefault(h.kind);
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    return counts;
+  }
+
   /// 搜索 + 协议筛选后的扁平常量列表（保留给既有调用方/tests）。
   List<HostRow> get filtered {
     final q = _normalizedQuery;
@@ -138,18 +154,26 @@ class HostsController extends GetxController {
     return list;
   }
 
-  /// 分组视图：始终按分组归类；搜索或协议筛选时隐藏空分组。
+  /// 分组视图：始终按分组归类；搜索或协议/活跃筛选时隐藏空分组。
   /// 未筛选时保留空分组（与桌面端一致）。
   List<HostGroupView> get grouped {
     final q = _normalizedQuery;
     final kind = kindFilter.value;
+    final onlyActive = activeOnly.value;
     final searching = q.isNotEmpty;
-    final narrowed = searching || kind != null;
+    final narrowed = searching || kind != null || onlyActive;
+    final sessions =
+        onlyActive && Get.isRegistered<SessionsController>()
+        ? Get.find<SessionsController>()
+        : null;
     final views = <HostGroupView>[];
 
     for (final group in groups) {
       final list = hosts.where((h) {
         if (h.groupId != group.id) return false;
+        if (onlyActive && (sessions == null || !sessions.hasActiveSessionForHost(h.id))) {
+          return false;
+        }
         if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
           return false;
         }
@@ -162,7 +186,7 @@ class HostsController extends GetxController {
           group: group,
           hosts: list,
           // 搜索时全部展开；清空后回到用户自己的开合状态。
-          expanded: searching || !collapsedGroups.contains(group.id),
+          expanded: searching || onlyActive || !collapsedGroups.contains(group.id),
         ),
       );
     }
@@ -171,6 +195,9 @@ class HostsController extends GetxController {
     final known = groups.map((g) => g.id).toSet();
     final orphans = hosts.where((h) {
       if (known.contains(h.groupId)) return false;
+      if (onlyActive && (sessions == null || !sessions.hasActiveSessionForHost(h.id))) {
+        return false;
+      }
       if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
         return false;
       }
@@ -183,7 +210,7 @@ class HostsController extends GetxController {
         HostGroupView(
           group: const HostGroup(id: -1, name: ''),
           hosts: orphans,
-          expanded: searching || !collapsedGroups.contains(-1),
+          expanded: searching || onlyActive || !collapsedGroups.contains(-1),
         ),
       );
     }
@@ -236,8 +263,14 @@ class HostsController extends GetxController {
   }
 
   void setKindFilter(HostKind? kind) {
+    activeOnly.value = false;
     if (kindFilter.value == kind) return;
     kindFilter.value = kind;
+  }
+
+  void setActiveOnly(bool value) {
+    if (value) kindFilter.value = null;
+    activeOnly.value = value;
   }
 
   /// 点分组头开合。搜索中也可点：收起选择先记下，清空搜索后生效。

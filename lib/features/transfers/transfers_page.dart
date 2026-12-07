@@ -27,6 +27,7 @@ class TransfersPage extends StatelessWidget {
       title: 'transfers.title'.tr,
       subtitle: 'transfers.subtitle'.tr,
       showBack: true,
+      bordered: true,
       actions: [
         Obx(
           () => AppButton(
@@ -65,30 +66,34 @@ class TransfersPage extends StatelessWidget {
                   p.state != TransferState.queued,
             )
             .toList();
-        return ListView(
+        final items = <Object>[
+          if (active.isNotEmpty) ...[
+            '${'transfers.inProgress'.tr} · ${active.length}',
+            ...active,
+          ],
+          if (finished.isNotEmpty) ...[
+            '${'transfers.finished'.tr} · ${finished.length}',
+            ...finished,
+          ],
+        ];
+        return ListView.builder(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.sm,
             AppSpacing.lg,
             AppSpacing.xl,
           ),
-          children: [
-            if (active.isNotEmpty) ...[
-              _SectionTitle(
-                '${'transfers.inProgress'.tr} · ${active.length}',
-                color: t.mutedForeground,
-              ),
-              for (final task in active) _TransferCard(task: task),
-            ],
-            if (finished.isNotEmpty) ...[
-              if (active.isNotEmpty) const SizedBox(height: AppSpacing.sm),
-              _SectionTitle(
-                '${'transfers.finished'.tr} · ${finished.length}',
-                color: t.mutedForeground,
-              ),
-              for (final task in finished) _TransferCard(task: task),
-            ],
-          ],
+          itemCount: items.length,
+          itemBuilder: (context, i) {
+            final item = items[i];
+            if (item is String) {
+              return Padding(
+                padding: EdgeInsets.only(top: i > 0 ? AppSpacing.sm : 0),
+                child: _SectionTitle(item, color: t.mutedForeground),
+              );
+            }
+            return _TransferCard(task: item as TransferProgress);
+          },
         );
       }),
     );
@@ -176,6 +181,7 @@ class _TransferCard extends StatelessWidget {
               ? t.destructive.withValues(alpha: 0.30)
               : t.border,
         ),
+        boxShadow: t.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,7 +290,16 @@ class _TransferCard extends StatelessWidget {
           ),
           if (p.state == TransferState.running) ...[
             const SizedBox(height: 11),
-            AppProgress(value: p.fraction, height: 6, color: accent),
+            AppProgress(
+              value: p.fraction,
+              height: 6,
+              color: p.direction == TransferDirection.down
+                  ? t.primarySolid
+                  : t.warning,
+              gradientEnd: p.direction == TransferDirection.down
+                  ? t.sky
+                  : t.coral,
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
