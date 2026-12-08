@@ -10,6 +10,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 class FloatingDockItem {
@@ -181,7 +182,7 @@ class FloatingDock extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: AppStyle.isClassic(context)
                   ? AppDockBar(items: items, index: index, onTap: onTap)
-                  : _glassBar(t),
+                  : _glassBar(context, t),
             ),
           ),
         ],
@@ -189,14 +190,15 @@ class FloatingDock extends StatelessWidget {
     );
   }
 
-  /// 玻璃：库默认 iOS 27 折射 platter + 流体透镜（Impeller 走 native premium，
-  /// Skia/Web 及低端机由根部 GlassAdaptiveScope 自动降档），padding 归零套 FlClash 同一几何。
-  Widget _glassBar(AppTokens t) {
+  /// 玻璃：iOS 27 校准磨砂折射 platter（[glassDockSettings] 防底卡文字穿叠）+
+  /// 原生流体透镜，padding 归零套 FlClash 同一几何。
+  Widget _glassBar(BuildContext context, AppTokens t) {
     return Material(
       type: MaterialType.transparency,
       child: GlassTabBar.bottom(
         selectedIndex: index,
         onTabSelected: onTap,
+        settings: glassDockSettings(context),
         horizontalPadding: 0,
         verticalPadding: 0,
         barHeight: kDockBarHeight,

@@ -128,6 +128,12 @@ Future<T?> showAppSheet<T>(
     surfaceStyle: GlassSurfaceStyle.glass,
     settings: glassOverlaySettings(context),
     barrierColor: t.scrim,
-    builder: content,
+    // GlassModalSheet 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
+    // 供弹层内 Material 控件（如在弹层内从液态玻璃切回经典体系时，退场帧里
+    // AppListItem / AppIconButton 切至 ListTile / IconButton）正常渲染不抛断言。
+    builder: (sheetContext) => Material(
+      type: MaterialType.transparency,
+      child: content(sheetContext),
+    ),
   );
 }

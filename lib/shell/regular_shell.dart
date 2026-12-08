@@ -14,6 +14,7 @@ import '../ui/field.dart';
 import '../ui/icon.dart';
 import '../ui/icon_button.dart';
 import '../ui/icons.dart';
+import '../ui/page.dart';
 import '../ui/sidebar_item.dart';
 import '../ui/tokens.dart';
 import 'page_tables.dart';
@@ -75,7 +76,8 @@ class RegularShell extends StatelessWidget {
                       settings: settings,
                       page: page.page,
                       binding: page.binding,
-                      transition: Transition.cupertino,
+                      customTransition: AppCupertinoTransition.instance,
+                      transitionDuration: kAppPageTransitionDuration,
                       popGesture: true,
                     );
                   }

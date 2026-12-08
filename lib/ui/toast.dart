@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 enum AppToastType { success, error, info }
@@ -69,6 +70,7 @@ abstract final class AppToast {
       type: glassType,
       icon: AppIcon(icon, size: AppIconSize.sm),
       position: GlassToastPosition.top,
+      settings: glassOverlaySettings(context),
       duration: const Duration(milliseconds: 2200),
     );
   }

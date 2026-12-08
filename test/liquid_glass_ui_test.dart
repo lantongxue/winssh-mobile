@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -8,6 +9,7 @@ import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/header.dart';
 import 'package:winssh/ui/icon_button.dart';
 import 'package:winssh/ui/icons.dart';
+import 'package:winssh/ui/list_item.dart';
 import 'package:winssh/ui/page.dart';
 import 'package:winssh/ui/sheet.dart';
 import 'package:winssh/ui/slider.dart';
@@ -61,6 +63,16 @@ void main() {
     expect(scaffold.enableBackgroundSampling, isFalse);
     expect(scaffold.transitionCornerRadius, 0.0);
     expect(scaffold.background, isA<RepaintBoundary>());
+    // 回归：环境光晕背景必须先铺不透明 ColoredBox(t.background) 再叠径向渐变，
+    // 不可只放 BoxDecoration(color: ..., gradient: ...)（Paint.shader 会忽略 color 导致页面全透明残影）。
+    final bgBoundary = scaffold.background! as RepaintBoundary;
+    expect(bgBoundary.child, isA<ColoredBox>());
+    final bgFill = bgBoundary.child! as ColoredBox;
+    expect(bgFill.color, AppTokens.dark.background);
+    expect(bgFill.color.a, 1.0);
+    expect(bgFill.child, isA<DecoratedBox>());
+    final gradientBox = (bgFill.child! as DecoratedBox).decoration as BoxDecoration;
+    expect(gradientBox.gradient, isA<RadialGradient>());
     expect(
       find.ancestor(
         of: find.byType(GlassScaffold),
@@ -68,6 +80,36 @@ void main() {
       ),
       findsAtLeastNWidgets(1),
     );
+  });
+
+  testWidgets('AppCupertinoTransition 直接传递原始线性动画，不做二次套曲线', (tester) async {
+    final primary = AnimationController(vsync: const TestVSync(), value: 0.4);
+    final secondary = AnimationController(vsync: const TestVSync(), value: 0.0);
+    addTearDown(() {
+      primary.dispose();
+      secondary.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (ctx) => AppCupertinoTransition.instance.buildTransition(
+            ctx,
+            null,
+            null,
+            primary,
+            secondary,
+            const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+
+    final transition = tester.widget<CupertinoPageTransition>(
+      find.byType(CupertinoPageTransition),
+    );
+    expect(identical(transition.primaryRouteAnimation, primary), isTrue);
+    expect(identical(transition.secondaryRouteAnimation, secondary), isTrue);
   });
 
   testWidgets('AppHeader(glass)：页头走 standard 轻量玻璃并归零 blur/frost，避免推页首帧阻塞', (
@@ -344,6 +386,11 @@ void main() {
 
     await tester.pumpWidget(buildDock(true));
     final visibleElement = tester.element(find.byType(GlassTabBar));
+    final darkBar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+    expect(darkBar.settings, isNotNull);
+    expect(darkBar.settings!.blur, greaterThanOrEqualTo(16));
+    expect(darkBar.settings!.frost, 0);
+    expect(darkBar.settings!.glassColor.a, greaterThanOrEqualTo(0.72));
 
     await tester.pumpWidget(buildDock(false));
     expect(find.byType(GlassTabBar), findsNothing);
@@ -362,6 +409,37 @@ void main() {
     await tester.pumpWidget(buildDock(true));
     final restoredElement = tester.element(find.byType(GlassTabBar));
     expect(identical(restoredElement, visibleElement), isTrue);
+  });
+
+  testWidgets('FloatingDock(glass) 浅色模式下提供足量磨砂、不透明度与悬浮投影', (tester) async {
+    await tester.pumpWidget(
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light, style: VisualStyle.glass),
+          home: FloatingDock(
+            visible: true,
+            index: 0,
+            onTap: (_) {},
+            items: const [
+              FloatingDockItem(icon: AppIcons.server, label: '主机'),
+              FloatingDockItem(icon: AppIcons.terminal, label: '会话'),
+              FloatingDockItem(icon: AppIcons.settings, label: '设置'),
+            ],
+            body: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+
+    final bar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
+    expect(bar.settings, isNotNull);
+    expect(bar.settings!.blur, greaterThanOrEqualTo(16));
+    expect(bar.settings!.frost, 0);
+    expect(bar.settings!.glassColor.a, greaterThanOrEqualTo(0.72));
+    expect(bar.settings!.glassColor.computeLuminance(), greaterThan(0.85));
+    expect(bar.settings!.shadow, isNotEmpty);
   });
 
   testWidgets('AppSlider：经典走 Slider，玻璃走 GlassSlider', (tester) async {
@@ -499,5 +577,95 @@ void main() {
     expect(lightOverlay.frost, 0);
     expect(lightOverlay.glassColor.a, greaterThanOrEqualTo(0.80));
     expect(lightOverlay.glassColor.computeLuminance(), greaterThan(0.85));
+  });
+
+  testWidgets('showAppSheet(glass)：弹层内从液态玻璃切回经典体系时 ListTile 不因缺 Material 崩溃', (
+    tester,
+  ) async {
+    final style = ValueNotifier<VisualStyle>(VisualStyle.glass);
+    addTearDown(style.dispose);
+    late BuildContext rootCtx;
+
+    await tester.pumpWidget(
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: ValueListenableBuilder<VisualStyle>(
+          valueListenable: style,
+          builder: (_, vs, _) => MaterialApp(
+            theme: buildAppTheme(Brightness.light, style: vs),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) {
+                  rootCtx = ctx;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    showAppSheet<void>(
+      rootCtx,
+      title: '视觉风格',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppListItem(
+            title: '现代极简',
+            selected: true,
+            onTap: () => style.value = VisualStyle.classic,
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(GlassListTile), findsOneWidget);
+
+    // 1. 弹层打开时切回经典体系：等待 AnimatedTheme 过渡完成，AppListItem 转为
+    // Material ListTile（含 selected 态）且不抛 "No Material widget found"。
+    style.value = VisualStyle.classic;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ListTile), findsOneWidget);
+    Navigator.of(rootCtx, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+
+    // 2. 复现设置页「视觉风格」真实路径：玻璃弹层内点击切回经典并立即 pop，
+    // 退场动画途中主题翻转为 classic 时无异常。
+    style.value = VisualStyle.glass;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    showAppSheet<void>(
+      rootCtx,
+      title: '视觉风格',
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppListItem(
+              title: '现代极简',
+              onTap: () {
+                style.value = VisualStyle.classic;
+                Navigator.of(sheetCtx).pop();
+              },
+            ),
+            const AppListItem(title: '液态玻璃', selected: true),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('现代极简'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

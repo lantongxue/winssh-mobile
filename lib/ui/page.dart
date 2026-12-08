@@ -1,9 +1,43 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'header.dart';
 import 'style.dart';
 import 'tokens.dart';
+
+/// 嵌套路由推页时长（350ms 贴合原生 UIKit push，单曲线 Cupertino 缓动顺滑不急刹）。
+const Duration kAppPageTransitionDuration = Duration(milliseconds: 350);
+
+/// 原生单曲线 Cupertino 推页转场：绕开 GetX `Transition.cupertino` 先套一层
+/// `CurvedAnimation(easeOutQuad)` 再传给 `CupertinoPageTransition` 二次套
+/// `fastEaseInToSlowEaseOut` 的已知 bug（该二次缓动会让进页前 100ms 急刹、
+/// 退页中段停顿，并与单曲线 `secondaryRouteAnimation` 严重不同步）。
+class AppCupertinoTransition extends CustomTransition {
+  AppCupertinoTransition();
+
+  static final AppCupertinoTransition instance = AppCupertinoTransition();
+
+  @override
+  Widget buildTransition(
+    BuildContext context,
+    Curve? curve,
+    Alignment? alignment,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final linearTransition =
+        Navigator.maybeOf(context)?.userGestureInProgress ?? false;
+    return CupertinoPageTransition(
+      primaryRouteAnimation: animation,
+      secondaryRouteAnimation: secondaryAnimation,
+      linearTransition: linearTransition,
+      child: child,
+    );
+  }
+}
 
 /// ui/AppPage：页面骨架（Classic Scaffold / Glass GlassScaffold）。
 /// extendBody:false → body 排在页头之下、底栏之上（与原生 Scaffold 同布局，
@@ -87,28 +121,32 @@ class AppPage extends StatelessWidget {
     final bgColor = backgroundColor ?? t.background;
     // 液态玻璃体系在标准页面背景上铺设极淡右上角环境径向光晕（visual-v2 .app-surface::before），
     // 单次静态绘制（RepaintBoundary 缓存纹理）零 BackdropFilter 开销，让页头按钮、Dock 与浮层有真实色彩深度。
+    // 必须先以不透明 ColoredBox(color: bgColor) 打底再叠渐变：BoxDecoration 同时传 color 与
+    // gradient 时 Paint.shader 会覆盖 Paint.color，导致页面背景退化为全透明、推页时透出底层页面残影。
     // 显式指定 backgroundColor（如终端深黑画布）时不叠加光晕。
     final Widget? ambientBg = backgroundColor != null
         ? null
         : RepaintBoundary(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: bgColor,
-                gradient: RadialGradient(
-                  center: const Alignment(0.72, -0.88),
-                  radius: 1.05,
-                  colors: t.isDark
-                      ? const [
-                          Color(0x2238BDF8),
-                          Color(0x128B5CF6),
-                          Color(0x00000000),
-                        ]
-                      : const [
-                          Color(0x1C38BDF8),
-                          Color(0x0E8B5CF6),
-                          Color(0x00000000),
-                        ],
-                  stops: const [0.0, 0.42, 0.78],
+            child: ColoredBox(
+              color: bgColor,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.72, -0.88),
+                    radius: 1.05,
+                    colors: t.isDark
+                        ? const [
+                            Color(0x2238BDF8),
+                            Color(0x128B5CF6),
+                            Color(0x00000000),
+                          ]
+                        : const [
+                            Color(0x1C38BDF8),
+                            Color(0x0E8B5CF6),
+                            Color(0x00000000),
+                          ],
+                    stops: const [0.0, 0.42, 0.78],
+                  ),
                 ),
               ),
             ),

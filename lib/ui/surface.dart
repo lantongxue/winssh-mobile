@@ -25,6 +25,40 @@ LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   );
 }
 
+/// 解析悬浮底栏（[FloatingDock] / `GlassTabBar.bottom`）的 iOS 27 磨砂玻璃光学：
+/// 比全屏弹层略轻盈通透（~76% 磨砂体色 + `blur: 18`），既让滚动经过底栏的彩色图标透出柔和光晕，
+/// 又彻底消除 `ios27Light/Dark` 默认 `frostOpacity < 1` 及降档 `blur: 3.5` 导致的底卡锐利文字穿叠；
+/// 浅色下补足双层轻盈悬浮投影，确保胶囊轮廓在纯白卡片之上清晰分离。
+LiquidGlassSettings glassDockSettings(BuildContext context) {
+  final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+  final themeSettings = GlassThemeData.of(context).settingsFor(context) ??
+      (isDark ? GlassThemeSettings.ios27Dark : GlassThemeSettings.ios27Light);
+  final resolved = themeSettings.applyTo(const LiquidGlassSettings());
+  return resolved.copyWith(
+    blur: 18.0,
+    frost: 0.0,
+    frostOpacity: 1.0,
+    glassColor: isDark
+        ? const Color(0xC2222226)
+        : const Color(0xC2F7F7FA),
+    saturation: isDark ? 1.4 : 1.7,
+    shadow: isDark
+        ? const <BoxShadow>[]
+        : const [
+            BoxShadow(
+              color: Color(0x16000000),
+              blurRadius: 18,
+              offset: Offset(0, 6),
+            ),
+            BoxShadow(
+              color: Color(0x0D000000),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
+  );
+}
+
 /// 解析静态背景（页头 / 页面底色 / 侧栏）上液态玻璃控件（按钮 / 搜索栏）的 iOS 27 光学：
 /// 沿用全局 [GlassTheme] 的明暗设置（保留玻璃底色、高光边缘、半月吸收与浅色投影），
 /// 将 `blur` 与 `frost` 归零以跳过全屏 BackdropFilter 拷屏与逐行磨砂，避免推页卡顿。

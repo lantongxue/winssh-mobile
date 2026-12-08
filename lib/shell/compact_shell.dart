@@ -5,6 +5,7 @@ import '../routes.dart';
 import '../state/sessions_controller.dart';
 import '../ui/floating_dock.dart';
 import '../ui/icons.dart';
+import '../ui/page.dart';
 import '../ui/tokens.dart';
 import 'page_tables.dart';
 import 'shell_controller.dart';
@@ -184,7 +185,8 @@ class _TabNavigator extends StatelessWidget {
               settings: settings,
               page: page.page,
               binding: page.binding,
-              transition: Transition.cupertino,
+              customTransition: AppCupertinoTransition.instance,
+              transitionDuration: kAppPageTransitionDuration,
               popGesture: true,
             );
           }
