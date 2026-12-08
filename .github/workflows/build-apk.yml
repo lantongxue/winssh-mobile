@@ -1,0 +1,258 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'Build mode (release / debug)'
+        required: false
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+      split_per_abi:
+        description: 'Also build per-ABI APKs (release mode only)'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  JAVA_VERSION: '17'
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+      version_label: ${{ steps.meta.outputs.version_label }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Configure Gradle JVM memory for CI
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError' >> "$HOME/.gradle/gradle.properties"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Resolve build metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_BUILD_MODE: ${{ inputs.build_mode }}
+          INPUT_SPLIT_PER_ABI: ${{ inputs.split_per_abi }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_BUILD_MODE" ]; then
+            BUILD_MODE="$INPUT_BUILD_MODE"
+          else
+            BUILD_MODE="release"
+          fi
+
+          if [ "$BUILD_MODE" = "debug" ]; then
+            SPLIT_PER_ABI="false"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SPLIT_PER_ABI="${INPUT_SPLIT_PER_ABI:-true}"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            SPLIT_PER_ABI="false"
+          else
+            SPLIT_PER_ABI="true"
+          fi
+
+          RAW_VERSION=$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | tr -d "'\"\r")
+          PUBSPEC_VERSION="${RAW_VERSION%%+*}"
+
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION_LABEL="$GITHUB_REF_NAME"
+            BUILD_NAME="${GITHUB_REF_NAME#v}"
+          else
+            SHORT_SHA="${GITHUB_SHA:0:7}"
+            VERSION_LABEL="v${PUBSPEC_VERSION}-${SHORT_SHA}"
+            BUILD_NAME=""
+          fi
+
+          SAFE_LABEL="${VERSION_LABEL//\//-}"
+          ARTIFACT_NAME="winssh-apk-${SAFE_LABEL}-${BUILD_MODE}"
+
+          {
+            echo "build_mode=${BUILD_MODE}"
+            echo "split_per_abi=${SPLIT_PER_ABI}"
+            echo "version_label=${VERSION_LABEL}"
+            echo "safe_label=${SAFE_LABEL}"
+            echo "build_name=${BUILD_NAME}"
+            echo "artifact_name=${ARTIFACT_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configure Android release signing (optional)
+        id: signing
+        if: steps.meta.outputs.build_mode == 'release'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && \
+             [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && \
+             [ -n "$ANDROID_KEY_ALIAS" ] && \
+             [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+            {
+              printf 'storePassword=%s\n' "${ANDROID_KEYSTORE_PASSWORD//\\/\\\\}"
+              printf 'keyPassword=%s\n' "${ANDROID_KEY_PASSWORD//\\/\\\\}"
+              printf 'keyAlias=%s\n' "${ANDROID_KEY_ALIAS//\\/\\\\}"
+              printf 'storeFile=%s\n' "$KEYSTORE_PATH"
+            } > android/key.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Using configured release keystore for APK signing."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release keystore secrets not configured; falling back to debug signing."
+          fi
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Android APK
+        env:
+          BUILD_MODE: ${{ steps.meta.outputs.build_mode }}
+          SPLIT_PER_ABI: ${{ steps.meta.outputs.split_per_abi }}
+          SAFE_LABEL: ${{ steps.meta.outputs.safe_label }}
+          BUILD_NAME: ${{ steps.meta.outputs.build_name }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p dist
+          EXTRA_ARGS=()
+          if [ -n "$BUILD_NAME" ]; then
+            EXTRA_ARGS+=(--build-name="$BUILD_NAME")
+          fi
+
+          if [ "$BUILD_MODE" = "debug" ]; then
+            flutter build apk --debug ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+            cp build/app/outputs/flutter-apk/app-debug.apk "dist/winssh-${SAFE_LABEL}-debug.apk"
+          else
+            flutter build apk --release ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/winssh-${SAFE_LABEL}-universal.apk"
+
+            if [ "$SPLIT_PER_ABI" = "true" ]; then
+              flutter build apk --release --split-per-abi ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+              for abi in arm64-v8a armeabi-v7a x86_64; do
+                src="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+                if [ -f "$src" ]; then
+                  cp "$src" "dist/winssh-${SAFE_LABEL}-${abi}.apk"
+                fi
+              done
+            fi
+          fi
+
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.keystore"
+
+      - name: Write build summary
+        env:
+          VERSION_LABEL: ${{ steps.meta.outputs.version_label }}
+          BUILD_MODE: ${{ steps.meta.outputs.build_mode }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          set -euo pipefail
+
+          if [ "$BUILD_MODE" = "debug" ]; then
+            SIGNING_LABEL="Debug key"
+          elif [ "$SIGNED" = "true" ]; then
+            SIGNING_LABEL="Release keystore"
+          else
+            SIGNING_LABEL="Debug key (fallback — configure ANDROID_KEYSTORE_* secrets for release signing)"
+          fi
+
+          {
+            echo "### Android APK Build Summary"
+            echo ""
+            echo "- **Version**: \`${VERSION_LABEL}\`"
+            echo "- **Mode**: \`${BUILD_MODE}\`"
+            echo "- **Signing**: ${SIGNING_LABEL}"
+            echo "- **Flutter**: \`${FLUTTER_VERSION}\`"
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | --- | --- |"
+            while read -r hash file; do
+              size=$(du -h "dist/${file}" | awk '{print $1}')
+              echo "| \`${file}\` | ${size} | \`${hash}\` |"
+            done < dist/SHA256SUMS.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.meta.outputs.artifact_name }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download built APKs
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
