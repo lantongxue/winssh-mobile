@@ -332,6 +332,44 @@ class AppTokens extends ThemeExtension<AppTokens> {
         ];
 
   Color get primaryRing => primary.withValues(alpha: isDark ? 0.34 : 0.28);
+
+  /// V2 上下文菜单 / 弹层面（visual-v2 --sheet-bg）：深色黑曜浮层 / 浅色陶瓷白。
+  Color get menuSurface => isDark ? muted : surfaceContainerHigh;
+
+  /// V2 弹层外描边（--border-strong），比卡片描边重一档。
+  Color get borderStrong =>
+      isDark ? const Color(0x21FFFFFF) : const Color(0x240F172A);
+
+  /// V2 菜单项按压 / 悬停井底（--well）。
+  Color get well =>
+      isDark ? const Color(0x0CFFFFFF) : const Color(0x0C0F172A);
+
+  /// V2 长按抬升 scrim（--scrim）：压暗页面、不模糊。
+  Color get scrim =>
+      isDark ? const Color(0x9E000000) : const Color(0x5C0F172A);
+
+  /// V2 菜单浮层投影（.ctx-menu box-shadow）。
+  List<BoxShadow> get menuShadow => const [
+    BoxShadow(
+      color: Color(0xB8000000),
+      blurRadius: 56,
+      spreadRadius: -10,
+      offset: Offset(0, 24),
+    ),
+  ];
+
+  /// V2 长按目标卡片原地抬升投影（.card-group highlight box-shadow）。
+  List<BoxShadow> get liftShadow => [
+    BoxShadow(
+      color: isDark ? const Color(0x99000000) : const Color(0x40000000),
+      blurRadius: 48,
+      offset: const Offset(0, 22),
+    ),
+  ];
+
+  /// V2 浮层顶部 1px 内高光（--top-glow inset）。
+  Color get topGlow =>
+      isDark ? const Color(0x0BFFFFFF) : const Color(0xE6FFFFFF);
   Color get tealSoft => teal.withValues(alpha: isDark ? 0.14 : 0.12);
   Color get coralSoft => coral.withValues(alpha: isDark ? 0.16 : 0.14);
   Color get skySoft => sky.withValues(alpha: isDark ? 0.15 : 0.13);

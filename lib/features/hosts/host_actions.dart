@@ -20,59 +20,74 @@ String hostAuthLabel(HostRow h) {
   return 'hosts.authPassword'.tr;
 }
 
-/// 主机行长按菜单（§5.1 P1）：连接 / 仅 SFTP / 编辑 / 复制 / 删除。
+/// 主机行长按菜单（§5.1 / visual-v2 §2.2）：终端 / 仅 SFTP ─ 编辑 / 复制 ─ 删除。
 ///
 /// 紧凑壳与平板侧栏共用，菜单内的动作语义只在这里定义一份。
-void showHostMenu(BuildContext context, HostRow h) {
+/// [anchorRect] / [liftPreview] 由主机行传入：原地抬升目标卡片 + 锚定浮层。
+Future<void> showHostMenu(
+  BuildContext context,
+  HostRow h, {
+  Rect? anchorRect,
+  Widget? liftPreview,
+  BorderRadius? liftCorners,
+}) async {
   final shell = Get.find<ShellController>();
   final t = context.tokens;
-  showAppMenu(context, [
-    if (h.connectable)
+  await showAppMenu(
+    context,
+    [
+      if (h.connectable)
+        AppMenuEntry(
+          id: 'connect',
+          label: 'hosts.connect'.tr,
+          icon: AppIcons.terminal,
+          iconColor: t.teal,
+          onTap: () => shell.connectHost(h),
+        ),
+      if (h.connectable)
+        AppMenuEntry(
+          id: 'sftp',
+          label: 'hosts.sftpOnly'.tr,
+          icon: AppIcons.folder,
+          iconColor: t.coral,
+          onTap: () async {
+            final entry = await Get.find<SessionsController>().connect(h);
+            shell.openSftp(entry.id);
+          },
+        ),
       AppMenuEntry(
-        id: 'connect',
-        label: 'hosts.connect'.tr,
-        icon: AppIcons.terminal,
-        iconColor: t.teal,
-        onTap: () => shell.connectHost(h),
+        id: 'edit',
+        label: 'hosts.editConfig'.tr,
+        icon: AppIcons.pencil,
+        iconColor: t.sky,
+        separatorBefore: true,
+        onTap: () => shell.openHostEdit(hostId: h.id),
       ),
-    if (h.connectable)
       AppMenuEntry(
-        id: 'sftp',
-        label: 'hosts.sftpOnly'.tr,
-        icon: AppIcons.folder,
-        iconColor: t.coral,
+        id: 'duplicate',
+        label: 'hosts.duplicate'.tr,
+        icon: AppIcons.copy,
+        iconColor: t.mutedForeground,
         onTap: () async {
-          final entry = await Get.find<SessionsController>().connect(h);
-          shell.openSftp(entry.id);
+          await Get.find<HostsController>().create(
+            h.copyWith(id: '', name: '${h.displayName} copy'),
+          );
+          AppToast.success('hosts.duplicated'.tr);
         },
       ),
-    AppMenuEntry(
-      id: 'edit',
-      label: 'common.edit'.tr,
-      icon: AppIcons.pencil,
-      iconColor: t.sky,
-      onTap: () => shell.openHostEdit(hostId: h.id),
-    ),
-    AppMenuEntry(
-      id: 'duplicate',
-      label: 'hosts.duplicate'.tr,
-      icon: AppIcons.copy,
-      iconColor: t.mutedForeground,
-      onTap: () async {
-        await Get.find<HostsController>().create(
-          h.copyWith(id: '', name: '${h.displayName} copy'),
-        );
-        AppToast.success('hosts.duplicated'.tr);
-      },
-    ),
-    AppMenuEntry(
-      id: 'delete',
-      label: 'common.delete'.tr,
-      icon: AppIcons.trash,
-      danger: true,
-      onTap: () => _confirmDelete(context, h),
-    ),
-  ]);
+      AppMenuEntry(
+        id: 'delete',
+        label: 'hosts.deleteHost'.tr,
+        icon: AppIcons.trash,
+        danger: true,
+        separatorBefore: true,
+        onTap: () => _confirmDelete(context, h),
+      ),
+    ],
+    anchorRect: anchorRect,
+    liftPreview: liftPreview,
+    liftCorners: liftCorners,
+  );
 }
 
 Future<void> _confirmDelete(BuildContext context, HostRow h) async {

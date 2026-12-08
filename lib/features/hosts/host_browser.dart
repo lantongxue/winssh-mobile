@@ -345,14 +345,13 @@ class _GroupSectionState extends State<_GroupSection>
               final host = view.hosts[index];
               final isFirst = index == 0;
               final isLast = index == view.hosts.length - 1;
-              final row = Padding(
-                padding: EdgeInsets.symmetric(horizontal: hPad),
-                child: _CardRowShell(
-                  isFirst: isFirst,
-                  isLast: isLast,
-                  radius: cardRadius,
-                  child: _HostTile(host: host, dense: widget.dense),
-                ),
+              final row = _HostRow(
+                host: host,
+                dense: widget.dense,
+                isFirst: isFirst,
+                isLast: isLast,
+                radius: cardRadius,
+                hPad: hPad,
               );
               // 静止展开态跳过 SizeTransition 包装，减少滚动树深度与裁剪开销。
               if (!animating && view.expanded) return row;
@@ -375,6 +374,7 @@ class _GroupSectionState extends State<_GroupSection>
 /// 仅首/尾项按需施加 ClipRRect，中间行零裁剪开销。
 class _CardRowShell extends StatelessWidget {
   const _CardRowShell({
+    super.key,
     required this.isFirst,
     required this.isLast,
     required this.radius,
@@ -624,162 +624,326 @@ class _GroupMenuButton extends StatelessWidget {
   }
 }
 
-class _HostTile extends StatelessWidget {
-  const _HostTile({required this.host, required this.dense});
+/// V2 长按抬升预览（visual-v2 §2.2）：与列表行同源的静态卡片（无 InkWell），
+/// 由上下文菜单抬升到 scrim 之上；外框着 primaryRing 强调抬升态。
+class HostCardPreview extends StatelessWidget {
+  const HostCardPreview({
+    super.key,
+    required this.host,
+    required this.dense,
+    required this.isFirst,
+    required this.isLast,
+  });
 
   final HostRow host;
   final bool dense;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final hosts = Get.find<HostsController>();
-    final sessions = Get.find<SessionsController>();
-    final shell = Get.find<ShellController>();
-    final lastMs = hosts.lastConnectedMs(host.id);
-    final address = _displayEndpoint(host);
-    // 桌面专用行直接用柔和文字色，避免 Opacity Widget 触发整行 saveLayer 离屏合成。
-    final titleColor = host.connectable
-        ? t.foreground
-        : t.foreground.withValues(alpha: 0.65);
-    final subColor = host.connectable
-        ? t.mutedForeground
-        : t.mutedForeground.withValues(alpha: 0.72);
-
+    final radius = dense ? 13.0 : AppRadius.lg;
+    final corners = BorderRadius.vertical(
+      top: isFirst ? Radius.circular(radius) : Radius.zero,
+      bottom: isLast ? Radius.circular(radius) : Radius.zero,
+    );
     return Obx(() {
-      final isLive = sessions.hasActiveSessionForHost(host.id);
+      final isLive = Get.find<SessionsController>().hasActiveSessionForHost(
+        host.id,
+      );
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: corners,
+          border: Border.all(color: t.primaryRing),
+        ),
+        child: ClipRRect(
+          borderRadius: corners,
+          child: _hostTileBody(
+            context,
+            host: host,
+            dense: dense,
+            isLive: isLive,
+            interactive: false,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// 一行主机：菜单展开期间原地隐藏本行（留下空槽），由菜单路由在 scrim 上
+/// 绘制同源抬升预览；收起后恢复。紧凑壳与平板侧栏同源。
+class _HostRow extends StatefulWidget {
+  const _HostRow({
+    required this.host,
+    required this.dense,
+    required this.isFirst,
+    required this.isLast,
+    required this.radius,
+    required this.hPad,
+  });
+
+  final HostRow host;
+  final bool dense;
+  final bool isFirst;
+  final bool isLast;
+  final double radius;
+  final double hPad;
+
+  @override
+  State<_HostRow> createState() => _HostRowState();
+}
+
+class _HostRowState extends State<_HostRow> {
+  final GlobalKey _shellKey = GlobalKey();
+  bool _lifted = false;
+
+  BorderRadius get _corners => BorderRadius.vertical(
+    top: widget.isFirst ? Radius.circular(widget.radius) : Radius.zero,
+    bottom: widget.isLast ? Radius.circular(widget.radius) : Radius.zero,
+  );
+
+  Future<void> _openMenu() async {
+    final box = _shellKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final full = box.localToGlobal(Offset.zero) & box.size;
+    // 非末行 shell 含 1px 内分割线：抬升卡片只覆盖行本体。
+    final rect = Rect.fromLTRB(
+      full.left,
+      full.top,
+      full.right,
+      full.bottom - (widget.isLast ? 0 : 1),
+    );
+    setState(() => _lifted = true);
+    try {
+      await showHostMenu(
+        context,
+        widget.host,
+        anchorRect: rect,
+        liftPreview: HostCardPreview(
+          host: widget.host,
+          dense: widget.dense,
+          isFirst: widget.isFirst,
+          isLast: widget.isLast,
+        ),
+        liftCorners: _corners,
+      );
+    } finally {
+      if (mounted) setState(() => _lifted = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: _lifted ? 0 : 1,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: widget.hPad),
+        child: _CardRowShell(
+          key: _shellKey,
+          isFirst: widget.isFirst,
+          isLast: widget.isLast,
+          radius: widget.radius,
+          child: _HostTile(
+            host: widget.host,
+            dense: widget.dense,
+            onLongPress: _openMenu,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HostTile extends StatelessWidget {
+  const _HostTile({required this.host, required this.dense, this.onLongPress});
+
+  final HostRow host;
+  final bool dense;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = Get.find<ShellController>();
+    return Obx(() {
+      final isLive = Get.find<SessionsController>().hasActiveSessionForHost(
+        host.id,
+      );
       return Material(
         color: Colors.transparent,
-        child: Builder(
-          builder: (itemContext) => InkWell(
-            onTap: () => shell.connectHost(host),
-            onLongPress: () => showHostMenu(itemContext, host),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: dense ? 10 : 12,
-                vertical: dense ? 8 : 10,
-              ),
-              child: Row(
+        child: InkWell(
+          onTap: () => shell.connectHost(host),
+          onLongPress: onLongPress,
+          child: _hostTileBody(
+            context,
+            host: host,
+            dense: dense,
+            isLive: isLive,
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// 主机行视觉本体（列表行与长按抬升预览共用）。
+/// [interactive] = false 时尾部快捷 SFTP 改为静态块：预览卡只响应菜单的收起手势。
+Widget _hostTileBody(
+  BuildContext context, {
+  required HostRow host,
+  required bool dense,
+  required bool isLive,
+  bool interactive = true,
+}) {
+  final t = context.tokens;
+  final hosts = Get.find<HostsController>();
+  final shell = Get.find<ShellController>();
+  final lastMs = hosts.lastConnectedMs(host.id);
+  final address = _displayEndpoint(host);
+  // 桌面专用行直接用柔和文字色，避免 Opacity Widget 触发整行 saveLayer 离屏合成。
+  final titleColor = host.connectable
+      ? t.foreground
+      : t.foreground.withValues(alpha: 0.65);
+  final subColor = host.connectable
+      ? t.mutedForeground
+      : t.mutedForeground.withValues(alpha: 0.72);
+
+  return Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: dense ? 10 : 12,
+      vertical: dense ? 8 : 10,
+    ),
+    child: Row(
+      children: [
+        _KindTile(
+          kind: host.kind,
+          connectable: host.connectable,
+          live: isLive,
+          dense: dense,
+        ),
+        SizedBox(width: dense ? 10 : 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  _KindTile(
-                    kind: host.kind,
-                    connectable: host.connectable,
-                    live: isLive,
-                    dense: dense,
-                  ),
-                  SizedBox(width: dense ? 10 : 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                host.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontSize: dense ? 13.5 : 14,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: -0.15,
-                                      color: titleColor,
-                                    ),
-                              ),
-                            ),
-                            if (isLive) ...[
-                              const SizedBox(width: 6),
-                              AppBadge(
-                                label: 'hosts.filterActive'.tr,
-                                tone: AppBadgeTone.teal,
-                              ),
-                            ] else if (!host.connectable) ...[
-                              const SizedBox(width: 6),
-                              AppBadge(label: 'hosts.desktopOnly'.tr),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                lastMs != null && !dense
-                                    ? '$address · ${Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(lastMs))}'
-                                    : address,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'JetBrains Mono',
-                                  fontSize: dense ? 11 : 11.5,
-                                  color: subColor,
-                                ),
-                              ),
-                            ),
-                            if (host.connectable) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: t.muted,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  hostAuthLabel(host),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: t.mutedForeground,
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
+                  Flexible(
+                    child: Text(
+                      host.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: dense ? 13.5 : 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.15,
+                        color: titleColor,
+                      ),
                     ),
                   ),
-                  if (host.connectable && !dense) ...[
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: 'hosts.sftpShortcut'.tr,
-                      child: Material(
-                        color: t.surfaceContainerLow,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
-                          side: BorderSide(color: t.border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => shell.openHostSftp(host),
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: Center(
-                              child: AppIcon(
-                                AppIcons.folder,
-                                size: 15,
-                                color: t.coral,
-                              ),
-                            ),
-                          ),
+                  if (isLive) ...[
+                    const SizedBox(width: 6),
+                    AppBadge(
+                      label: 'hosts.filterActive'.tr,
+                      tone: AppBadgeTone.teal,
+                    ),
+                  ] else if (!host.connectable) ...[
+                    const SizedBox(width: 6),
+                    AppBadge(label: 'hosts.desktopOnly'.tr),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      lastMs != null && !dense
+                          ? '$address · ${Fmt.relativeTime(DateTime.fromMillisecondsSinceEpoch(lastMs))}'
+                          : address,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: dense ? 11 : 11.5,
+                        color: subColor,
+                      ),
+                    ),
+                  ),
+                  if (host.connectable) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.muted,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        hostAuthLabel(host),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: t.mutedForeground,
+                          height: 1.1,
                         ),
                       ),
                     ),
                   ],
                 ],
               ),
-            ),
+            ],
           ),
         ),
-      );
-    });
-  }
+        if (host.connectable && !dense) ...[
+          const SizedBox(width: 8),
+          if (interactive)
+            Tooltip(
+              message: 'hosts.sftpShortcut'.tr,
+              child: Material(
+                color: t.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                  side: BorderSide(color: t.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => shell.openHostSftp(host),
+                  child: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Center(
+                      child: AppIcon(
+                        AppIcons.folder,
+                        size: 15,
+                        color: t.coral,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: t.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: t.border),
+              ),
+              child: Center(
+                child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
+              ),
+            ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// V2 协议方角徽标：SSH/SFTP 为微渐变终端图标 + 活跃洋红脉动角标；桌面端协议为中性缩写块。
