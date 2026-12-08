@@ -82,8 +82,38 @@ class AppPage extends StatelessWidget {
         body: SafeArea(top: false, bottom: safeBottom, child: body),
       );
     }
+    final bgColor = backgroundColor ?? t.background;
+    // 液态玻璃体系在标准页面背景上铺设极淡右上角环境径向光晕（visual-v2 .app-surface::before），
+    // 单次静态绘制零 BackdropFilter 开销，让页头按钮、Dock 与浮层有真实色彩深度可折射。
+    // 显式指定 backgroundColor（如终端深黑画布）时不叠加光晕。
+    final Widget? ambientBg = backgroundColor != null
+        ? null
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: bgColor,
+              gradient: RadialGradient(
+                center: const Alignment(0.72, -0.88),
+                radius: 1.05,
+                colors: t.isDark
+                    ? const [
+                        Color(0x2238BDF8),
+                        Color(0x128B5CF6),
+                        Color(0x00000000),
+                      ]
+                    : const [
+                        Color(0x1C38BDF8),
+                        Color(0x0E8B5CF6),
+                        Color(0x00000000),
+                      ],
+                stops: const [0.0, 0.42, 0.78],
+              ),
+            ),
+          );
     return GlassScaffold(
+      background: ambientBg,
       backgroundColor: backgroundColor ?? t.background,
+      // 禁用无意义的全屏 toImageSync 纹理采样 ticker（纯色/静态背景无需逐帧拷屏）。
+      enableBackgroundSampling: false,
       extendBody: false,
       edgeFade: false,
       appBarHeight: header.preferredSize.height,
@@ -100,7 +130,11 @@ class AppPage extends StatelessWidget {
               Positioned(
                 right: AppSpacing.lg,
                 bottom: AppSpacing.lg,
-                child: floatingActionButton!,
+                child: SafeArea(
+                  top: false,
+                  bottom: safeBottom,
+                  child: floatingActionButton!,
+                ),
               ),
           ],
         ),

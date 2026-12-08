@@ -5,6 +5,35 @@ import 'list_item.dart';
 import 'style.dart';
 import 'tokens.dart';
 
+/// 解析液态玻璃浮层托盘（弹窗 / 认证卡 / 批量浮条）的 iOS 27 满磨砂光学：
+/// 沿用全局 [GlassTheme] 的明暗设置，并将 `frostOpacity` 设为 `1.0` 以防背景文字透叠干扰阅读。
+LiquidGlassSettings glassOverlaySettings(BuildContext context) {
+  final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+  final themeSettings = GlassThemeData.of(context).settingsFor(context) ??
+      (isDark ? GlassThemeSettings.ios27Dark : GlassThemeSettings.ios27Light);
+  final resolved = themeSettings.applyTo(const LiquidGlassSettings());
+  return resolved.frost > 0 ? resolved.copyWith(frostOpacity: 1.0) : resolved;
+}
+
+/// 在液态玻璃体系下向自定义 V2 实色卡（主机行卡 / 会话卡 / 传输卡 / 表单卡 /
+/// 同步卡 / 详情元信息表）发布 [GlassSurfaceStyle.solid]，避免列表卡片内的
+/// [AppButton] / [AppIconButton] / [AppTextField] 逐行挂载实时玻璃着色器，
+/// 既还原 iOS inset-grouped 实色卡内控件观感，又保障滚动 120fps。
+class AppSolidScope extends StatelessWidget {
+  const AppSolidScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppStyle.isClassic(context)) return child;
+    return InheritedGlassSurfaceStyle(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      child: child,
+    );
+  }
+}
+
 /// ui/Surface / Card：liquid glass 设计语言下的内容卡（§7.5）。
 /// 内容卡用实色面（GlassContainer.card + solid）保证可读性——玻璃归导航/浮层，
 /// 密集内容保实色（库设计指引 / iOS 26 inset-grouped）。[color] 非空时作 tint。
@@ -28,18 +57,24 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 经典体系（V2 现代极简）：16 圆角实色卡 + 1px 描边（浅色附轻柔陶瓷投影）。
+    final t = context.tokens;
+    final r = radius < AppRadius.lg ? AppRadius.lg : radius;
+    // 经典体系（V2 现代极简）：16 圆角实色卡 + 1px 描边 + 顶部微高光（浅色附轻柔陶瓷投影）。
     if (AppStyle.isClassic(context)) {
-      final t = context.tokens;
-      final r = radius < AppRadius.lg ? AppRadius.lg : radius;
       final surface = Material(
         color: color ?? t.card,
-        clipBehavior: clip ? Clip.antiAlias : Clip.none,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(r),
-          side: bordered ? BorderSide(color: t.border) : BorderSide.none,
+          side: bordered ? BorderSide(color: t.cardBorder) : BorderSide.none,
         ),
-        child: Padding(padding: padding, child: child),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: bordered
+              ? BoxDecoration(border: Border(top: BorderSide(color: t.topGlow)))
+              : const BoxDecoration(),
+          child: Padding(padding: padding, child: child),
+        ),
       );
       final shadows = t.cardShadow;
       if (shadows == null) return surface;
@@ -53,6 +88,7 @@ class AppSurface extends StatelessWidget {
     }
     return GlassContainer.card(
       surfaceStyle: GlassSurfaceStyle.solid,
+      shape: LiquidRoundedSuperellipse(borderRadius: r),
       padding: padding,
       color: color,
       clipBehavior: clip ? Clip.antiAlias : Clip.none,
@@ -120,9 +156,15 @@ class AppGroup extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: BorderSide(color: t.border),
+          side: BorderSide(color: t.cardBorder),
         ),
-        child: Column(children: kids),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
+          child: Column(children: kids),
+        ),
       );
       final shadows = t.cardShadow;
       return Padding(

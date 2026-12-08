@@ -12,6 +12,7 @@ import '../../ui/feedback.dart';
 import '../../ui/floating_dock.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
+import '../../ui/surface.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
 import 'host_actions.dart';
@@ -334,7 +335,7 @@ class _GroupSectionState extends State<_GroupSection>
             count: view.count,
             expanded: view.expanded,
             dense: widget.dense,
-            background: widget.dense ? t.surfaceContainerLow : t.background,
+            background: widget.dense ? t.recessed : t.background,
             onTap: _handleToggle,
             onMenu: view.group.id == -1 ? null : _handleMenu,
           ),
@@ -396,7 +397,7 @@ class _CardRowShell extends StatelessWidget {
             bottom: isLast ? Radius.circular(radius) : Radius.zero,
           )
         : null;
-    final side = BorderSide(color: t.border);
+    final side = BorderSide(color: t.cardBorder);
     final inner = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -410,20 +411,22 @@ class _CardRowShell extends StatelessWidget {
           ),
       ],
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: borderRadius,
-        border: Border(
-          left: side,
-          right: side,
-          top: isFirst ? side : BorderSide.none,
-          bottom: isLast ? side : BorderSide.none,
+    return AppSolidScope(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: borderRadius,
+          border: Border(
+            left: side,
+            right: side,
+            top: isFirst ? side : BorderSide.none,
+            bottom: isLast ? side : BorderSide.none,
+          ),
         ),
+        child: hasCorners
+            ? ClipRRect(borderRadius: borderRadius!, child: inner)
+            : inner,
       ),
-      child: hasCorners
-          ? ClipRRect(borderRadius: borderRadius!, child: inner)
-          : inner,
     );
   }
 }
@@ -465,9 +468,9 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: overlapsContent ? background : Colors.transparent,
         border: overlapsContent
-            ? Border(bottom: BorderSide(color: context.tokens.border))
+            ? Border(bottom: BorderSide(color: context.tokens.cardBorder))
             : null,
       ),
       child: _GroupHeader(
@@ -569,7 +572,7 @@ class _GroupHeader extends StatelessWidget {
                           vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: t.muted,
+                          color: t.well,
                           borderRadius: BorderRadius.circular(AppRadius.full),
                         ),
                         child: Text(
@@ -881,7 +884,7 @@ Widget _hostTileBody(
                         vertical: 1.5,
                       ),
                       decoration: BoxDecoration(
-                        color: t.muted,
+                        color: t.well,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -905,10 +908,10 @@ Widget _hostTileBody(
             Tooltip(
               message: 'hosts.sftpShortcut'.tr,
               child: Material(
-                color: t.surfaceContainerLow,
+                color: t.well,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(9),
-                  side: BorderSide(color: t.border),
+                  side: BorderSide(color: t.cardBorder),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -932,9 +935,9 @@ Widget _hostTileBody(
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: t.surfaceContainerLow,
+                color: t.well,
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: t.border),
+                border: Border.all(color: t.cardBorder),
               ),
               child: Center(
                 child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
@@ -981,9 +984,9 @@ class _KindTile extends StatelessWidget {
             border: Border.all(color: accent.withValues(alpha: 0.30)),
           )
         : BoxDecoration(
-            color: t.muted,
+            color: t.well,
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: t.border),
+            border: Border.all(color: t.cardBorder),
           );
 
     final tile = Container(
@@ -1079,7 +1082,7 @@ class _BrowserSkeleton extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.card,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: t.border),
+          border: Border.all(color: t.cardBorder),
         ),
       ),
     );

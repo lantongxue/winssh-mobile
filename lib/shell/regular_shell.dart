@@ -59,7 +59,7 @@ class RegularShell extends StatelessWidget {
               ),
             ),
           ),
-          VerticalDivider(width: 1, color: t.border),
+          VerticalDivider(width: 1, color: t.cardBorder),
           Expanded(
             child: Navigator(
               key: Get.nestedKey(NavIds.content),
@@ -110,7 +110,7 @@ class _Sidebar extends StatelessWidget {
     final transfers = Get.find<TransfersController>();
     final s = Get.find<SettingsController>();
     return ColoredBox(
-      color: t.surfaceContainerLow,
+      color: t.recessed,
       child: SafeArea(
         right: false,
         child: Column(
@@ -126,7 +126,8 @@ class _Sidebar extends StatelessWidget {
             child: Row(
               children: [
                 AppIconButton(
-                  size: 40,
+                  size: 38,
+                  subtle: true,
                   icon: s.sidebarCollapsed.value
                       ? AppIcons.sidebarRight
                       : AppIcons.sidebarLeft,
@@ -150,19 +151,24 @@ class _Sidebar extends StatelessWidget {
                           opacity: _labelOpacity,
                           child: Row(
                             children: [
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'dock.hosts'.tr,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleLarge,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
-                              AppIconButton(
-                                size: 40,
-                                icon: AppIcons.plus,
-                                tooltip: 'hosts.add'.tr,
-                                onPressed: () => shell.openHostEdit(),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: AppIconButton(
+                                  primary: true,
+                                  icon: AppIcons.plus,
+                                  tooltip: 'hosts.add'.tr,
+                                  onPressed: () => shell.openHostEdit(),
+                                ),
                               ),
                             ],
                           ),
@@ -188,21 +194,17 @@ class _Sidebar extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
+                            horizontal: AppSpacing.md,
                           ),
                           child: AppTextField(
                             hint: 'hosts.searchHint'.tr,
-                            onChanged: (v) => hosts.query.value = v,
-                            suffix: Padding(
-                              padding: const EdgeInsets.only(
-                                right: AppSpacing.sm,
-                              ),
-                              child: AppIcon(
-                                AppIcons.search,
-                                size: AppIconSize.sm,
-                                color: t.mutedForeground,
-                              ),
+                            dense: true,
+                            prefix: AppIcon(
+                              AppIcons.search,
+                              size: 15,
+                              color: t.mutedForeground,
                             ),
+                            onChanged: (v) => hosts.query.value = v,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
@@ -214,7 +216,7 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
-          Divider(height: 1, color: t.border),
+          Divider(height: 1, color: t.cardBorder),
           Padding(
             padding: EdgeInsets.all(_rail ? 0 : AppSpacing.sm),
             child: SizedBox(

@@ -15,6 +15,8 @@ import '../../ui/list_item.dart';
 import '../../ui/page.dart';
 import '../../ui/segmented.dart';
 import '../../ui/sheet.dart';
+import '../../ui/style.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
@@ -246,16 +248,24 @@ class HostEditPage extends StatelessWidget {
         kids.add(Divider(height: 1, color: t.dividerHairline));
       }
     }
-    final card = Material(
-      color: t.card,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: t.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: kids,
+    final card = AppSolidScope(
+      child: Material(
+        color: t.card,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: BorderSide(color: t.cardBorder),
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: kids,
+          ),
+        ),
       ),
     );
     final shadows = t.cardShadow;
@@ -386,6 +396,8 @@ class HostEditPage extends StatelessWidget {
       bordered: true,
       actions: [
         Center(
+          widthFactor: 1,
+          heightFactor: 1,
           child: Obx(
             () => AppButton(
               label: 'edit.save'.tr,
@@ -396,7 +408,7 @@ class HostEditPage extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
+        if (AppStyle.isClassic(context)) const SizedBox(width: AppSpacing.xs),
       ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -481,49 +493,59 @@ class HostEditPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Material(
-                      color: t.coralSoft,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(
-                          color: t.coral.withValues(alpha: 0.30),
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _pickGroup(context, c),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              AppIcon(
-                                AppIcons.folder,
-                                size: 15,
-                                color: t.coral,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  groupLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: t.foreground,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _pickGroup(context, c),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: t.coralSoft,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: t.coral.withValues(alpha: 0.28),
                                   ),
                                 ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AppIcon(
+                                      AppIcons.folder,
+                                      size: 14,
+                                      color: t.coral,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        groupLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: t.foreground,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              AppIcon(
-                                AppIcons.chevronDown,
-                                size: 14,
-                                color: t.mutedForeground,
-                              ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 8),
+                            AppIcon(
+                              AppIcons.chevronRight,
+                              size: 15,
+                              color: t.mutedForeground,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -644,13 +666,13 @@ class HostEditPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Material(
-                          color: t.muted,
+                          color: t.recessed,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(11),
                             side: BorderSide(
                               color: c.errors['key'] != null
                                   ? t.destructive
-                                  : t.border,
+                                  : t.cardBorder,
                             ),
                           ),
                           clipBehavior: Clip.antiAlias,

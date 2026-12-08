@@ -10,8 +10,11 @@ import '../../shell/shell_controller.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../ui/icons.dart';
 import '../../ui/key_bar.dart';
 import '../../ui/sheet.dart';
+import '../../ui/slider.dart';
+import '../../ui/surface.dart';
 import '../../ui/terminal_schemes.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
@@ -202,42 +205,71 @@ class TerminalController extends GetxController {
   Future<void> reconnect() => sessions.reconnect(entry);
 
   void showFontSizeSheet(BuildContext context) {
+    final t = context.tokens;
     showAppSheet(
       context,
       title: 'session.fontSize'.tr,
-      child: Obx(
-        () => Column(
+      leadingIcon: AppIcons.type,
+      leadingIconColor: t.sky,
+      child: Obx(() {
+        final size = settings.terminalFontSize.value;
+        return Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'root@prod-web-01:~# systemctl status nginx',
-              style: TextStyle(
-                fontFamily: 'JetBrains Mono',
-                fontSize: settings.terminalFontSize.value,
-                color: context.tokens.foreground,
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.previewBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: t.cardBorder),
+              ),
+              child: Text(
+                'root@prod-web-01:~# systemctl status nginx',
+                style: TextStyle(
+                  fontFamily: 'JetBrains Mono',
+                  fontSize: size,
+                  height: 1.4,
+                  color: t.terminalFg,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
             Row(
               children: [
-                Text('10', style: Theme.of(context).textTheme.labelSmall),
+                Text(
+                  '10',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Slider(
-                    value: settings.terminalFontSize.value,
+                  child: AppSlider(
+                    value: size,
                     min: 10,
                     max: 20,
                     divisions: 10,
-                    label: '${settings.terminalFontSize.value.round()}pt',
+                    label: '${size.round()}pt',
                     onChanged: settings.setTerminalFontSize,
                   ),
                 ),
-                Text('20', style: Theme.of(context).textTheme.labelSmall),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '20',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                  ),
+                ),
               ],
             ),
           ],
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -266,23 +298,47 @@ class TerminalController extends GetxController {
   }
 
   void showSessionInfo(BuildContext context) {
+    final t = context.tokens;
+    final rows = [
+      _InfoRow(label: 'session.infoHost'.tr, value: entry.host.endpoint),
+      _InfoRow(
+        label: 'session.infoState'.tr,
+        value: stateLabelOf(entry.state.value),
+      ),
+      _InfoRow(
+        label: 'session.infoCreated'.tr,
+        value: Fmt.dateTime(entry.createdAt),
+      ),
+      _InfoRow(label: 'session.infoId'.tr, value: entry.id),
+    ];
     showAppSheet(
       context,
       title: 'session.info'.tr,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _InfoRow(label: 'session.infoHost'.tr, value: entry.host.endpoint),
-          _InfoRow(
-            label: 'session.infoState'.tr,
-            value: stateLabelOf(entry.state.value),
+      leadingIcon: AppIcons.info,
+      leadingIconColor: t.sky,
+      child: AppSolidScope(
+        child: Container(
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.cardBorder),
           ),
-          _InfoRow(
-            label: 'session.infoCreated'.tr,
-            value: Fmt.dateTime(entry.createdAt),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                rows[i],
+                if (i < rows.length - 1)
+                  Divider(
+                    height: 1,
+                    indent: 14,
+                    endIndent: 14,
+                    color: t.dividerHairline,
+                  ),
+              ],
+            ],
           ),
-          _InfoRow(label: 'session.infoId'.tr, value: entry.id),
-        ],
+        ),
       ),
     );
   }
@@ -320,17 +376,29 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 88,
-            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+            width: 84,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12.5, color: t.mutedForeground),
+            ),
           ),
           Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontSize: 12.5,
+                color: t.foreground,
+              ),
+            ),
           ),
         ],
       ),

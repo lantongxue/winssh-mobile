@@ -7,8 +7,8 @@ import 'icons.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/Sheet：双体系底部弹层（Classic 24pt 顶圆角 + 1px 描边 + drag handle /
-/// Glass GlassModalSheet solid）。支持可选头部图标（leadingIcon / leading）。
+/// ui/Sheet：双体系底部弹层（Classic 24pt 顶圆角 + 1px borderStrong + topGlow /
+/// Glass 原生 GlassModalSheet 磨砂折射液态玻璃）。支持可选头部图标（leadingIcon / leading）。
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   String? title,
@@ -78,41 +78,53 @@ Future<T?> showAppSheet<T>(
     );
   }
 
-  // 经典体系（V2 现代极简）：24 顶圆角 + 顶边 1px 描边 + drag handle。
+  final t = context.tokens;
+  // 经典体系（V2 现代极简）：24 顶圆角 + borderStrong 描边 + topGlow + drag handle。
   if (AppStyle.isClassic(context)) {
-    final t = context.tokens;
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: t.surfaceContainerHigh,
+      barrierColor: t.scrim,
+      backgroundColor: t.menuSurface,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        side: BorderSide(color: t.border),
+        side: BorderSide(color: t.borderStrong),
       ),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: t.mutedForeground.withValues(alpha: 0.38),
-                borderRadius: BorderRadius.circular(2),
+      builder: (sheetContext) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.topGlow)),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: t.mutedForeground.withValues(alpha: 0.38),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            Flexible(child: content(sheetContext)),
-          ],
+              Flexible(child: content(sheetContext)),
+            ],
+          ),
         ),
       ),
     );
   }
+  // 液态玻璃体系：原生磨砂折射 GlassModalSheet（design §7.1 / visual-v2 .modal-sheet）；
+  // useRootNavigator: true 确保从 Tab 子栈弹出时覆盖底栏之上。
   return GlassModalSheet.show<T>(
     context: context,
+    useRootNavigator: true,
     detents: const {GlassSheetDetent.fitted},
-    surfaceStyle: GlassSurfaceStyle.solid,
+    surfaceStyle: GlassSurfaceStyle.glass,
+    barrierColor: t.scrim,
     builder: content,
   );
 }

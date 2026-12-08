@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import '../../routes.dart';
 import '../../shell/shell_controller.dart';
+import '../../state/downloads_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/floating_dock.dart';
@@ -13,11 +14,13 @@ import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
 import '../../ui/sheet.dart';
+import '../../ui/slider.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/terminal_schemes.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
+import '../../utils/format.dart';
 import 'terminal_scheme_sheet.dart';
 
 /// 设置页（V2 §5.2）：顶部桌面端 .wspbak 互通矢量品牌横幅 + 统一紧凑语义图标分组列表。
@@ -106,13 +109,37 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Slider(
-              value: s.terminalFontSize.value,
-              min: 10,
-              max: 20,
-              divisions: 10,
-              label: '${s.terminalFontSize.value.round()}pt',
-              onChanged: s.setTerminalFontSize,
+            Row(
+              children: [
+                Text(
+                  '10',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppSlider(
+                    value: s.terminalFontSize.value,
+                    min: 10,
+                    max: 20,
+                    divisions: 10,
+                    label: '${s.terminalFontSize.value.round()}pt',
+                    onChanged: s.setTerminalFontSize,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  '20',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -180,75 +207,77 @@ class SettingsPage extends StatelessWidget {
               AppSpacing.lg,
               AppSpacing.sm,
             ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                onTap: () => shell.push(Routes.backup),
-                child: Ink(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        t.sky.withValues(alpha: t.isDark ? 0.14 : 0.12),
-                        t.primary.withValues(alpha: t.isDark ? 0.12 : 0.10),
-                        t.teal.withValues(alpha: t.isDark ? 0.10 : 0.08),
+            child: AppSolidScope(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  onTap: () => shell.push(Routes.backup),
+                  child: Ink(
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          t.sky.withValues(alpha: t.isDark ? 0.14 : 0.12),
+                          t.primary.withValues(alpha: t.isDark ? 0.12 : 0.10),
+                          t.teal.withValues(alpha: t.isDark ? 0.10 : 0.08),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(
+                        color: t.primary.withValues(alpha: 0.28),
+                      ),
+                      boxShadow: t.cardShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: t.card.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: t.cardBorder),
+                          ),
+                          child: SvgPicture.asset('assets/logo.svg'),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'settings.syncHeroTitle'.tr,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'settings.syncHeroDesc'.tr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: t.mutedForeground,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        AppButton(
+                          label: 'settings.syncAction'.tr,
+                          size: AppButtonSize.sm,
+                          onPressed: () => shell.push(Routes.backup),
+                        ),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(
-                      color: t.primary.withValues(alpha: 0.28),
-                    ),
-                    boxShadow: t.cardShadow,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: t.card.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: t.border),
-                        ),
-                        child: SvgPicture.asset('assets/logo.svg'),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'settings.syncHeroTitle'.tr,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'settings.syncHeroDesc'.tr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: t.mutedForeground,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AppButton(
-                        label: 'settings.syncAction'.tr,
-                        size: AppButtonSize.sm,
-                        onPressed: () => shell.push(Routes.backup),
-                      ),
-                    ],
                   ),
                 ),
               ),
@@ -453,15 +482,35 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.storage'.tr,
             children: [
-              AppListItem(
-                leading: _SettingIcon(
-                  icon: AppIcons.hardDrive,
-                  color: t.mutedForeground,
+              if (Get.isRegistered<DownloadsController>())
+                Obx(() {
+                  final total = Get.find<DownloadsController>().totalSize.value;
+                  return AppListItem(
+                    leading: _SettingIcon(
+                      icon: AppIcons.hardDrive,
+                      color: t.mutedForeground,
+                    ),
+                    title: 'settings.downloads'.tr,
+                    trailing: total > 0
+                        ? _valueTrailing(
+                            context,
+                            Fmt.bytes(total),
+                            monospace: true,
+                          )
+                        : _chevron(t),
+                    onTap: () => shell.push(Routes.downloads),
+                  );
+                })
+              else
+                AppListItem(
+                  leading: _SettingIcon(
+                    icon: AppIcons.hardDrive,
+                    color: t.mutedForeground,
+                  ),
+                  title: 'settings.downloads'.tr,
+                  trailing: _chevron(t),
+                  onTap: () => shell.push(Routes.downloads),
                 ),
-                title: 'settings.downloads'.tr,
-                trailing: _chevron(t),
-                onTap: () => shell.push(Routes.downloads),
-              ),
             ],
           ),
           AppGroup(

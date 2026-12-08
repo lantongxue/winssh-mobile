@@ -26,6 +26,9 @@ class WinSshApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return LiquidGlassWidgets.wrap(
       theme: _glassTheme,
+      // 按真机实测帧耗时自动护航（降级先卸 frost 保透镜与高光，再降 standard/minimal）。
+      adaptiveQuality: true,
+      adaptiveConfig: const GlassAdaptiveScopeConfig(frostStep: true),
       // 玻璃明暗跟随 App 主题（GetMaterialApp themeMode），而非仅 OS。
       brightnessResolver: Theme.maybeBrightnessOf,
       child: Obx(() {

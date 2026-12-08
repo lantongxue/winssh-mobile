@@ -66,20 +66,31 @@ class AppButton extends StatelessWidget {
       _ => null,
     };
     final enabled = !disabled && !loading && onPressed != null;
-    final height = size == AppButtonSize.md ? 44.0 : 36.0;
-    final labelWidget = Text(label, overflow: TextOverflow.ellipsis);
+    final isMd = size == AppButtonSize.md;
+    final height = isMd ? 44.0 : 34.0;
+    final labelWidget = Text(
+      label,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: isMd ? 14.5 : 13.0,
+        fontWeight: FontWeight.w600,
+      ),
+    );
 
     final child = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMd ? AppSpacing.lg : AppSpacing.md,
+      ),
       child: Row(
         mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (loading)
-            AppSpinner(size: 16, color: contentFg)
+            AppSpinner(size: isMd ? 16 : 14, color: contentFg)
           else if (icon != null)
-            AppIcon(icon!, size: AppIconSize.sm, color: contentFg),
-          if (loading || icon != null) const SizedBox(width: AppSpacing.sm),
+            AppIcon(icon!, size: isMd ? AppIconSize.sm : 15, color: contentFg),
+          if (loading || icon != null)
+            SizedBox(width: isMd ? AppSpacing.sm : 6),
           // 仅在 expanded（宽度有界）时用 Flexible，避免无界 Row 的非零 flex 断言。
           if (expanded) Flexible(child: labelWidget) else labelWidget,
         ],
@@ -94,6 +105,7 @@ class AppButton extends StatelessWidget {
       // 大半径经 RRect 钳制到 height/2 → 完美药丸；100 与库胶囊控件默认一致。
       shape: const LiquidRoundedSuperellipse(borderRadius: 100),
       tintColor: tint,
+      stretch: isMd ? 0.35 : 0.2,
       width: expanded ? double.infinity : null,
       height: height,
       child: child,
@@ -180,8 +192,17 @@ class AppButton extends StatelessWidget {
         child: content,
       ),
     };
-    return expanded
-        ? SizedBox(width: double.infinity, height: height, child: button)
+    final styled = variant == AppButtonVariant.primary && enabled
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: t.primaryButtonShadow,
+            ),
+            child: button,
+          )
         : button;
+    return expanded
+        ? SizedBox(width: double.infinity, height: height, child: styled)
+        : styled;
   }
 }

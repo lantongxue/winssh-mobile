@@ -312,6 +312,32 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// V2 衍生语义辅助色（不改动既有静态 token 契约）。
   bool get isDark => background.computeLuminance() < 0.5;
 
+  /// 是否处于液态玻璃体系（区分 iOS 系统色表与经典黑曜/陶瓷色表）。
+  bool get isGlass =>
+      primary == const Color(0xFF007AFF) ||
+      primary == const Color(0xFF0A84FF);
+
+  /// V2 卡片外描边：经典用精确 border；玻璃体系用轻盈细线替代 60% 灰系统分隔线。
+  Color get cardBorder => isGlass
+      ? (isDark ? const Color(0x1CFFFFFF) : const Color(0x14000000))
+      : border;
+
+  /// V2 内凹次表面（指纹框 / 密钥摘要卡 / 面包屑槽 / 平板侧栏底）：
+  /// 保证玻璃暗色（card 与 muted 同色）下仍有清晰层级反差。
+  Color get recessed => isGlass
+      ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
+      : (isDark ? const Color(0xFF0C0C10) : const Color(0xFFEEF0F5));
+
+  /// V2 主按钮轻光晕投影（经典深/浅主操作按钮，visual-v2 .btn-primary）。
+  List<BoxShadow> get primaryButtonShadow => [
+    BoxShadow(
+      color: primarySolid.withValues(alpha: isDark ? 0.55 : 0.35),
+      blurRadius: 16,
+      spreadRadius: -6,
+      offset: const Offset(0, 6),
+    ),
+  ];
+
   /// V2 主实心按钮色（深色 #2563EB、浅色 #1D5FD6，玻璃体系沿用 primary）。
   Color get primarySolid =>
       primary == const Color(0xFF3B82F6) ? const Color(0xFF2563EB) : primary;

@@ -13,6 +13,8 @@ import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
+import '../../ui/style.dart';
+import '../../ui/surface.dart';
 import '../../ui/tokens.dart';
 
 /// 会话中心（V2）：活跃会话数胶囊 + 活跃会话卡内嵌 2 行实时终端尾输出预览 + 一键 SFTP；
@@ -62,6 +64,8 @@ class SessionsPage extends StatelessWidget {
         Obx(() {
           final count = transfers.activeCount;
           return Center(
+            widthFactor: 1,
+            heightFactor: 1,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -105,7 +109,7 @@ class SessionsPage extends StatelessWidget {
             ),
           );
         }),
-        const SizedBox(width: AppSpacing.xs),
+        if (AppStyle.isClassic(context)) const SizedBox(width: AppSpacing.xs),
       ],
       body: Obx(() {
         if (sessions.entries.isEmpty) {
@@ -233,183 +237,194 @@ class _ActiveSessionCard extends StatelessWidget {
       final isReady = state == SessionState.ready;
       final minutes = DateTime.now().difference(e.createdAt).inMinutes;
       final lines = e.recentLines;
-      return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: t.border),
-          boxShadow: t.cardShadow,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => shell.openSession(e.id),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(13, 11, 10, 9),
-                  child: Row(
-                    children: [
-                      AppStatusDot(
-                        color: SessionsPage.stateColor(context, state),
-                        size: 8,
-                        glow: isReady,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+      return AppSolidScope(
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.cardBorder),
+            boxShadow: t.cardShadow,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.topGlow)),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => shell.openSession(e.id),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 11, 10, 9),
+                      child: Row(
+                        children: [
+                          AppStatusDot(
+                            color: SessionsPage.stateColor(context, state),
+                            size: 8,
+                            glow: isReady,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    e.host.displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        e.host.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    AppBadge(
+                                      label: 'sessions.duration'.trParams({
+                                        'n': '$minutes',
+                                      }),
+                                      tone: isReady
+                                          ? AppBadgeTone.teal
+                                          : AppBadgeTone.warning,
+                                      monospace: true,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 6),
-                                AppBadge(
-                                  label: 'sessions.duration'.trParams({
-                                    'n': '$minutes',
-                                  }),
-                                  tone: isReady
-                                      ? AppBadgeTone.teal
-                                      : AppBadgeTone.warning,
-                                  monospace: true,
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'JetBrains Mono',
+                                    fontSize: 11,
+                                    color: t.mutedForeground,
+                                  ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}',
+                          ),
+                          if (isReady) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'session.openSftp'.tr,
+                              child: Material(
+                                color: t.well,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  side: BorderSide(color: t.cardBorder),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => shell.openSftp(e.id),
+                                  child: SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: Center(
+                                      child: AppIcon(
+                                        AppIcons.folder,
+                                        size: 14,
+                                        color: t.coral,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 5),
+                          Tooltip(
+                            message: 'sessions.disconnect'.tr,
+                            child: Material(
+                              color: t.destructive.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => sessions.disconnect(e),
+                                child: SizedBox(
+                                  width: 30,
+                                  height: 30,
+                                  child: Center(
+                                    child: AppIcon(
+                                      AppIcons.power,
+                                      size: 14,
+                                      color: t.destructive,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          AppIconButton(
+                            icon: AppIcons.x,
+                            size: 30,
+                            iconSize: 14,
+                            tooltip: 'sessions.close'.tr,
+                            onPressed: () => sessions.close(e),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // V2 迷你终端尾输出预览框（恒深背景，一眼识别当前现场）。
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.previewBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: t.keycapBorder),
+                      ),
+                      child: lines.isEmpty
+                          ? Text(
+                              'sessions.noPreview'.tr,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: 'JetBrains Mono',
-                                fontSize: 11,
-                                color: t.mutedForeground,
+                                fontSize: 10.5,
+                                color: t.terminalFg.withValues(alpha: 0.45),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (isReady) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: 'session.openSftp'.tr,
-                          child: Material(
-                            color: t.surfaceContainerLow,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(color: t.border),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => shell.openSftp(e.id),
-                              child: SizedBox(
-                                width: 30,
-                                height: 30,
-                                child: Center(
-                                  child: AppIcon(
-                                    AppIcons.folder,
-                                    size: 14,
-                                    color: t.coral,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (var i = 0; i < lines.length; i++)
+                                  Text(
+                                    lines[i],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'JetBrains Mono',
+                                      fontSize: 10.5,
+                                      height: 1.45,
+                                      color: i == lines.length - 1
+                                          ? t.terminalFg
+                                          : t.terminalFg.withValues(
+                                              alpha: 0.62,
+                                            ),
+                                    ),
                                   ),
-                                ),
-                              ),
+                              ],
                             ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 5),
-                      Tooltip(
-                        message: 'sessions.disconnect'.tr,
-                        child: Material(
-                          color: t.destructive.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => sessions.disconnect(e),
-                            child: SizedBox(
-                              width: 30,
-                              height: 30,
-                              child: Center(
-                                child: AppIcon(
-                                  AppIcons.power,
-                                  size: 14,
-                                  color: t.destructive,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      AppIconButton(
-                        icon: AppIcons.x,
-                        size: 30,
-                        iconSize: 14,
-                        tooltip: 'sessions.close'.tr,
-                        onPressed: () => sessions.close(e),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                // V2 迷你终端尾输出预览框（恒深背景，一眼识别当前现场）。
-                Container(
-                  margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: t.previewBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: t.keycapBorder),
-                  ),
-                  child: lines.isEmpty
-                      ? Text(
-                          'sessions.noPreview'.tr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'JetBrains Mono',
-                            fontSize: 10.5,
-                            color: t.terminalFg.withValues(alpha: 0.45),
-                          ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < lines.length; i++)
-                              Text(
-                                lines[i],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'JetBrains Mono',
-                                  fontSize: 10.5,
-                                  height: 1.45,
-                                  color: i == lines.length - 1
-                                      ? t.terminalFg
-                                      : t.terminalFg.withValues(alpha: 0.62),
-                                ),
-                              ),
-                          ],
-                        ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -434,71 +449,79 @@ class _InactiveSessionCard extends StatelessWidget {
       final state = e.state.value;
       final minutes = DateTime.now().difference(e.createdAt).inMinutes;
       // 直接以柔和文字色呈现已断开态，避免 Opacity Widget 触发整卡 saveLayer。
-      return Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: t.border),
-          boxShadow: t.cardShadow,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => shell.openSession(e.id),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
-              child: Row(
-                children: [
-                  AppStatusDot(
-                    color: SessionsPage.stateColor(context, state),
-                    size: 8,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          e.host.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: t.foreground.withValues(alpha: 0.72),
+      return AppSolidScope(
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: t.cardBorder),
+            boxShadow: t.cardShadow,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.topGlow)),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => shell.openSession(e.id),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
+                  child: Row(
+                    children: [
+                      AppStatusDot(
+                        color: SessionsPage.stateColor(context, state),
+                        size: 8,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              e.host.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    color: t.foreground.withValues(alpha: 0.72),
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${SessionsPage.stateLabel(state)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: t.mutedForeground,
                               ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${e.host.user} · ${'sessions.duration'.trParams({'n': '$minutes'})} · ${SessionsPage.stateLabel(state)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: t.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      AppButton(
+                        label: 'sessions.reconnect'.tr,
+                        icon: AppIcons.refresh,
+                        variant: AppButtonVariant.secondary,
+                        size: AppButtonSize.sm,
+                        onPressed: () => sessions.reconnect(e),
+                      ),
+                      AppIconButton(
+                        icon: AppIcons.x,
+                        size: 30,
+                        iconSize: 14,
+                        tooltip: 'sessions.close'.tr,
+                        onPressed: () => sessions.close(e),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  AppButton(
-                    label: 'sessions.reconnect'.tr,
-                    icon: AppIcons.refresh,
-                    variant: AppButtonVariant.secondary,
-                    size: AppButtonSize.sm,
-                    onPressed: () => sessions.reconnect(e),
-                  ),
-                  AppIconButton(
-                    icon: AppIcons.x,
-                    size: 30,
-                    iconSize: 14,
-                    tooltip: 'sessions.close'.tr,
-                    onPressed: () => sessions.close(e),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

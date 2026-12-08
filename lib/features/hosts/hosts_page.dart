@@ -31,9 +31,9 @@ class HostsPage extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: t.muted,
+            color: t.well,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: t.border),
+            border: Border.all(color: t.cardBorder),
           ),
           child: Text(
             '$count',
@@ -54,43 +54,16 @@ class HostsPage extends StatelessWidget {
           tooltip: 'edit.newGroup'.tr,
           onPressed: () => showCreateGroupDialog(context),
         ),
-        const SizedBox(width: 8),
+        if (AppStyle.isClassic(context)) const SizedBox(width: 8),
         Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.xs),
-          child: Center(
-            child: Semantics(
-              button: true,
-              label: 'hosts.add'.tr,
-              child: Tooltip(
-                message: 'hosts.add'.tr,
-                child: Builder(
-                  builder: (ctx) {
-                    final classic = AppStyle.isClassic(ctx);
-                    final btnSize = classic ? 34.0 : 36.0;
-                    final radius = classic ? 10.0 : 18.0;
-                    return Material(
-                      color: t.primarySolid,
-                      borderRadius: BorderRadius.circular(radius),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => shell.openHostEdit(),
-                        child: SizedBox(
-                          width: btnSize,
-                          height: btnSize,
-                          child: Center(
-                            child: AppIcon(
-                              AppIcons.plus,
-                              size: 18,
-                              color: t.primaryForeground,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+          padding: EdgeInsets.only(
+            right: AppStyle.isClassic(context) ? AppSpacing.xs : 0,
+          ),
+          child: AppIconButton(
+            icon: AppIcons.plus,
+            primary: true,
+            tooltip: 'hosts.add'.tr,
+            onPressed: () => shell.openHostEdit(),
           ),
         ),
       ],

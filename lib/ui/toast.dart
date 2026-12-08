@@ -24,20 +24,22 @@ abstract final class AppToast {
       AppToastType.error => (AppIcons.circleAlert, GlassToastType.error),
       AppToastType.info => (AppIcons.info, GlassToastType.info),
     };
-    // 经典体系：M3 snackbar（inverseSurface 面、8 圆角、floating）。
+    // 经典体系：V2 悬浮胶囊 toast（menuSurface + borderStrong 描边，visual-v2 .toast）。
     if (AppStyle.isClassic(context)) {
       final t = AppTokens.of(context);
       final accent = switch (type) {
-        AppToastType.success => t.success,
+        AppToastType.success => t.teal,
         AppToastType.error => t.destructive,
         AppToastType.info => t.primary,
       };
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: t.inverseSurface,
+          backgroundColor: t.menuSurface,
+          elevation: 8,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            side: BorderSide(color: t.borderStrong),
           ),
           duration: const Duration(milliseconds: 2200),
           content: Row(
@@ -47,7 +49,11 @@ abstract final class AppToast {
               Expanded(
                 child: Text(
                   message,
-                  style: TextStyle(color: t.inverseOnSurface),
+                  style: TextStyle(
+                    color: t.foreground,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
@@ -56,12 +62,13 @@ abstract final class AppToast {
       );
       return;
     }
+    // 液态玻璃体系：顶部悬浮胶囊（visual-v2 .toast），避免与底栏 FloatingDock / 终端扩展键栏重叠。
     GlassToast.show(
       context,
       message: message,
       type: glassType,
       icon: AppIcon(icon, size: AppIconSize.sm),
-      position: GlassToastPosition.bottom,
+      position: GlassToastPosition.top,
       duration: const Duration(milliseconds: 2200),
     );
   }

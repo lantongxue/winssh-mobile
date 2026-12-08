@@ -125,9 +125,11 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final secure = widget.secure && _obscured;
-    if (widget.borderless && AppStyle.isClassic(context)) {
-      return _borderlessClassic(context, secure);
+    // V2 表单卡内嵌无框行输入：两体系一致，避免在玻璃体系的 88px 端口栏等紧凑行出现双层描边与裁剪。
+    if (widget.borderless) {
+      return _borderlessInput(context, secure);
     }
+    final t = context.tokens;
     return AppField(
       label: widget.label,
       required: widget.required,
@@ -145,12 +147,29 @@ class _AppTextFieldState extends State<AppTextField> {
               maxLines: widget.secure ? 1 : widget.maxLines,
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
-              surfaceStyle: GlassSurfaceStyle.solid,
+              // 紧凑搜索栏在页底上呈现通透玻璃井（visual-v2 .search-bar），
+              // 若位于实色卡内（AppSolidScope）自动随祖先退回 solid；常规表单框保持 solid 保障阅读。
+              surfaceStyle: widget.dense ? null : GlassSurfaceStyle.solid,
+              height: widget.dense ? 38 : null,
+              padding: widget.dense
+                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              iconSpacing: widget.dense ? 8.0 : 10.0,
+              shape: const LiquidRoundedSuperellipse(borderRadius: 12),
+              textStyle: TextStyle(
+                fontFamily: widget.monospace ? 'JetBrains Mono' : null,
+                fontSize: widget.dense ? 13.5 : AppFontSize.body,
+                color: t.foreground,
+              ),
+              placeholderStyle: TextStyle(
+                fontSize: widget.dense ? 13.5 : AppFontSize.body,
+                color: t.mutedForeground,
+              ),
               prefixIcon: widget.prefix,
               suffixIcon: widget.secure
                   ? AppIconButton(
                       icon: secure ? AppIcons.eye : AppIcons.eyeOff,
-                      size: 38,
+                      size: 36,
                       iconSize: AppIconSize.sm,
                       onPressed: () => setState(() => _obscured = !_obscured),
                     )
@@ -159,8 +178,8 @@ class _AppTextFieldState extends State<AppTextField> {
     );
   }
 
-  /// V2 现代极简内嵌表单行输入（form-row）：上行微标签 + 下行无框输入，消除双层描边。
-  Widget _borderlessClassic(BuildContext context, bool secure) {
+  /// V2 内嵌表单行输入（form-row）：上行微标签 + 下行无框输入，消除双层描边。
+  Widget _borderlessInput(BuildContext context, bool secure) {
     final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
     return Column(

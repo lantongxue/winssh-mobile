@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:xterm/xterm.dart' hide TerminalController;
 
@@ -15,6 +16,7 @@ import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/key_bar.dart';
 import '../../ui/menu.dart';
+import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle.dart';
@@ -165,7 +167,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
   final void Function(BuildContext) onMenu;
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(61);
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +185,9 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         SessionState.disconnected => t.mutedForeground,
         SessionState.failed => t.destructive,
       };
+      final sftpAccent = lightSurface
+          ? AppTokens.light.primary
+          : AppTokens.dark.sky;
       return AppHeader(
         title: c.entry.host.displayName,
         subtitle:
@@ -195,19 +200,21 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         actions: [
           if (isReady)
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: EdgeInsets.only(
+                right: AppStyle.isClassic(context) ? 4 : 0,
+              ),
               child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
                 child: Semantics(
                   button: true,
                   label: 'session.openSftp'.tr,
                   child: Material(
-                    color: (lightSurface ? t.primary : t.sky)
-                        .withValues(alpha: 0.14),
+                    color: sftpAccent.withValues(alpha: 0.16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                       side: BorderSide(
-                        color: (lightSurface ? t.primary : t.sky)
-                            .withValues(alpha: 0.30),
+                        color: sftpAccent.withValues(alpha: 0.34),
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -223,7 +230,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
                               AppIcon(
                                 AppIcons.folder,
                                 size: 13,
-                                color: lightSurface ? t.primary : t.sky,
+                                color: sftpAccent,
                               ),
                               const SizedBox(width: 5),
                               Text(
@@ -231,7 +238,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: lightSurface ? t.primary : t.sky,
+                                  color: sftpAccent,
                                 ),
                               ),
                             ],
@@ -302,11 +309,13 @@ class _DisconnectBanner extends StatelessWidget {
                 ),
               ),
             ),
-            AppButton(
-              label: 'session.reconnect'.tr,
-              size: AppButtonSize.sm,
-              variant: AppButtonVariant.danger,
-              onPressed: c.reconnect,
+            AppSolidScope(
+              child: AppButton(
+                label: 'session.reconnect'.tr,
+                size: AppButtonSize.sm,
+                variant: AppButtonVariant.danger,
+                onPressed: c.reconnect,
+              ),
             ),
           ],
         ),
@@ -500,116 +509,131 @@ class _AuthCard extends StatelessWidget {
     final failure = c.entry.authChallenge.value?.failure;
     final keyAuth =
         c.entry.host.authMethod == 'key' && c.entry.host.keyContent.isNotEmpty;
-    return _CenterMessage(
-      controller: c,
+    final cardContent = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: t.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: AppIcon(
+                AppIcons.lock,
+                size: 16,
+                color: t.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.entry.host.endpoint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontFamily: 'JetBrains Mono',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'session.authRequired'.tr,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: t.mutedForeground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppTextField(
+          controller: c.authPasswordCtrl,
+          label: keyAuth ? 'edit.passphrase'.tr : 'edit.password'.tr,
+          secure: true,
+          autofocus: true,
+          onSubmitted: (_) => c.submitAuth(),
+        ),
+        Obx(
+          () => AppCheckboxLabel(
+            value: c.savePassword.value,
+            label: keyAuth
+                ? 'edit.rememberPassphrase'.tr
+                : 'edit.savePassword'.tr,
+            onChanged: (v) => c.savePassword.value = v,
+          ),
+        ),
+        if (failure != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: AppIcon(
+                  AppIcons.circleX,
+                  size: 14,
+                  color: t.destructive,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'session.lastFailure'.trParams({'reason': failure}),
+                  style: TextStyle(
+                    fontSize: AppFontSize.caption,
+                    color: t.destructive,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        Obx(
+          () => AppButton(
+            label: 'session.connect'.tr,
+            expanded: true,
+            loading: c.authBusy.value,
+            onPressed: c.submitAuth,
+          ),
+        ),
+      ],
+    );
+    final Widget card = AppStyle.isClassic(context)
+        ? AppSurface(
+            radius: 22,
+            color: t.menuSurface,
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: cardContent,
+          )
+        : RepaintBoundary(
+            child: GlassContainer(
+              useOwnLayer: true,
+              quality: GlassQuality.premium,
+              settings: glassOverlaySettings(context),
+              shape: const LiquidRoundedSuperellipse(borderRadius: 28),
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: cardContent,
+            ),
+          );
+    return Container(
+      color: t.scrim,
+      alignment: Alignment.center,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: AppSurface(
-            radius: 22,
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: t.primaryContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: AppIcon(
-                        AppIcons.lock,
-                        size: 16,
-                        color: t.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            c.entry.host.endpoint,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  fontFamily: 'JetBrains Mono',
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'session.authRequired'.tr,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: t.mutedForeground),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppTextField(
-                  controller: c.authPasswordCtrl,
-                  label: keyAuth ? 'edit.passphrase'.tr : 'edit.password'.tr,
-                  secure: true,
-                  autofocus: true,
-                  onSubmitted: (_) => c.submitAuth(),
-                ),
-                Obx(
-                  () => AppCheckboxLabel(
-                    value: c.savePassword.value,
-                    label: keyAuth
-                        ? 'edit.rememberPassphrase'.tr
-                        : 'edit.savePassword'.tr,
-                    onChanged: (v) => c.savePassword.value = v,
-                  ),
-                ),
-                if (failure != null) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: AppIcon(
-                          AppIcons.circleX,
-                          size: 14,
-                          color: t.destructive,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'session.lastFailure'.trParams({'reason': failure}),
-                          style: TextStyle(
-                            fontSize: AppFontSize.caption,
-                            color: t.destructive,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                Obx(
-                  () => AppButton(
-                    label: 'session.connect'.tr,
-                    expanded: true,
-                    loading: c.authBusy.value,
-                    onPressed: c.submitAuth,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: card,
         ),
       ),
     );

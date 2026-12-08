@@ -5,14 +5,17 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'button.dart';
 import 'field.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
-/// ui/Dialog：liquid glass 对话框（§5.9）。
-/// 自定义内容用实色玻璃 platter（GlassContainer.card + solid）居中呈现；
-/// 标准确认用 GlassDialog.show（原生 iOS 26/27 alert）。
+/// ui/Dialog：双体系对话框（§5.9）。
+/// - 经典：V2 .modal-alert 22pt 实色浮层（menuSurface + borderStrong + topGlow）。
+/// - 玻璃：自定义内容用 iOS 27 满磨砂折射液态玻璃托盘居中呈现（支持危险红边与红标题）；
+///   标准确认用 GlassDialog.show（原生 iOS 26/27 alert）。
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
+  Color? titleColor,
   Widget? icon,
   required Widget content,
   List<Widget> actions = const [],
@@ -20,10 +23,13 @@ Future<T?> showAppDialog<T>(
   bool equalWidthActions = false,
   bool barrierDismissible = true,
 }) {
+  final outerTokens = context.tokens;
   return showDialog<T>(
     context: context,
+    barrierColor: outerTokens.scrim,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
+      final t = dialogContext.tokens;
       final column = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -35,13 +41,16 @@ Future<T?> showAppDialog<T>(
           Text(
             title,
             style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+              color: titleColor ?? t.foreground,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           DefaultTextStyle(
-            style: Theme.of(dialogContext).textTheme.bodySmall!,
+            style: Theme.of(dialogContext).textTheme.bodySmall!.copyWith(
+              color: t.foreground,
+            ),
             child: content,
           ),
           if (actions.isNotEmpty) ...[
@@ -66,37 +75,58 @@ Future<T?> showAppDialog<T>(
           ],
         ],
       );
-      // 经典体系（V2 现代极简）：22 圆角卡片 + 1px 精致描边（危险态可着红边）。
+      // 经典体系（V2 现代极简）：22 圆角浮层 + borderStrong（危险态可着红边）+ topGlow。
       if (AppStyle.isClassic(dialogContext)) {
-        final t = dialogContext.tokens;
         return Dialog(
-          backgroundColor: t.surfaceContainerHigh,
+          backgroundColor: t.menuSurface,
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: BorderSide(color: borderColor ?? t.border),
+            side: BorderSide(color: borderColor ?? t.borderStrong),
           ),
           insetPadding: const EdgeInsets.all(AppSpacing.lg),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 332),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: column,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.topGlow)),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 332),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: column,
+              ),
             ),
           ),
         );
       }
-      // Dialog 外壳透明（仅作语义/测试锚点），可见 platter 为实色玻璃卡片。
+      // 玻璃体系：Dialog 外壳透明（保留语义/测试锚点），内层为满磨砂 iOS 27 液态玻璃托盘。
+      const radius = 28.0;
+      Widget platter = GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        settings: glassOverlaySettings(dialogContext),
+        shape: const LiquidRoundedSuperellipse(borderRadius: radius),
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: column,
+      );
+      if (borderColor != null) {
+        platter = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: borderColor, width: 1.2),
+          ),
+          child: platter,
+        );
+      }
       return Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: GlassContainer.card(
-            surfaceStyle: GlassSurfaceStyle.solid,
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: column,
-          ),
+          constraints: const BoxConstraints(maxWidth: 332),
+          child: RepaintBoundary(child: platter),
         ),
       );
     },
@@ -104,7 +134,8 @@ Future<T?> showAppDialog<T>(
 }
 
 /// 确认对话框：删除 / 密钥变更 / 断开传输等（§5.9）。返回是否确认。
-/// 原生 GlassDialog：primary 胶囊自动桥接 colorScheme.primary（token）。
+/// - 经典：V2 .modal-alert 居中卡 + 等宽双按钮。
+/// - 玻璃：原生 GlassDialog.show（iOS 26/27 alert platter）。
 Future<bool> showAppConfirm(
   BuildContext context, {
   required String title,
@@ -113,33 +144,39 @@ Future<bool> showAppConfirm(
   String? cancelLabel,
   bool destructive = false,
 }) async {
-  // 经典体系：M3 AlertDialog（右对齐 text 按钮，destructive 着 error）。
   if (AppStyle.isClassic(context)) {
     final t = context.tokens;
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await showAppDialog<bool>(
+      context,
+      title: title,
+      titleColor: destructive ? t.destructive : null,
+      borderColor: destructive ? t.destructive.withValues(alpha: 0.45) : null,
       barrierDismissible: !destructive,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.xxl),
-        ),
-        backgroundColor: Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(cancelLabel ?? 'common.cancel'.tr),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: destructive ? t.destructive : t.primary,
-            ),
-            child: Text(confirmLabel),
-          ),
-        ],
+      equalWidthActions: true,
+      content: Text(
+        message,
+        style: TextStyle(color: t.mutedForeground, height: 1.5, fontSize: 13.5),
       ),
+      actions: [
+        AppButton(
+          label: cancelLabel ?? 'common.cancel'.tr,
+          variant: AppButtonVariant.secondary,
+          size: AppButtonSize.sm,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+        AppButton(
+          label: confirmLabel,
+          variant: destructive
+              ? AppButtonVariant.danger
+              : AppButtonVariant.primary,
+          size: AppButtonSize.sm,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
     );
     return result ?? false;
   }
@@ -261,21 +298,25 @@ class _TextDialogContentState extends State<_TextDialogContent> {
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
+        Row(
           children: [
-            AppButton(
-              label: 'common.cancel'.tr,
-              variant: AppButtonVariant.ghost,
-              size: AppButtonSize.sm,
-              onPressed: () => Navigator.of(context).pop(),
+            Expanded(
+              child: AppButton(
+                label: 'common.cancel'.tr,
+                variant: AppButtonVariant.secondary,
+                size: AppButtonSize.sm,
+                expanded: true,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
-            AppButton(
-              label: widget.confirmLabel,
-              size: AppButtonSize.sm,
-              onPressed: _submit,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: AppButton(
+                label: widget.confirmLabel,
+                size: AppButtonSize.sm,
+                expanded: true,
+                onPressed: _submit,
+              ),
             ),
           ],
         ),

@@ -173,7 +173,7 @@ class FloatingDock extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: AppStyle.isClassic(context)
                   ? AppDockBar(items: items, index: index, onTap: onTap)
-                  : _glassBar(),
+                  : _glassBar(t),
             ),
           ),
         ],
@@ -181,8 +181,9 @@ class FloatingDock extends StatelessWidget {
     );
   }
 
-  /// 玻璃：库默认 platter + standard 轻量着色器管线，padding 归零后套 FlClash 同一外框几何。
-  Widget _glassBar() {
+  /// 玻璃：库默认 iOS 27 折射 platter + 流体透镜（Impeller 走 native premium，
+  /// Skia/Web 及低端机由根部 GlassAdaptiveScope 自动降档），padding 归零套 FlClash 同一几何。
+  Widget _glassBar(AppTokens t) {
     return Material(
       type: MaterialType.transparency,
       child: GlassTabBar.bottom(
@@ -193,8 +194,8 @@ class FloatingDock extends StatelessWidget {
         barHeight: kDockBarHeight,
         iconSize: _iconSize,
         labelFontSize: _labelSize,
-        quality: GlassQuality.standard,
-        backgroundQuality: GlassQuality.standard,
+        selectedIconColor: t.primary,
+        selectedLabelColor: t.primary,
         tabs: [
           for (final item in items)
             GlassTab(

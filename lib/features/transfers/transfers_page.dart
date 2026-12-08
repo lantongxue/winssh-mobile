@@ -11,6 +11,7 @@ import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
@@ -162,7 +163,7 @@ class _TransferCard extends StatelessWidget {
       TransferState.cancelled => (
         AppIcons.circleX,
         t.mutedForeground,
-        t.muted,
+        t.well,
       ),
     };
 
@@ -170,199 +171,207 @@ class _TransferCard extends StatelessWidget {
         ? Fmt.eta(((p.total - p.done) / p.bytesPerSec).ceil())
         : '';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: p.state == TransferState.failed
-              ? t.destructive.withValues(alpha: 0.30)
-              : t.border,
-        ),
-        boxShadow: t.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: AppIcon(icon, size: 17, color: accent),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      p.state == TransferState.failed
-                          ? '${'transfers.failed'.tr} · ${p.error ?? ''}'
-                          : p.hostLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: p.state == TransferState.failed
-                            ? null
-                            : 'JetBrains Mono',
-                        fontSize: 11.5,
-                        color: p.state == TransferState.failed
-                            ? t.destructive
-                            : t.mutedForeground,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              switch (p.state) {
-                TransferState.running => Text(
-                  '${(p.fraction * 100).round()}%',
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: t.primary,
-                  ),
-                ),
-                TransferState.queued => AppBadge(
-                  label: 'transfers.queued'.tr,
-                  tone: AppBadgeTone.warning,
-                ),
-                TransferState.failed || TransferState.cancelled => AppButton(
-                  label: 'transfers.retry'.tr,
-                  icon: AppIcons.refresh,
-                  variant: AppButtonVariant.secondary,
-                  size: AppButtonSize.sm,
-                  onPressed: () => c.retry(p.id),
-                ),
-                TransferState.done => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (p.direction == TransferDirection.down)
-                      Container(
-                        decoration: BoxDecoration(
-                          color: t.primaryContainer,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: AppIconButton(
-                          icon: AppIcons.share,
-                          size: 34,
-                          iconSize: 15,
-                          color: t.onPrimaryContainer,
-                          tooltip: 'transfers.share'.tr,
-                          onPressed: () => downloads.share(p.localPath),
-                        ),
-                      ),
-                    const SizedBox(width: 4),
-                    AppIconButton(
-                      icon: AppIcons.trash,
-                      size: 34,
-                      iconSize: 15,
-                      tooltip: 'transfers.delete'.tr,
-                      onPressed: () {
-                        c.remove(p.id);
-                        AppToast.success('transfers.deleted'.tr);
-                      },
-                    ),
-                  ],
-                ),
-              },
-            ],
+    return AppSolidScope(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            color: p.state == TransferState.failed
+                ? t.destructive.withValues(alpha: 0.30)
+                : t.cardBorder,
           ),
-          if (p.state == TransferState.running) ...[
-            const SizedBox(height: 11),
-            AppProgress(
-              value: p.fraction,
-              height: 6,
-              color: p.direction == TransferDirection.down
-                  ? t.primarySolid
-                  : t.warning,
-              gradientEnd: p.direction == TransferDirection.down
-                  ? t.sky
-                  : t.coral,
-            ),
-            const SizedBox(height: 8),
-            Row(
+          boxShadow: t.cardShadow,
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    '${Fmt.bytes(p.done)} / ${Fmt.bytes(p.total)} · ${Fmt.bytes(p.bytesPerSec)}/s${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: AppIcon(icon, size: 17, color: accent),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            p.fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            p.state == TransferState.failed
+                                ? '${'transfers.failed'.tr} · ${p.error ?? ''}'
+                                : p.hostLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: p.state == TransferState.failed
+                                  ? null
+                                  : 'JetBrains Mono',
+                              fontSize: 11.5,
+                              color: p.state == TransferState.failed
+                                  ? t.destructive
+                                  : t.mutedForeground,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    switch (p.state) {
+                      TransferState.running => Text(
+                        '${(p.fraction * 100).round()}%',
+                        style: TextStyle(
+                          fontFamily: 'JetBrains Mono',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: t.primary,
+                        ),
+                      ),
+                      TransferState.queued => AppBadge(
+                        label: 'transfers.queued'.tr,
+                        tone: AppBadgeTone.warning,
+                      ),
+                      TransferState.failed || TransferState.cancelled =>
+                        AppButton(
+                          label: 'transfers.retry'.tr,
+                          icon: AppIcons.refresh,
+                          variant: AppButtonVariant.secondary,
+                          size: AppButtonSize.sm,
+                          onPressed: () => c.retry(p.id),
+                        ),
+                      TransferState.done => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (p.direction == TransferDirection.down)
+                            AppIconButton(
+                              icon: AppIcons.share,
+                              tinted: true,
+                              size: 34,
+                              iconSize: 15,
+                              color: t.onPrimaryContainer,
+                              tooltip: 'transfers.share'.tr,
+                              onPressed: () => downloads.share(p.localPath),
+                            ),
+                          const SizedBox(width: 4),
+                          AppIconButton(
+                            icon: AppIcons.trash,
+                            size: 34,
+                            iconSize: 15,
+                            tooltip: 'transfers.delete'.tr,
+                            onPressed: () {
+                              c.remove(p.id);
+                              AppToast.success('transfers.deleted'.tr);
+                            },
+                          ),
+                        ],
+                      ),
+                    },
+                  ],
+                ),
+                if (p.state == TransferState.running) ...[
+                  const SizedBox(height: 11),
+                  AppProgress(
+                    value: p.fraction,
+                    height: 6,
+                    color: p.direction == TransferDirection.down
+                        ? t.primarySolid
+                        : t.warning,
+                    gradientEnd: p.direction == TransferDirection.down
+                        ? t.sky
+                        : t.coral,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${Fmt.bytes(p.done)} / ${Fmt.bytes(p.total)} · ${Fmt.bytes(p.bytesPerSec)}/s${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 11,
+                            color: t.mutedForeground,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AppButton(
+                        label: 'transfers.cancel'.tr,
+                        variant: AppButtonVariant.secondary,
+                        size: AppButtonSize.sm,
+                        onPressed: () => c.cancel(p.id),
+                      ),
+                    ],
+                  ),
+                ] else if (p.state == TransferState.queued) ...[
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Text(
+                        Fmt.bytes(p.total),
+                        style: TextStyle(
+                          fontFamily: 'JetBrains Mono',
+                          fontSize: 11,
+                          color: t.mutedForeground,
+                        ),
+                      ),
+                      const Spacer(),
+                      AppButton(
+                        label: 'transfers.cancel'.tr,
+                        variant: AppButtonVariant.secondary,
+                        size: AppButtonSize.sm,
+                        onPressed: () => c.cancel(p.id),
+                      ),
+                    ],
+                  ),
+                ] else if (p.state == TransferState.done) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${'transfers.done'.tr} · ${Fmt.bytes(p.total)}',
                     style: TextStyle(
                       fontFamily: 'JetBrains Mono',
                       fontSize: 11,
-                      color: t.mutedForeground,
+                      color: t.success,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                AppButton(
-                  label: 'transfers.cancel'.tr,
-                  variant: AppButtonVariant.secondary,
-                  size: AppButtonSize.sm,
-                  onPressed: () => c.cancel(p.id),
-                ),
-              ],
-            ),
-          ] else if (p.state == TransferState.queued) ...[
-            const SizedBox(height: 9),
-            Row(
-              children: [
-                Text(
-                  Fmt.bytes(p.total),
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 11,
-                    color: t.mutedForeground,
+                ] else if (p.state == TransferState.cancelled) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'transfers.cancelled'.tr,
+                    style: TextStyle(fontSize: 11, color: t.mutedForeground),
                   ),
-                ),
-                const Spacer(),
-                AppButton(
-                  label: 'transfers.cancel'.tr,
-                  variant: AppButtonVariant.secondary,
-                  size: AppButtonSize.sm,
-                  onPressed: () => c.cancel(p.id),
-                ),
+                ],
               ],
             ),
-          ] else if (p.state == TransferState.done) ...[
-            const SizedBox(height: 6),
-            Text(
-              '${'transfers.done'.tr} · ${Fmt.bytes(p.total)}',
-              style: TextStyle(
-                fontFamily: 'JetBrains Mono',
-                fontSize: 11,
-                color: t.success,
-              ),
-            ),
-          ] else if (p.state == TransferState.cancelled) ...[
-            const SizedBox(height: 6),
-            Text(
-              'transfers.cancelled'.tr,
-              style: TextStyle(fontSize: 11, color: t.mutedForeground),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

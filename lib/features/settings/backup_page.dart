@@ -5,11 +5,13 @@ import 'package:get/get.dart';
 import '../../engine/api.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
+import '../../ui/sheet.dart';
 import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
@@ -105,17 +107,7 @@ class _BackupPageState extends State<BackupPage> {
         summary = await backup.inspect(path);
       }
       if (!mounted) return;
-      final ok = await showAppConfirm(
-        context,
-        title: 'backup.restoreConfirmTitle'.tr,
-        message: 'backup.restoreConfirmMessage'.trParams({
-          'hosts': '${summary.hosts}',
-          'credentials': '${summary.credentials}',
-          'trusted': '${summary.trustedHosts}',
-        }),
-        confirmLabel: 'backup.restore'.tr,
-        destructive: true,
-      );
+      final ok = await _confirmRestoreSheet(file.name, summary);
       if (!ok) return;
       await backup.restore(path, password: password);
       AppToast.success('backup.restored'.tr);
@@ -129,6 +121,107 @@ class _BackupPageState extends State<BackupPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<bool> _confirmRestoreSheet(
+    String fileName,
+    BackupSummary summary,
+  ) async {
+    final t = context.tokens;
+    final message = 'backup.restoreConfirmMessage'.trParams({
+      'hosts': '${summary.hosts}',
+      'credentials': '${summary.credentials}',
+      'trusted': '${summary.trustedHosts}',
+    });
+    final result = await showAppSheet<bool>(
+      context,
+      title: 'backup.restoreConfirmTitle'.tr,
+      leadingIcon: AppIcons.archive,
+      leadingIconColor: t.primary,
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSolidScope(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: t.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'JetBrains Mono',
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: t.foreground,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        AppBadge(
+                          label: summary.encrypted
+                              ? 'AES-256-GCM'
+                              : 'Plaintext',
+                          tone: summary.encrypted
+                              ? AppBadgeTone.teal
+                              : AppBadgeTone.warning,
+                          monospace: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: t.dividerHairline),
+                    const SizedBox(height: 10),
+                    Text(
+                      message,
+                      style: Theme.of(sheetCtx).textTheme.bodySmall?.copyWith(
+                        color: t.mutedForeground,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: 'common.cancel'.tr,
+                    variant: AppButtonVariant.secondary,
+                    expanded: true,
+                    onPressed: () => Navigator.of(sheetCtx).pop(false),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: AppButton(
+                    label: 'backup.restore'.tr,
+                    variant: AppButtonVariant.danger,
+                    expanded: true,
+                    onPressed: () => Navigator.of(sheetCtx).pop(true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    return result ?? false;
   }
 
   /// 整库恢复后刷新内存态：主机列表/收藏与全局设置（主题、终端字号等）都来自库。
@@ -152,6 +245,7 @@ class _BackupPageState extends State<BackupPage> {
   Widget build(BuildContext context) {
     return AppPage(
       title: 'backup.title'.tr,
+      subtitle: 'backup.engineHint'.tr,
       showBack: true,
       bordered: true,
       body: ListView(

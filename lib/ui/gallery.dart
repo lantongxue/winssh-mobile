@@ -20,6 +20,7 @@ import 'segmented.dart';
 import 'select.dart';
 import 'sheet.dart';
 import 'sidebar_item.dart';
+import 'slider.dart';
 import 'style.dart';
 import 'surface.dart';
 import 'toggle.dart';
@@ -44,6 +45,7 @@ class _GalleryPageState extends State<GalleryPage> {
   String? _selectValue = '1';
   bool _switch = true;
   bool _check = true;
+  double _slider = 14;
 
   @override
   void dispose() {
@@ -173,20 +175,34 @@ class _GalleryPageState extends State<GalleryPage> {
           ),
           _section(
             context,
-            'Switch / Checkbox',
-            Row(
+            'Switch / Checkbox / Slider',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppSwitch(
-                  value: _switch,
-                  onChanged: (v) => setState(() => _switch = v),
+                Row(
+                  children: [
+                    AppSwitch(
+                      value: _switch,
+                      onChanged: (v) => setState(() => _switch = v),
+                    ),
+                    const SizedBox(width: AppSpacing.xl),
+                    AppCheckbox(
+                      value: _check,
+                      onChanged: (v) => setState(() => _check = v),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    const Text('保存密码'),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.xl),
-                AppCheckbox(
-                  value: _check,
-                  onChanged: (v) => setState(() => _check = v),
+                const SizedBox(height: AppSpacing.md),
+                AppSlider(
+                  value: _slider,
+                  min: 10,
+                  max: 20,
+                  divisions: 10,
+                  label: '${_slider.round()}pt',
+                  onChanged: (v) => setState(() => _slider = v),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                const Text('保存密码'),
               ],
             ),
           ),

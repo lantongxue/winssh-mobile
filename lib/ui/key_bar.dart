@@ -160,7 +160,7 @@ class _Divider extends StatelessWidget {
   }
 }
 
-class _KeyCap extends StatelessWidget {
+class _KeyCap extends StatefulWidget {
   const _KeyCap({
     this.label,
     this.icon,
@@ -176,61 +176,88 @@ class _KeyCap extends StatelessWidget {
   final String? tooltip;
 
   @override
+  State<_KeyCap> createState() => _KeyCapState();
+}
+
+class _KeyCapState extends State<_KeyCap> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final fg = sticky ? t.primaryForeground : t.terminalFg;
+    final fg = widget.sticky ? t.primaryForeground : t.terminalFg;
     return Semantics(
       button: true,
-      label: tooltip ?? label,
-      toggled: sticky,
+      label: widget.tooltip ?? widget.label,
+      toggled: widget.sticky,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
         onTap: () {
           HapticFeedback.selectionClick();
-          onTap();
+          widget.onTap();
         },
-        child: AnimatedContainer(
-          duration: AppMotion.of(context, AppMotion.fast),
-          constraints: const BoxConstraints(minWidth: 38),
-          height: 32,
-          margin: const EdgeInsets.only(right: 5),
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          decoration: BoxDecoration(
-            color: sticky ? t.primarySolid : t.keycapBg,
-            borderRadius: BorderRadius.circular(6.5),
-            border: Border.all(
-              color: sticky
-                  ? t.sky.withValues(alpha: 0.7)
-                  : t.keycapBorder,
+        child: AnimatedScale(
+          scale: _pressed ? 0.94 : 1.0,
+          duration: _pressed ? Duration.zero : AppMotion.fast,
+          curve: AppMotion.curve,
+          child: AnimatedContainer(
+            duration: AppMotion.of(context, AppMotion.fast),
+            constraints: const BoxConstraints(minWidth: 38),
+            height: 32,
+            margin: const EdgeInsets.only(right: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(
+              color: widget.sticky
+                  ? t.primarySolid
+                  : (_pressed ? const Color(0xFF2D2F3B) : t.keycapBg),
+              borderRadius: BorderRadius.circular(6.5),
+              border: Border.all(
+                color: widget.sticky
+                    ? t.sky.withValues(alpha: 0.7)
+                    : t.keycapBorder,
+              ),
+              // 仅修饰键激活时绘制发光阴影；常规 14 枚键帽免除每帧模糊阴影开销。
+              boxShadow: widget.sticky
+                  ? [
+                      BoxShadow(
+                        color: t.primary.withValues(alpha: 0.42),
+                        blurRadius: 10,
+                      ),
+                    ]
+                  : null,
             ),
-            // 仅修饰键激活时绘制发光阴影；常规 14 枚键帽免除每帧模糊阴影开销。
-            boxShadow: sticky
-                ? [
-                    BoxShadow(
-                      color: t.primary.withValues(alpha: 0.42),
-                      blurRadius: 10,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) AppIcon(icon!, size: 15, color: fg),
-              if (icon != null && label != null)
-                const SizedBox(width: AppSpacing.xs),
-              if (label != null)
-                Text(
-                  label!,
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(5.5),
+                border: const Border(
+                  top: BorderSide(color: Color(0x14FFFFFF)),
                 ),
-            ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (widget.icon != null)
+                    AppIcon(widget.icon!, size: 15, color: fg),
+                  if (widget.icon != null && widget.label != null)
+                    const SizedBox(width: AppSpacing.xs),
+                  if (widget.label != null)
+                    Text(
+                      widget.label!,
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -257,6 +284,7 @@ class _RepeatKeyCap extends StatefulWidget {
 class _RepeatKeyCapState extends State<_RepeatKeyCap> {
   Timer? _delay;
   Timer? _repeat;
+  bool _pressed = false;
 
   void _startRepeat() {
     _delay = Timer(const Duration(milliseconds: 500), () {
@@ -285,24 +313,48 @@ class _RepeatKeyCapState extends State<_RepeatKeyCap> {
     final t = context.tokens;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
       onTap: () {
         HapticFeedback.selectionClick();
         widget.onSend(widget.data);
       },
-      onLongPressStart: (_) => _startRepeat(),
-      onLongPressEnd: (_) => _stopRepeat(),
-      onLongPressCancel: _stopRepeat,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 34),
-        height: 32,
-        margin: const EdgeInsets.only(right: 5),
-        decoration: BoxDecoration(
-          color: t.keycapBg,
-          borderRadius: BorderRadius.circular(6.5),
-          border: Border.all(color: t.keycapBorder),
-        ),
-        child: Center(
-          child: AppIcon(widget.icon, size: 15, color: t.terminalFg),
+      onLongPressStart: (_) {
+        setState(() => _pressed = true);
+        _startRepeat();
+      },
+      onLongPressEnd: (_) {
+        setState(() => _pressed = false);
+        _stopRepeat();
+      },
+      onLongPressCancel: () {
+        setState(() => _pressed = false);
+        _stopRepeat();
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: _pressed ? Duration.zero : AppMotion.fast,
+        curve: AppMotion.curve,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 34),
+          height: 32,
+          margin: const EdgeInsets.only(right: 5),
+          decoration: BoxDecoration(
+            color: _pressed ? const Color(0xFF2D2F3B) : t.keycapBg,
+            borderRadius: BorderRadius.circular(6.5),
+            border: Border.all(color: t.keycapBorder),
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(5.5),
+              border: const Border(top: BorderSide(color: Color(0x14FFFFFF))),
+            ),
+            child: Center(
+              child: AppIcon(widget.icon, size: 15, color: t.terminalFg),
+            ),
+          ),
         ),
       ),
     );

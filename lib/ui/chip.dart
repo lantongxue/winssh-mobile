@@ -30,10 +30,10 @@ class AppFilterChip extends StatelessWidget {
     final classic = AppStyle.isClassic(context);
     final bg = classic
         ? (selected ? t.primaryContainer : t.card)
-        : (selected ? t.accent : t.secondary);
+        : (selected ? t.accent : t.card);
     final borderColor = classic
-        ? (selected ? t.primary.withValues(alpha: 0.40) : t.border)
-        : (selected ? t.primary : t.secondary);
+        ? (selected ? t.primary.withValues(alpha: 0.40) : t.cardBorder)
+        : (selected ? t.primaryRing : t.cardBorder);
     final fg = classic
         ? (selected ? t.onPrimaryContainer : t.mutedForeground)
         : (selected ? t.primary : t.mutedForeground);
@@ -44,9 +44,7 @@ class AppFilterChip extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.of(context, AppMotion.fast),
-          curve: AppMotion.curve,
+        child: Container(
           height: 28,
           padding: const EdgeInsets.symmetric(horizontal: 11),
           decoration: BoxDecoration(

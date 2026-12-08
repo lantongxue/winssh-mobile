@@ -9,6 +9,7 @@ import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/icon.dart';
 import '../../ui/icons.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 
@@ -44,6 +45,7 @@ void showHostKeyDialog(SessionEntry entry) {
     title: changed
         ? 'session.hostkeyChangedTitle'.tr
         : 'session.hostkeyUnknownTitle'.tr,
+    titleColor: changed ? t.destructive : null,
     borderColor: changed ? t.destructive.withValues(alpha: 0.45) : null,
     equalWidthActions: true,
     barrierDismissible: false,
@@ -71,73 +73,75 @@ void showHostKeyDialog(SessionEntry entry) {
             ),
           ),
         const SizedBox(height: AppSpacing.md),
-        Container(
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            color: t.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: changed
-                  ? t.destructive.withValues(alpha: 0.35)
-                  : t.border,
+        AppSolidScope(
+          child: Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: t.recessed,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: changed
+                    ? t.destructive.withValues(alpha: 0.35)
+                    : t.cardBorder,
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  AppBadge(
-                    label: e.keyType.toUpperCase(),
-                    tone: changed
-                        ? AppBadgeTone.destructive
-                        : AppBadgeTone.primary,
-                    monospace: true,
-                  ),
-                  const Spacer(),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () {
-                      Clipboard.setData(
-                        ClipboardData(text: e.fingerprintSha256),
-                      );
-                      AppToast.success('common.copied'.tr);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AppIcon(AppIcons.copy, size: 13, color: t.primary),
-                          const SizedBox(width: 4),
-                          Text(
-                            'common.copy'.tr,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: t.primary,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AppBadge(
+                      label: e.keyType.toUpperCase(),
+                      tone: changed
+                          ? AppBadgeTone.destructive
+                          : AppBadgeTone.primary,
+                      monospace: true,
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: e.fingerprintSha256),
+                        );
+                        AppToast.success('common.copied'.tr);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppIcon(AppIcons.copy, size: 13, color: t.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              'common.copy'.tr,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: t.primary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              SelectableText(
-                e.fingerprintSha256,
-                style: TextStyle(
-                  fontFamily: 'JetBrains Mono',
-                  fontSize: 11.5,
-                  height: 1.5,
-                  color: t.foreground,
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 7),
+                SelectableText(
+                  e.fingerprintSha256,
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 11.5,
+                    height: 1.5,
+                    color: t.foreground,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

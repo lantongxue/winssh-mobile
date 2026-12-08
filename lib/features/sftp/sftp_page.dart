@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
@@ -16,6 +17,8 @@ import '../../ui/list_item.dart';
 import '../../ui/menu.dart';
 import '../../ui/page.dart';
 import '../../ui/sheet.dart';
+import '../../ui/style.dart';
+import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
@@ -84,7 +87,7 @@ class SftpPage extends StatelessWidget {
     if (_archiveExts.contains(ext)) {
       return (AppIcons.archive, t.warning, t.warning.withValues(alpha: 0.14));
     }
-    return (AppIcons.file, t.mutedForeground, t.muted);
+    return (AppIcons.file, t.mutedForeground, t.well);
   }
 
   void _showMenu(BuildContext context, SftpController c) {
@@ -116,6 +119,7 @@ class SftpPage extends StatelessWidget {
         label: 'sftp.sortName'.tr,
         icon: AppIcons.arrowUpDown,
         checked: c.sort.value == SftpSort.name,
+        separatorBefore: true,
         onTap: () => c.sort.value = SftpSort.name,
       ),
       AppMenuEntry(
@@ -137,6 +141,7 @@ class SftpPage extends StatelessWidget {
         label: 'sftp.showHidden'.tr,
         icon: AppIcons.eye,
         checked: c.showHidden.value,
+        separatorBefore: true,
         onTap: () => c.showHidden.toggle(),
       ),
       AppMenuEntry(
@@ -144,6 +149,7 @@ class SftpPage extends StatelessWidget {
         label: 'sftp.select'.tr,
         icon: AppIcons.circleCheck,
         iconColor: t.teal,
+        separatorBefore: true,
         onTap: c.enterSelect,
       ),
     ]);
@@ -186,6 +192,7 @@ class SftpPage extends StatelessWidget {
         label: 'common.delete'.tr,
         icon: AppIcons.trash,
         danger: true,
+        separatorBefore: true,
         onTap: () => c.delete(e),
       ),
     ]);
@@ -244,25 +251,27 @@ class SftpPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              decoration: BoxDecoration(
-                color: t.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: t.border),
-              ),
-              child: Column(
-                children: [
-                  for (var i = 0; i < rows.length; i++) ...[
-                    rows[i],
-                    if (i < rows.length - 1)
-                      Divider(
-                        height: 1,
-                        indent: 14,
-                        endIndent: 14,
-                        color: t.dividerHairline,
-                      ),
+            AppSolidScope(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: t.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: t.cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < rows.length; i++) ...[
+                      rows[i],
+                      if (i < rows.length - 1)
+                        Divider(
+                          height: 1,
+                          indent: 14,
+                          endIndent: 14,
+                          color: t.dividerHairline,
+                        ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -274,6 +283,8 @@ class SftpPage extends StatelessWidget {
                     child: AppButton(
                       label: 'sftp.download'.tr,
                       icon: AppIcons.download,
+                      size: AppButtonSize.sm,
+                      expanded: true,
                       onPressed: () {
                         Navigator.of(sheetCtx).pop();
                         c.download(e);
@@ -287,6 +298,8 @@ class SftpPage extends StatelessWidget {
                   child: AppButton(
                     label: 'sftp.rename'.tr,
                     variant: AppButtonVariant.secondary,
+                    size: AppButtonSize.sm,
+                    expanded: true,
                     onPressed: () {
                       Navigator.of(sheetCtx).pop();
                       c.rename(e);
@@ -297,6 +310,7 @@ class SftpPage extends StatelessWidget {
                 AppButton(
                   label: 'common.delete'.tr,
                   variant: AppButtonVariant.danger,
+                  size: AppButtonSize.sm,
                   onPressed: () {
                     Navigator.of(sheetCtx).pop();
                     c.delete(e);
@@ -396,6 +410,8 @@ class SftpPage extends StatelessWidget {
           leadingWidth: selecting ? 72 : null,
           leading: selecting
               ? Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
                   child: TextButton(
                     onPressed: c.exitSelect,
                     style: TextButton.styleFrom(
@@ -417,6 +433,8 @@ class SftpPage extends StatelessWidget {
           actions: selecting
               ? [
                   Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
                     child: TextButton(
                       onPressed: c.toggleSelectAll,
                       style: TextButton.styleFrom(
@@ -438,6 +456,8 @@ class SftpPage extends StatelessWidget {
                   Obx(() {
                     final count = transfers.activeCount;
                     return Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
@@ -488,7 +508,7 @@ class SftpPage extends StatelessWidget {
                       ),
                     );
                   }),
-                  const SizedBox(width: 4),
+                  if (AppStyle.isClassic(context)) const SizedBox(width: 4),
                   Builder(
                     builder: (menuContext) => AppIconButton(
                       icon: AppIcons.ellipsisVertical,
@@ -500,33 +520,15 @@ class SftpPage extends StatelessWidget {
                 ],
           floatingActionButton: selecting
               ? null
-              : FloatingActionButton.extended(
-                  backgroundColor: t.primarySolid,
-                  foregroundColor: t.primaryForeground,
-                  elevation: 3,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                  ),
-                  onPressed: () => _showAddSheet(context, c),
-                  icon: AppIcon(
-                    AppIcons.plus,
-                    size: 18,
-                    color: t.primaryForeground,
-                  ),
-                  label: Text(
-                    'sftp.fabLabel'.tr,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+              : _SftpFab(onPressed: () => _showAddSheet(context, c)),
           body: Stack(
             children: [
               Column(
                 children: [
-                  if (!selecting)
-                    _SftpBreadcrumbBar(controller: c),
+                  IgnorePointer(
+                    ignoring: selecting,
+                    child: _SftpBreadcrumbBar(controller: c),
+                  ),
                   Expanded(
                     child: _SftpDirectoryBody(
                       controller: c,
@@ -564,28 +566,31 @@ class _SftpBreadcrumbBar extends StatelessWidget {
     final t = context.tokens;
     return Obx(() {
       final isRoot = controller.path.value == '/';
-      return Container(
-        height: 40,
-        decoration: BoxDecoration(
-          color: t.surfaceContainerLow,
-          border: Border(bottom: BorderSide(color: t.border)),
-        ),
-        child: Row(
-          children: [
-            AppIconButton(
-              icon: AppIcons.arrowUp,
-              size: 36,
-              iconSize: 15,
-              tooltip: 'sftp.parentDirectory'.tr,
-              onPressed: isRoot ? null : controller.goUp,
-            ),
-            Expanded(
-              child: AppBreadcrumb(
-                segments: controller.segments,
-                onTap: controller.jumpTo,
+      return AppSolidScope(
+        child: Container(
+          height: 40,
+          decoration: BoxDecoration(
+            color: t.recessed,
+            border: Border(bottom: BorderSide(color: t.cardBorder)),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 6),
+              AppIconButton(
+                icon: AppIcons.arrowUp,
+                size: 32,
+                iconSize: 15,
+                tooltip: 'sftp.parentDirectory'.tr,
+                onPressed: isRoot ? null : controller.goUp,
               ),
-            ),
-          ],
+              Expanded(
+                child: AppBreadcrumb(
+                  segments: controller.segments,
+                  onTap: controller.jumpTo,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     });
@@ -643,7 +648,7 @@ class _SftpDirectoryBody extends StatelessWidget {
         );
       }
       final totalRows = visibleList.length + (showParentRow ? 1 : 0);
-      final side = BorderSide(color: t.border);
+      final side = BorderSide(color: t.cardBorder);
       return Column(
         children: [
           if (!selecting && visibleList.isNotEmpty)
@@ -738,20 +743,25 @@ class _SftpDirectoryBody extends StatelessWidget {
                         ),
                     ],
                   );
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: t.card,
-                      borderRadius: borderRadius,
-                      border: Border(
-                        left: side,
-                        right: side,
-                        top: isFirst ? side : BorderSide.none,
-                        bottom: isLast ? side : BorderSide.none,
+                  return AppSolidScope(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: t.card,
+                        borderRadius: borderRadius,
+                        border: Border(
+                          left: side,
+                          right: side,
+                          top: isFirst ? side : BorderSide.none,
+                          bottom: isLast ? side : BorderSide.none,
+                        ),
                       ),
+                      child: hasCorners
+                          ? ClipRRect(
+                              borderRadius: borderRadius!,
+                              child: inner,
+                            )
+                          : inner,
                     ),
-                    child: hasCorners
-                        ? ClipRRect(borderRadius: borderRadius!, child: inner)
-                        : inner,
                   );
                 },
               ),
@@ -784,7 +794,7 @@ class _ParentDirRow extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: t.muted,
+                  color: t.well,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
@@ -851,9 +861,9 @@ class _MiniToolPill extends StatelessWidget {
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: t.muted,
+          color: t.card,
           borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: t.border),
+          border: Border.all(color: t.cardBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1009,7 +1019,7 @@ class _EntryRow extends StatelessWidget {
                                 vertical: 1.5,
                               ),
                               decoration: BoxDecoration(
-                                color: t.muted,
+                                color: t.well,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -1062,7 +1072,71 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-/// V2 悬浮批量操作胶囊。
+/// V2 SFTP 悬浮新建/上传胶囊（Classic 实色主按钮 / Glass 折射 prominent 液态玻璃胶囊）。
+class _SftpFab extends StatelessWidget {
+  const _SftpFab({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    if (AppStyle.isClassic(context)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          boxShadow: t.primaryButtonShadow,
+        ),
+        child: FloatingActionButton.extended(
+          backgroundColor: t.primarySolid,
+          foregroundColor: t.primaryForeground,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          onPressed: onPressed,
+          icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+          label: Text(
+            'sftp.fabLabel'.tr,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+    return RepaintBoundary(
+      child: GlassButton.custom(
+        onTap: onPressed,
+        label: 'sftp.fabLabel'.tr,
+        style: GlassButtonStyle.prominent,
+        tintColor: t.primary,
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        shape: const LiquidRoundedSuperellipse(borderRadius: 24),
+        height: 48,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const AppIcon(AppIcons.plus, size: 18, color: Colors.white),
+              const SizedBox(width: 7),
+              Text(
+                'sftp.fabLabel'.tr,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// V2 悬浮批量操作胶囊（visual-v2 .batch-dock：Classic 实色浮条 / Glass 满磨砂液态玻璃浮条）。
 class _BatchBar extends StatelessWidget {
   const _BatchBar(this.c);
 
@@ -1079,50 +1153,71 @@ class _BatchBar extends StatelessWidget {
             (e) => c.selected.contains(e.name) && e.kind == RemoteEntryKind.file,
           )
           .fold<int>(0, (acc, e) => acc + e.size);
-      return Container(
-        height: 58,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: t.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: t.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: t.isDark ? 0.34 : 0.14),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'sftp.totalSize'.trParams({'size': Fmt.bytes(totalBytes)}),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'JetBrains Mono',
-                  fontSize: 12,
-                  color: t.mutedForeground,
-                ),
+      final row = Row(
+        children: [
+          Expanded(
+            child: Text(
+              'sftp.totalSize'.trParams({'size': Fmt.bytes(totalBytes)}),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontSize: 12,
+                color: t.mutedForeground,
               ),
             ),
-            AppButton(
-              label: 'sftp.download'.tr,
-              icon: AppIcons.download,
-              size: AppButtonSize.sm,
-              onPressed: fileCount == 0 ? null : c.batchDownload,
+          ),
+          AppButton(
+            label: 'sftp.download'.tr,
+            icon: AppIcons.download,
+            size: AppButtonSize.sm,
+            onPressed: fileCount == 0 ? null : c.batchDownload,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          AppButton(
+            label: 'common.delete'.tr,
+            icon: AppIcons.trash,
+            variant: AppButtonVariant.danger,
+            size: AppButtonSize.sm,
+            onPressed: count == 0 ? null : c.batchDelete,
+          ),
+        ],
+      );
+      if (AppStyle.isClassic(context)) {
+        return Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: t.menuSurface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: t.borderStrong),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.14),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(17),
+              border: Border(top: BorderSide(color: t.topGlow)),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            AppButton(
-              label: 'common.delete'.tr,
-              icon: AppIcons.trash,
-              variant: AppButtonVariant.danger,
-              size: AppButtonSize.sm,
-              onPressed: count == 0 ? null : c.batchDelete,
-            ),
-          ],
+            child: row,
+          ),
+        );
+      }
+      return RepaintBoundary(
+        child: GlassContainer(
+          useOwnLayer: true,
+          quality: GlassQuality.premium,
+          settings: glassOverlaySettings(context),
+          shape: const LiquidRoundedSuperellipse(borderRadius: 22),
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: row,
         ),
       );
     });
