@@ -6,6 +6,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -153,9 +154,28 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
       );
     }
 
-    // 玻璃体系：body 不滚到页头下方（extendBody:false），surfaceStyle 设为 transparent
-    // 跳过全宽 scroll-under 高斯模糊，避免滚动时额外 GPU 着色器开销；
-    // 二级页 bordered 补齐 1px 细分隔线。
+    // 玻璃体系：body 不滚到页头下方（extendBody:false），页头按钮背后是静态底色/环境光晕；
+    // 1. surfaceStyle 设为 transparent 跳过全宽 scroll-under 高斯模糊；
+    // 2. groupBackdrop: false + 局部 GlassTheme(standard) + buttonSettings(blur:0, frost:0)
+    //    避免 GlassAppBar 默认 GlassIsolationScope(premium) 引发的推页首帧 toImageSync 阻塞、
+    //    60+ 切片 FrostRows 与逐帧全屏 BackdropFilter 拷屏，同时保留 iOS 27 玻璃质感/高光/阴影。
+    // 3. 显式指定不同明暗的页头底色（如浅色主题下的恒深终端页头）时同步覆写明暗。
+    final currentBrightness = GlassTheme.brightnessOf(context);
+    final headerBrightness = backgroundColor == null
+        ? currentBrightness
+        : (backgroundColor!.computeLuminance() < 0.5
+              ? Brightness.dark
+              : Brightness.light);
+    final brightnessOverridden = headerBrightness != currentBrightness;
+    final glassData = GlassTheme.maybeOf(context)?.data ?? buildGlassTheme();
+    var barThemeData = glassData.copyWith(
+      light: glassData.light.copyWith(quality: GlassQuality.standard),
+      dark: glassData.dark.copyWith(quality: GlassQuality.standard),
+    );
+    if (brightnessOverridden) {
+      barThemeData = barThemeData.copyWith(brightness: headerBrightness);
+    }
+
     Widget bar = GlassAppBar(
       centerTitle: centerTitle,
       toolbarHeight: toolbarH,
@@ -163,6 +183,11 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
         horizontal: effectiveLeading == null ? AppSpacing.lg : AppSpacing.md,
       ),
       surfaceStyle: GlassAppBarSurfaceStyle.transparent,
+      groupBackdrop: false,
+      buttonSettings: glassStaticControlSettings(
+        context,
+        brightness: headerBrightness,
+      ),
       backgroundColor: backgroundColor ?? const Color(0x00000000),
       backdropTint: backgroundColor,
       leading: effectiveLeading,
@@ -182,25 +207,14 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
           : null,
     );
 
-    // 显式指定不同明暗的页头底色（如浅色主题下的恒深终端页头）：同步覆写 GlassTheme 与
-    // CupertinoTheme 明暗，防止 GlassIconButton 画出浅色乳白玻璃托底导致白色图标不可见。
-    if (backgroundColor != null) {
-      final headerBrightness = backgroundColor!.computeLuminance() < 0.5
-          ? Brightness.dark
-          : Brightness.light;
-      if (headerBrightness != GlassTheme.brightnessOf(context)) {
-        final glassData = GlassTheme.maybeOf(context)?.data ?? buildGlassTheme();
-        bar = GlassTheme(
-          data: glassData.copyWith(brightness: headerBrightness),
-          child: CupertinoTheme(
-            data: CupertinoTheme.of(context).copyWith(
-              brightness: headerBrightness,
-            ),
-            child: bar,
-          ),
-        );
-      }
+    if (brightnessOverridden) {
+      bar = CupertinoTheme(
+        data: CupertinoTheme.of(context).copyWith(
+          brightness: headerBrightness,
+        ),
+        child: bar,
+      );
     }
-    return bar;
+    return GlassTheme(data: barThemeData, child: bar);
   }
 }

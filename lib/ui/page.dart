@@ -74,69 +74,79 @@ class AppPage extends StatelessWidget {
     );
     // 经典体系：M3 Scaffold + 实色页头；布局/安全区与玻璃体系一致。
     if (AppStyle.isClassic(context)) {
-      return Scaffold(
-        backgroundColor: backgroundColor ?? t.background,
-        appBar: header,
-        bottomNavigationBar: bottomNavigationBar,
-        floatingActionButton: floatingActionButton,
-        body: SafeArea(top: false, bottom: safeBottom, child: body),
+      return RepaintBoundary(
+        child: Scaffold(
+          backgroundColor: backgroundColor ?? t.background,
+          appBar: header,
+          bottomNavigationBar: bottomNavigationBar,
+          floatingActionButton: floatingActionButton,
+          body: SafeArea(top: false, bottom: safeBottom, child: body),
+        ),
       );
     }
     final bgColor = backgroundColor ?? t.background;
     // 液态玻璃体系在标准页面背景上铺设极淡右上角环境径向光晕（visual-v2 .app-surface::before），
-    // 单次静态绘制零 BackdropFilter 开销，让页头按钮、Dock 与浮层有真实色彩深度可折射。
+    // 单次静态绘制（RepaintBoundary 缓存纹理）零 BackdropFilter 开销，让页头按钮、Dock 与浮层有真实色彩深度。
     // 显式指定 backgroundColor（如终端深黑画布）时不叠加光晕。
     final Widget? ambientBg = backgroundColor != null
         ? null
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              color: bgColor,
-              gradient: RadialGradient(
-                center: const Alignment(0.72, -0.88),
-                radius: 1.05,
-                colors: t.isDark
-                    ? const [
-                        Color(0x2238BDF8),
-                        Color(0x128B5CF6),
-                        Color(0x00000000),
-                      ]
-                    : const [
-                        Color(0x1C38BDF8),
-                        Color(0x0E8B5CF6),
-                        Color(0x00000000),
-                      ],
-                stops: const [0.0, 0.42, 0.78],
+        : RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: bgColor,
+                gradient: RadialGradient(
+                  center: const Alignment(0.72, -0.88),
+                  radius: 1.05,
+                  colors: t.isDark
+                      ? const [
+                          Color(0x2238BDF8),
+                          Color(0x128B5CF6),
+                          Color(0x00000000),
+                        ]
+                      : const [
+                          Color(0x1C38BDF8),
+                          Color(0x0E8B5CF6),
+                          Color(0x00000000),
+                        ],
+                  stops: const [0.0, 0.42, 0.78],
+                ),
               ),
             ),
           );
-    return GlassScaffold(
-      background: ambientBg,
-      backgroundColor: backgroundColor ?? t.background,
-      // 禁用无意义的全屏 toImageSync 纹理采样 ticker（纯色/静态背景无需逐帧拷屏）。
-      enableBackgroundSampling: false,
-      extendBody: false,
-      edgeFade: false,
-      appBarHeight: header.preferredSize.height,
-      appBar: header,
-      bottomBar: bottomNavigationBar,
-      // GlassScaffold 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
-      // 供页面内残留 Material 控件（InkWell 等）正常工作，不改玻璃观感。
-      body: Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            SafeArea(top: false, bottom: safeBottom, child: body),
-            if (floatingActionButton != null)
-              Positioned(
-                right: AppSpacing.lg,
-                bottom: AppSpacing.lg,
-                child: SafeArea(
-                  top: false,
-                  bottom: safeBottom,
-                  child: floatingActionButton!,
+    // 外层 RepaintBoundary 隔离 CupertinoPageTransition.DecoratedBoxTransition
+    // 逐帧阴影动画引发的全页重绘；transitionCornerRadius: 0.0 关闭推页期间
+    // GlassPageTransitionClip 的全屏抗锯齿超椭圆裁切与 MaskFilter.blur 阴影重绘。
+    return RepaintBoundary(
+      child: GlassScaffold(
+        background: ambientBg,
+        backgroundColor: backgroundColor ?? t.background,
+        // 禁用无意义的全屏 toImageSync 纹理采样 ticker（纯色/静态背景无需逐帧拷屏）。
+        enableBackgroundSampling: false,
+        transitionCornerRadius: 0.0,
+        extendBody: false,
+        edgeFade: false,
+        appBarHeight: header.preferredSize.height,
+        appBar: header,
+        bottomBar: bottomNavigationBar,
+        // GlassScaffold 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
+        // 供页面内残留 Material 控件（InkWell 等）正常工作，不改玻璃观感。
+        body: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              SafeArea(top: false, bottom: safeBottom, child: body),
+              if (floatingActionButton != null)
+                Positioned(
+                  right: AppSpacing.lg,
+                  bottom: AppSpacing.lg,
+                  child: SafeArea(
+                    top: false,
+                    bottom: safeBottom,
+                    child: floatingActionButton!,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

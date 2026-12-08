@@ -184,6 +184,7 @@ Future<bool> showAppConfirm(
     context: context,
     title: title,
     message: message,
+    settings: glassOverlaySettings(context),
     barrierDismissible: !destructive,
     actions: [
       GlassDialogAction(

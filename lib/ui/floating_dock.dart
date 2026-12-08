@@ -141,13 +141,21 @@ class FloatingDock extends StatelessWidget {
       body: Stack(
         children: [
           Positioned.fill(child: RepaintBoundary(child: body)),
-          if (visible)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: RepaintBoundary(child: _dock(context, t)),
+          // 保持 dock 挂载（Offstage + TickerMode），避免每次推入/返回二级页或
+          // 键盘弹起收起时销毁并重建 GlassTabBar.bottom（premium LiquidGlassLayer），
+          // 消除首帧/返回帧的同步 toImageSync 几何烘焙卡顿；隐藏时零绘制、零命中、零 ticker。
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: TickerMode(
+              enabled: visible,
+              child: Offstage(
+                offstage: !visible,
+                child: RepaintBoundary(child: _dock(context, t)),
+              ),
             ),
+          ),
         ],
       ),
     );

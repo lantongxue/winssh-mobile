@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 /// ui/Field：label + 控件 + 说明 + error（§7.5），错误内联不用 Toast（§5.9）。
@@ -130,6 +131,8 @@ class _AppTextFieldState extends State<AppTextField> {
       return _borderlessInput(context, secure);
     }
     final t = context.tokens;
+    final isSolidGlassField = !widget.dense ||
+        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
     return AppField(
       label: widget.label,
       required: widget.required,
@@ -149,7 +152,11 @@ class _AppTextFieldState extends State<AppTextField> {
               onSubmitted: widget.onSubmitted,
               // 紧凑搜索栏在页底上呈现通透玻璃井（visual-v2 .search-bar），
               // 若位于实色卡内（AppSolidScope）自动随祖先退回 solid；常规表单框保持 solid 保障阅读。
+              // 页底静态背景无需 BackdropFilter 实时高斯模糊，归零 blur/frost 消除推页滑动帧掉帧。
               surfaceStyle: widget.dense ? null : GlassSurfaceStyle.solid,
+              settings: isSolidGlassField
+                  ? null
+                  : glassStaticControlSettings(context),
               height: widget.dense ? 38 : null,
               padding: widget.dense
                   ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)

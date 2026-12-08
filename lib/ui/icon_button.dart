@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 /// ui/IconButton：双体系图标按钮（Classic M3/V2 subtle/primary/tinted 胶囊 /
@@ -103,6 +104,9 @@ class AppIconButton extends StatelessWidget {
     final resolvedIconSize = primary
         ? (iconSize == AppIconSize.md ? 18.0 : iconSize)
         : (subtle ? 17.0 : iconSize);
+    final isSolid = tinted ||
+        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
+    final hasBarDefault = DefaultButtonSettings.of(context) != null;
     final button = Center(
       widthFactor: 1,
       heightFactor: 1,
@@ -112,6 +116,9 @@ class AppIconButton extends StatelessWidget {
         size: glassSize,
         iconSize: resolvedIconSize,
         style: primary ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
+        settings: (isSolid || hasBarDefault)
+            ? null
+            : glassStaticControlSettings(context),
         tintColor: primary ? t.primary : null,
         color: tinted ? t.primaryContainer : null,
         surfaceStyle: tinted ? GlassSurfaceStyle.solid : null,

@@ -5,14 +5,42 @@ import 'list_item.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// 解析液态玻璃浮层托盘（弹窗 / 认证卡 / 批量浮条）的 iOS 27 满磨砂光学：
-/// 沿用全局 [GlassTheme] 的明暗设置，并将 `frostOpacity` 设为 `1.0` 以防背景文字透叠干扰阅读。
+/// 解析液态玻璃浮层托盘（底部弹层 / 弹窗 / 上下文菜单 / 认证卡 / 批量浮条）的 iOS 27 满磨砂光学：
+/// 沿用全局 [GlassTheme] 的明暗边界与折射参数，但改用全幅高强度高斯模糊（`blur: 24`, `frost: 0`）
+/// 与高不透明度磨砂体色（~84%），彻底消除 iOS 27 默认 `frostOpacity < 1`（浅色 0.73 / 深色 0.85）
+/// 导致的背景锐利文字透叠，以及 `standard` / `frostStep` 下 `frost: 14` 退化为 `blur: 3.5` 的过透问题。
 LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
   final themeSettings = GlassThemeData.of(context).settingsFor(context) ??
       (isDark ? GlassThemeSettings.ios27Dark : GlassThemeSettings.ios27Light);
   final resolved = themeSettings.applyTo(const LiquidGlassSettings());
-  return resolved.frost > 0 ? resolved.copyWith(frostOpacity: 1.0) : resolved;
+  return resolved.copyWith(
+    blur: 24.0,
+    frost: 0.0,
+    frostOpacity: 1.0,
+    glassColor: isDark
+        ? const Color(0xD6242428)
+        : const Color(0xD6F8F8FA),
+    saturation: isDark ? 1.3 : 1.5,
+  );
+}
+
+/// 解析静态背景（页头 / 页面底色 / 侧栏）上液态玻璃控件（按钮 / 搜索栏）的 iOS 27 光学：
+/// 沿用全局 [GlassTheme] 的明暗设置（保留玻璃底色、高光边缘、半月吸收与浅色投影），
+/// 将 `blur` 与 `frost` 归零以跳过全屏 BackdropFilter 拷屏与逐行磨砂，避免推页卡顿。
+LiquidGlassSettings glassStaticControlSettings(
+  BuildContext context, {
+  Brightness? brightness,
+}) {
+  final effectiveBrightness = brightness ?? GlassTheme.brightnessOf(context);
+  final isDark = effectiveBrightness == Brightness.dark;
+  final themeData = GlassThemeData.of(context);
+  final variant = isDark ? themeData.dark : themeData.light;
+  final themeSettings = variant.settings ??
+      (isDark ? GlassThemeSettings.ios27Dark : GlassThemeSettings.ios27Light);
+  return themeSettings
+      .applyTo(const LiquidGlassSettings())
+      .copyWith(blur: 0, frost: 0);
 }
 
 /// 在液态玻璃体系下向自定义 V2 实色卡（主机行卡 / 会话卡 / 传输卡 / 表单卡 /

@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'feedback.dart';
 import 'icon.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 enum AppButtonVariant { primary, secondary, ghost, outline, danger }
@@ -97,11 +98,20 @@ class AppButton extends StatelessWidget {
       ),
     );
 
+    final isSolid =
+        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
+    final hasBarDefault = DefaultButtonSettings.of(context) != null;
+
     return GlassButton.custom(
       onTap: onPressed ?? () {},
       enabled: enabled,
       label: label,
       style: style,
+      // 静态页底按钮（如编辑页删除钮、空态操作钮）跳过 BackdropFilter 实时模糊，
+      // 页头内走 GlassAppBar.buttonSettings，实色卡内由 AppSolidScope 降 solid。
+      settings: (isSolid || hasBarDefault)
+          ? null
+          : glassStaticControlSettings(context),
       // 大半径经 RRect 钳制到 height/2 → 完美药丸；100 与库胶囊控件默认一致。
       shape: const LiquidRoundedSuperellipse(borderRadius: 100),
       tintColor: tint,

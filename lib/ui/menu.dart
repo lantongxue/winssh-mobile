@@ -9,6 +9,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 class AppMenuEntry {
@@ -100,6 +101,7 @@ Future<void> showAppMenu(
     context: context,
     targetRect: targetRect,
     menuWidth: _kMenuWidth,
+    settings: glassOverlaySettings(context),
     barrierColor: t.scrim,
     previewChild: liftPreview,
     rowCorners: liftCorners,

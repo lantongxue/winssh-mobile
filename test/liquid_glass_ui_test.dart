@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:winssh/ui/button.dart';
 import 'package:winssh/ui/dialog.dart';
 import 'package:winssh/ui/field.dart';
+import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/header.dart';
 import 'package:winssh/ui/icon_button.dart';
 import 'package:winssh/ui/icons.dart';
@@ -58,7 +59,60 @@ void main() {
 
     final scaffold = tester.widget<GlassScaffold>(find.byType(GlassScaffold));
     expect(scaffold.enableBackgroundSampling, isFalse);
-    expect(scaffold.background, isNotNull);
+    expect(scaffold.transitionCornerRadius, 0.0);
+    expect(scaffold.background, isA<RepaintBoundary>());
+    expect(
+      find.ancestor(
+        of: find.byType(GlassScaffold),
+        matching: find.byType(RepaintBoundary),
+      ),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
+  testWidgets('AppHeader(glass)：页头走 standard 轻量玻璃并归零 blur/frost，避免推页首帧阻塞', (
+    tester,
+  ) async {
+    GlassQuality? barThemeQuality;
+    LiquidGlassSettings? barDefaultSettings;
+    await tester.pumpWidget(
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light, style: VisualStyle.glass),
+          home: AppPage(
+            title: '新建主机',
+            showBack: true,
+            centerTitle: true,
+            bordered: true,
+            actions: [
+              Builder(
+                builder: (ctx) {
+                  barThemeQuality = GlassThemeData.of(ctx).qualityFor(ctx);
+                  barDefaultSettings = DefaultButtonSettings.of(ctx);
+                  return AppButton(
+                    label: '保存',
+                    size: AppButtonSize.sm,
+                    onPressed: () {},
+                  );
+                },
+              ),
+            ],
+            body: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+
+    final bar = tester.widget<GlassAppBar>(find.byType(GlassAppBar));
+    expect(bar.groupBackdrop, isFalse);
+    expect(bar.buttonSettings, isNotNull);
+    expect(bar.buttonSettings!.blur, 0);
+    expect(bar.buttonSettings!.frost, 0);
+    expect(barThemeQuality, GlassQuality.standard);
+    expect(barDefaultSettings?.blur, 0);
+    expect(barDefaultSettings?.frost, 0);
   });
 
   testWidgets('AppHeader(glass)：浅色主题下深色终端页头自动覆写玻璃明暗，且返回钮不挤占居中标题', (
@@ -167,6 +221,147 @@ void main() {
       find.byType(GlassTextField),
     );
     expect(glassField.height, 38);
+    expect(glassField.settings?.blur, 0);
+    expect(glassField.settings?.frost, 0);
+  });
+
+  testWidgets('静态页底按钮/搜索栏归零 blur/frost，实色卡内不传多余 glass settings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.dark, style: VisualStyle.glass),
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppButton(
+                  key: const ValueKey('page-btn'),
+                  label: '删除主机',
+                  variant: AppButtonVariant.danger,
+                  onPressed: () {},
+                ),
+                AppIconButton(
+                  key: const ValueKey('page-icon'),
+                  icon: AppIcons.plus,
+                  onPressed: () {},
+                ),
+                AppSolidScope(
+                  child: Column(
+                    children: [
+                      AppButton(
+                        key: const ValueKey('solid-btn'),
+                        label: '导入密钥',
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () {},
+                      ),
+                      AppIconButton(
+                        key: const ValueKey('solid-icon'),
+                        icon: AppIcons.eye,
+                        onPressed: () {},
+                      ),
+                      const AppTextField(
+                        key: ValueKey('solid-search'),
+                        hint: '筛选',
+                        dense: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final pageBtn = tester.widget<GlassButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('page-btn')),
+        matching: find.byType(GlassButton),
+      ),
+    );
+    expect(pageBtn.settings?.blur, 0);
+    expect(pageBtn.settings?.frost, 0);
+
+    final pageIcon = tester.widget<GlassIconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('page-icon')),
+        matching: find.byType(GlassIconButton),
+      ),
+    );
+    expect(pageIcon.settings?.blur, 0);
+    expect(pageIcon.settings?.frost, 0);
+
+    final solidBtn = tester.widget<GlassButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('solid-btn')),
+        matching: find.byType(GlassButton),
+      ),
+    );
+    expect(solidBtn.settings, isNull);
+
+    final solidIcon = tester.widget<GlassIconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('solid-icon')),
+        matching: find.byType(GlassIconButton),
+      ),
+    );
+    expect(solidIcon.settings, isNull);
+
+    final solidSearch = tester.widget<GlassTextField>(
+      find.descendant(
+        of: find.byKey(const ValueKey('solid-search')),
+        matching: find.byType(GlassTextField),
+      ),
+    );
+    expect(solidSearch.settings, isNull);
+  });
+
+  testWidgets('FloatingDock(glass)：隐藏时用 Offstage + TickerMode 保持 GlassTabBar 挂载', (
+    tester,
+  ) async {
+    Widget buildDock(bool visible) => LiquidGlassWidgets.wrap(
+      theme: buildGlassTheme(),
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: MaterialApp(
+        theme: buildAppTheme(Brightness.dark, style: VisualStyle.glass),
+        home: FloatingDock(
+          visible: visible,
+          index: 0,
+          onTap: (_) {},
+          items: const [
+            FloatingDockItem(icon: AppIcons.server, label: '主机'),
+            FloatingDockItem(icon: AppIcons.terminal, label: '会话'),
+            FloatingDockItem(icon: AppIcons.settings, label: '设置'),
+          ],
+          body: const SizedBox.shrink(),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(buildDock(true));
+    final visibleElement = tester.element(find.byType(GlassTabBar));
+
+    await tester.pumpWidget(buildDock(false));
+    expect(find.byType(GlassTabBar), findsNothing);
+    final offstageElement = tester.element(
+      find.byType(GlassTabBar, skipOffstage: false),
+    );
+    expect(identical(offstageElement, visibleElement), isTrue);
+    final tickerMode = tester.widget<TickerMode>(
+      find.ancestor(
+        of: find.byType(GlassTabBar, skipOffstage: false),
+        matching: find.byType(TickerMode),
+      ).first,
+    );
+    expect(tickerMode.enabled, isFalse);
+
+    await tester.pumpWidget(buildDock(true));
+    final restoredElement = tester.element(find.byType(GlassTabBar));
+    expect(identical(restoredElement, visibleElement), isTrue);
   });
 
   testWidgets('AppSlider：经典走 Slider，玻璃走 GlassSlider', (tester) async {
@@ -219,7 +414,7 @@ void main() {
       ),
     );
 
-    // 1. GlassModalSheet 必须是磨砂玻璃而非 solid。
+    // 1. GlassModalSheet 必须是高磨砂液态玻璃（防背景锐利文字透叠），而非 solid 或过透默认档。
     showAppSheet<void>(
       rootCtx,
       title: '文件详情',
@@ -229,6 +424,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final sheet = tester.widget<GlassModalSheet>(find.byType(GlassModalSheet));
     expect(sheet.surfaceStyle, GlassSurfaceStyle.glass);
+    expect(sheet.settings, isNotNull);
+    expect(sheet.settings!.blur, greaterThanOrEqualTo(20));
+    expect(sheet.settings!.frost, 0);
+    expect(sheet.settings!.glassColor.a, greaterThanOrEqualTo(0.80));
     Navigator.of(rootCtx, rootNavigator: true).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
@@ -249,7 +448,56 @@ void main() {
     );
     expect(container.useOwnLayer, isTrue);
     expect(container.quality, GlassQuality.premium);
+    expect(container.settings?.blur, greaterThanOrEqualTo(20));
+    expect(container.settings?.frost, 0);
+    expect(container.settings!.glassColor.a, greaterThanOrEqualTo(0.80));
     final titleText = tester.widget<Text>(find.text('密钥变更警告'));
     expect(titleText.style?.color, AppTokens.dark.destructive);
+    Navigator.of(rootCtx, rootNavigator: true).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    // 3. showAppConfirm (GlassDialog) 同样走满磨砂浮层光学，不透叠背景文字。
+    showAppConfirm(
+      rootCtx,
+      title: '删除主机',
+      message: '确认删除该主机？',
+      confirmLabel: '删除',
+      destructive: true,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final dialog = tester.widget<GlassDialog>(find.byType(GlassDialog));
+    expect(dialog.settings, isNotNull);
+    expect(dialog.settings!.blur, greaterThanOrEqualTo(20));
+    expect(dialog.settings!.frost, 0);
+    expect(dialog.settings!.glassColor.a, greaterThanOrEqualTo(0.80));
+    Navigator.of(rootCtx, rootNavigator: true).pop(false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+  });
+
+  testWidgets('glassOverlaySettings 在浅色模式下同样输出高磨砂高遮蔽亮白玻璃', (tester) async {
+    late LiquidGlassSettings lightOverlay;
+    await tester.pumpWidget(
+      LiquidGlassWidgets.wrap(
+        theme: buildGlassTheme(),
+        brightnessResolver: Theme.maybeBrightnessOf,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.light, style: VisualStyle.glass),
+          home: Builder(
+            builder: (ctx) {
+              lightOverlay = glassOverlaySettings(ctx);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(lightOverlay.blur, greaterThanOrEqualTo(20));
+    expect(lightOverlay.frost, 0);
+    expect(lightOverlay.glassColor.a, greaterThanOrEqualTo(0.80));
+    expect(lightOverlay.glassColor.computeLuminance(), greaterThan(0.85));
   });
 }

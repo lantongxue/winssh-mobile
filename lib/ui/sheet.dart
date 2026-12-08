@@ -5,6 +5,7 @@ import 'icon.dart';
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'surface.dart';
 import 'tokens.dart';
 
 /// ui/Sheet：双体系底部弹层（Classic 24pt 顶圆角 + 1px borderStrong + topGlow /
@@ -118,12 +119,14 @@ Future<T?> showAppSheet<T>(
     );
   }
   // 液态玻璃体系：原生磨砂折射 GlassModalSheet（design §7.1 / visual-v2 .modal-sheet）；
-  // useRootNavigator: true 确保从 Tab 子栈弹出时覆盖底栏之上。
+  // useRootNavigator: true 确保从 Tab 子栈弹出时覆盖底栏之上；
+  // 注入 glassOverlaySettings 保障浮层在深浅色与各渲染档位下均有足量磨砂与体色不透明度。
   return GlassModalSheet.show<T>(
     context: context,
     useRootNavigator: true,
     detents: const {GlassSheetDetent.fitted},
     surfaceStyle: GlassSurfaceStyle.glass,
+    settings: glassOverlaySettings(context),
     barrierColor: t.scrim,
     builder: content,
   );
