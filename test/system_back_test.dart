@@ -101,14 +101,14 @@ void main() {
     expect(Get.find<ShellController>().dockVisible, isFalse);
     expect(lastFrameworkHandlesBack, isTrue);
 
-    // 子页上弹出根级 Dialog：第一次系统返回仅关闭 Dialog，仍停留在子页。
-    await tester.tap(find.byTooltip('New group'));
+    // 子页上弹出根级 Sheet（分组选择弹层）：第一次系统返回仅关闭弹层，仍停留在子页。
+    await tester.tap(find.text('Default'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Group name'), findsOneWidget);
+    expect(find.text('Select group'), findsOneWidget);
     await pressSystemBack(tester);
     expect(systemPopCount, 0);
-    expect(find.text('Group name'), findsNothing);
+    expect(find.text('Select group'), findsNothing);
     expect(find.text('New host'), findsOneWidget);
     expect(lastFrameworkHandlesBack, isTrue);
 

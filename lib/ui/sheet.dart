@@ -9,17 +9,19 @@ import 'surface.dart';
 import 'tokens.dart';
 
 /// ui/Sheet：双体系底部弹层（Classic 24pt 顶圆角 + 1px borderStrong + topGlow /
-/// Glass 原生 GlassModalSheet 磨砂折射液态玻璃）。支持可选头部图标（leadingIcon / leading）。
+/// Glass 原生 GlassModalSheet 磨砂折射液态玻璃）。支持可选头部图标（leadingIcon / leading）
+/// 与标题尾随徽标（titleTrailing）。
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   String? title,
+  Widget? titleTrailing,
   String? leadingIcon,
   Color? leadingIconColor,
   Widget? leading,
   required Widget child,
   double maxHeightFraction = 0.85,
 }) {
-  Widget content(BuildContext sheetContext) {
+  Widget content(BuildContext sheetContext, {required bool isGlass}) {
     final t = sheetContext.tokens;
     final headerLeading =
         leading ??
@@ -30,17 +32,30 @@ Future<T?> showAppSheet<T>(
                 color: leadingIconColor ?? t.primary,
               )
             : null);
+    final headerPadding = isGlass
+        // GlassModalSheet 顶部叠放 5pt 抓手且顶圆角 38pt：头部下移 18pt、左右 20/16pt，
+        // 避让抓手并让关闭圆钮与超椭圆顶角同心对齐不贴边。
+        ? const EdgeInsets.fromLTRB(20, 18, 16, 0)
+        : const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.sm,
+            0,
+          );
+    final bodyPadding = isGlass
+        ? EdgeInsets.fromLTRB(18, title != null ? 14 : 22, 18, 18)
+        : const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (title != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.sm,
-              0,
-            ),
+            padding: headerPadding,
             child: Row(
               children: [
                 if (headerLeading != null) ...[
@@ -48,16 +63,28 @@ Future<T?> showAppSheet<T>(
                   const SizedBox(width: 10),
                 ],
                 Expanded(
-                  child: Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(sheetContext).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(sheetContext).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (titleTrailing != null) ...[
+                        const SizedBox(width: 8),
+                        titleTrailing,
+                      ],
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 AppIconButton(
                   icon: AppIcons.x,
-                  size: 36,
+                  size: isGlass ? 32 : 36,
                   iconSize: AppIconSize.sm,
                   onPressed: () => Navigator.of(sheetContext).pop(),
                 ),
@@ -65,15 +92,7 @@ Future<T?> showAppSheet<T>(
             ),
           ),
         Flexible(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
-            child: child,
-          ),
+          child: Padding(padding: bodyPadding, child: child),
         ),
       ],
     );
@@ -86,6 +105,9 @@ Future<T?> showAppSheet<T>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFraction,
+      ),
       barrierColor: t.scrim,
       backgroundColor: t.menuSurface,
       clipBehavior: Clip.antiAlias,
@@ -93,29 +115,40 @@ Future<T?> showAppSheet<T>(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         side: BorderSide(color: t.borderStrong),
       ),
-      builder: (sheetContext) => DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: t.topGlow)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: t.mutedForeground.withValues(alpha: 0.38),
-                  borderRadius: BorderRadius.circular(2),
+      builder: (sheetContext) {
+        final keyboardInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: keyboardInset),
+            child: SafeArea(
+              top: false,
+              child: MediaQuery.removePadding(
+                context: sheetContext,
+                removeTop: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: t.mutedForeground.withValues(alpha: 0.38),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Flexible(child: content(sheetContext, isGlass: false)),
+                  ],
                 ),
               ),
-              Flexible(child: content(sheetContext)),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
   // 液态玻璃体系：原生磨砂折射 GlassModalSheet（design §7.1 / visual-v2 .modal-sheet）；
@@ -125,15 +158,27 @@ Future<T?> showAppSheet<T>(
     context: context,
     useRootNavigator: true,
     detents: const {GlassSheetDetent.fitted},
+    fullSize: maxHeightFraction,
     surfaceStyle: GlassSurfaceStyle.glass,
     settings: glassOverlaySettings(context),
     barrierColor: t.scrim,
-    // GlassModalSheet 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
-    // 供弹层内 Material 控件（如在弹层内从液态玻璃切回经典体系时，退场帧里
-    // AppListItem / AppIconButton 切至 ListTile / IconButton）正常渲染不抛断言。
-    builder: (sheetContext) => Material(
-      type: MaterialType.transparency,
-      child: content(sheetContext),
-    ),
+    // 1. GlassModalSheet 为 Cupertino 基座，无 Material 祖先，透明 Material 兜底；
+    // 2. 移除系统顶部/底部安全区 padding，避免内嵌 ListView 继承刘海/灵动岛高度造成头部下方大段留白；
+    // 3. 跟随 viewInsets.bottom 抬升内容，确保弹层内联输入框不被软键盘遮挡。
+    builder: (sheetContext) {
+      final keyboardInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+      return Material(
+        type: MaterialType.transparency,
+        child: MediaQuery.removePadding(
+          context: sheetContext,
+          removeTop: true,
+          removeBottom: true,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: keyboardInset),
+            child: content(sheetContext, isGlass: true),
+          ),
+        ),
+      );
+    },
   );
 }

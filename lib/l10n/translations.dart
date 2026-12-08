@@ -110,6 +110,12 @@ class AppTranslations extends Translations {
     'group.deleteHosts': '同时删除组内 @count 台主机',
     'group.deleteOnlyGroupHosts': '这是唯一分组，删除将同时删除组内 @count 台主机。',
     'group.deleted': '已删除分组',
+    'group.hostCount': '@count 台主机',
+    'group.empty': '暂无主机',
+    'group.searchHint': '搜索分组…',
+    'group.noResults': '没有匹配的分组',
+    'group.createAndSelect': '创建并选择',
+    'group.createWithName': '创建分组「@name」',
 
     'session.stateReady': '已连接',
     'session.stateConnecting': '连接中…',
@@ -489,6 +495,12 @@ class AppTranslations extends Translations {
     'group.deleteOnlyGroupHosts':
         'This is the only group; deleting it will also delete @count host(s) in it.',
     'group.deleted': 'Group deleted',
+    'group.hostCount': '@count host(s)',
+    'group.empty': 'No hosts',
+    'group.searchHint': 'Search groups…',
+    'group.noResults': 'No matching groups',
+    'group.createAndSelect': 'Create & select',
+    'group.createWithName': 'Create group "@name"',
 
     'session.stateReady': 'Connected',
     'session.stateConnecting': 'Connecting…',

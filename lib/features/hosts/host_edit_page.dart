@@ -19,6 +19,7 @@ import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
+import 'group_picker_sheet.dart';
 
 /// 主机编辑器（§5.2 / V2 §2.3）：校验内联、内嵌细线分组表单卡、私钥导入、删除二次确认。
 class HostEditController extends GetxController {
@@ -42,7 +43,6 @@ class HostEditController extends GetxController {
   HostRow? original;
 
   CredentialsApi get _credsApi => Engine.instance.credentials;
-  HostsApi get _hostsApi => Engine.instance.hosts;
 
   @override
   void onInit() {
@@ -135,29 +135,6 @@ class HostEditController extends GetxController {
     } finally {
       importing.value = false;
     }
-  }
-
-  /// 新建分组并选中。由 UI 的「新建分组」入口调用，名称校验内联。
-  Future<void> createGroup(BuildContext context) async {
-    final name = await showAppTextDialog(
-      context,
-      title: 'edit.newGroup'.tr,
-      label: 'edit.groupName'.tr,
-      hint: 'edit.groupNameHint'.tr,
-      confirmLabel: 'common.create'.tr,
-      validate: (value) {
-        if (value.isEmpty) return 'edit.groupNameEmpty'.tr;
-        final groups = Get.find<HostsController>().groups;
-        if (groups.any((g) => g.name.toLowerCase() == value.toLowerCase())) {
-          return 'edit.groupNameExists'.tr;
-        }
-        return null;
-      },
-    );
-    if (name == null) return;
-    final group = await _hostsApi.createGroup(name);
-    await Get.find<HostsController>().load();
-    selectedGroupId.value = group.id;
   }
 
   Future<void> save(BuildContext context) async {
@@ -285,38 +262,12 @@ class HostEditPage extends StatelessWidget {
     child: child,
   );
 
-  void _pickGroup(BuildContext context, HostEditController c) {
-    final groups = Get.find<HostsController>().groups;
-    final t = context.tokens;
-    showAppSheet<void>(
+  Future<void> _pickGroup(BuildContext context, HostEditController c) async {
+    final picked = await showGroupPickerSheet(
       context,
-      title: 'edit.group'.tr,
-      leadingIcon: AppIcons.folder,
-      leadingIconColor: t.coral,
-      child: Builder(
-        builder: (sheetCtx) => ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 360),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final g in groups)
-                AppListItem(
-                  leading: AppIcon(AppIcons.folder, size: 17, color: t.coral),
-                  title: g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name,
-                  selected: c.selectedGroupId.value == g.id,
-                  trailing: c.selectedGroupId.value == g.id
-                      ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-                      : null,
-                  onTap: () {
-                    c.selectedGroupId.value = g.id;
-                    Navigator.of(sheetCtx).pop();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
+      selectedGroupId: c.selectedGroupId.value,
     );
+    if (picked != null) c.selectedGroupId.value = picked;
   }
 
   void _pickKey(BuildContext context, HostEditController c) {
@@ -444,59 +395,22 @@ class HostEditPage extends StatelessWidget {
                     : (current.name.isEmpty
                           ? 'hosts.ungrouped'.tr
                           : current.name);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'edit.group'.tr,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: t.mutedForeground,
-                          ),
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _pickGroup(context, c),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'edit.group'.tr,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: t.mutedForeground,
                         ),
-                        const Spacer(),
-                        Tooltip(
-                          message: 'edit.newGroup'.tr,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: () => c.createGroup(context),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AppIcon(
-                                    AppIcons.folderPlus,
-                                    size: 13,
-                                    color: t.primary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'edit.newGroup'.tr,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: t.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => _pickGroup(context, c),
-                      child: Padding(
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -548,8 +462,8 @@ class HostEditPage extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               }),
             ),
