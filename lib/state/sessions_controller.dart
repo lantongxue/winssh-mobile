@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import '../domain/models.dart';
 import '../engine/api.dart';
+import 'easytier_controller.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
 
@@ -116,6 +118,14 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   Future<SessionEntry> connect(HostRow host) async {
     final settings = Get.find<SettingsController>();
+    ProxyConfig? socks5Proxy;
+    if (Get.isRegistered<EasyTierController>() &&
+        Get.isRegistered<HostsController>()) {
+      socks5Proxy = await Get.find<EasyTierController>().resolveSshProxy(
+        host,
+        Get.find<HostsController>().hosts,
+      );
+    }
     // 已保存凭据随连接快照进引擎（§6.3：「每次询问」= 不传任何凭据）。
     final prompt = host.promptEveryTime;
     final useKey = host.authMethod == 'key';
@@ -128,6 +138,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
         password: !prompt && !useKey ? host.password : '',
         privateKeyPem: !prompt && useKey ? host.keyContent : '',
         privateKeyPassphrase: !prompt && useKey ? host.keyPassphrase : '',
+        socks5Proxy: socks5Proxy,
       ),
     );
     final entry = SessionEntry(host: host, session: session);

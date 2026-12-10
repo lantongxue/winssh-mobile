@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../routes.dart';
 import '../state/backup_sync_controller.dart';
 import '../state/downloads_controller.dart';
+import '../state/easytier_controller.dart';
 import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
 import '../state/settings_controller.dart';
@@ -19,6 +20,7 @@ class RootBinding extends Bindings {
   void dependencies() {
     Get.put(SettingsController(), permanent: true);
     Get.put(HostsController(), permanent: true);
+    Get.put(EasyTierController(), permanent: true);
     Get.put(SessionsController(), permanent: true);
     Get.put(TransfersController(), permanent: true);
     Get.put(DownloadsController(), permanent: true);

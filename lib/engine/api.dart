@@ -9,6 +9,9 @@ import '../domain/enums.dart';
 import '../domain/models.dart';
 import '../db/host_record.dart';
 import '../db/rows.dart' as db;
+import 'easytier/easytier_models.dart';
+
+export 'easytier/easytier_models.dart';
 
 // ── 数据模型 ──────────────────────────────────────────────────
 
@@ -32,6 +35,8 @@ class HostRow {
     this.sortOrder = 0,
     this.favorites = '',
     this.terminalScheme = '',
+    this.proxy = const HostProxy(),
+    this.easytierSettings = const EasyTierSettings(),
     this.passthrough = const {},
   });
 
@@ -62,10 +67,21 @@ class HostRow {
   /// 终端配色方案 id（hosts.terminal_scheme，桌面端同列）：空串 = 跟随全局。
   final String terminalScheme;
 
-  /// forwards/proxy/各 *_settings 等未解析列，原样保留。
+  /// 主机代理配置（hosts.proxy，支持 disabled / global / custom / easytier）。
+  final HostProxy proxy;
+
+  /// EasyTier 组网配置（hosts.easytier_settings，kind == 'easytier' 时生效）。
+  final EasyTierSettings easytierSettings;
+
+  /// forwards/各 *_settings 等未解析列，原样保留。
   final Map<String, String> passthrough;
 
   bool get connectable => kind == 'ssh' || kind == 'sftp';
+
+  bool get isEasyTier => kind == 'easytier';
+
+  /// 当前移动端支持打开/交互的类型（SSH / SFTP / EasyTier）。
+  bool get isSupported => connectable || isEasyTier;
 
   String get displayName => name.isEmpty ? hostname : name;
 
@@ -89,6 +105,8 @@ class HostRow {
     int? sortOrder,
     String? favorites,
     String? terminalScheme,
+    HostProxy? proxy,
+    EasyTierSettings? easytierSettings,
     Map<String, String>? passthrough,
   }) {
     return HostRow(
@@ -109,6 +127,8 @@ class HostRow {
       sortOrder: sortOrder ?? this.sortOrder,
       favorites: favorites ?? this.favorites,
       terminalScheme: terminalScheme ?? this.terminalScheme,
+      proxy: proxy ?? this.proxy,
+      easytierSettings: easytierSettings ?? this.easytierSettings,
       passthrough: passthrough ?? this.passthrough,
     );
   }
@@ -132,6 +152,8 @@ class HostRow {
       keyContent: keyContent,
       keyPassphrase: keyPassphrase,
       tags: tags,
+      proxy: proxy,
+      easytierSettings: easytierSettings,
       favorites: decodeFavorites(favorites),
       terminalScheme: terminalScheme,
       passthrough: passthrough,
@@ -157,6 +179,8 @@ class HostRow {
       sortOrder: r.sortOrder,
       favorites: encodeFavorites(r.favorites),
       terminalScheme: r.terminalScheme,
+      proxy: r.proxy,
+      easytierSettings: r.easytierSettings,
       passthrough: r.passthrough,
     );
   }
@@ -320,6 +344,7 @@ class ConnectOptions {
     this.password = '',
     this.privateKeyPem = '',
     this.privateKeyPassphrase = '',
+    this.socks5Proxy,
   });
 
   final String host;
@@ -335,6 +360,9 @@ class ConnectOptions {
   final String password;
   final String privateKeyPem;
   final String privateKeyPassphrase;
+
+  /// 可选 SOCKS5 代理（自定义代理或 EasyTier SOCKS5 入口）。null = 直连。
+  final ProxyConfig? socks5Proxy;
 }
 
 abstract interface class SshSessionApi {
@@ -739,6 +767,33 @@ abstract interface class BackupSyncApi {
   Future<bool> autoCheck();
 }
 
+// ── EasyTier 组网引擎（rust/easytier_ffi + 双端 VPN 通道）──────
+
+abstract interface class EasyTierApi {
+  /// 原生 `libeasytier_ffi` 是否已成功加载。
+  bool get isNativeAvailable;
+
+  /// 内嵌 EasyTier 版本号（如 `2.6.4`）。
+  String? get nativeVersion;
+
+  /// 将 WinSSH EasyTier HostRow 转为校验通过的 EasyTier TOML 配置。
+  String buildTomlConfig(HostRow host);
+
+  /// 启动指定 EasyTier 组网实例（按 host.easytierSettings.access 选择 SOCKS5 或 TUN）。
+  Future<void> start(HostRow host);
+
+  /// 停止指定 EasyTier 组网实例。
+  Future<void> stop(String instanceId);
+
+  /// 停止所有运行中的 EasyTier 实例。
+  Future<void> stopAll();
+
+  /// 采集运行中实例的实时状态快照（节点 IP、Peers、路由、事件日志）。
+  Future<Map<String, EasyTierInstanceInfo>> collectInfos({String? instanceId});
+
+  void dispose();
+}
+
 // ── 聚合入口 ──────────────────────────────────────────────────
 
 abstract interface class EngineApi {
@@ -751,6 +806,7 @@ abstract interface class EngineApi {
   TransfersApi get transfers;
   BackupApi get backup;
   BackupSyncApi get backupSync;
+  EasyTierApi get easytier;
 }
 
 abstract interface class HostsApi {

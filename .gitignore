@@ -47,3 +47,9 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Rust EasyTier FFI build artifacts
+/rust/*/target/
+/android/app/src/main/jniLibs/
+/ios/Frameworks/EasyTierFFI.xcframework/
+/macos/Frameworks/libeasytier_ffi.dylib
+

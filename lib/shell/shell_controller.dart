@@ -70,14 +70,22 @@ class ShellController extends GetxController {
     return false;
   }
 
-  /// 点按主机行 → 创建会话 → 当前栈 push 终端页（§4.3）。
+  /// 点按主机行 → SSH/SFTP 创建会话打开终端；EasyTier 打开组网控制台（§4.3）。
   Future<void> connectHost(HostRow host) async {
+    if (host.isEasyTier) {
+      openEasyTier(host.id);
+      return;
+    }
     if (!host.connectable) {
       AppToast.info('hosts.desktopOnly'.tr);
       return;
     }
-    final entry = await Get.find<SessionsController>().connect(host);
-    openSession(entry.id);
+    try {
+      final entry = await Get.find<SessionsController>().connect(host);
+      openSession(entry.id);
+    } on EngineException catch (e) {
+      AppToast.error(e.message);
+    }
   }
 
   /// V2 主机行快捷 SFTP 入口：若该主机已有活跃会话直接复用，否则直连后打开 SFTP。
@@ -92,8 +100,16 @@ class ShellController extends GetxController {
       openSftp(existing.id);
       return;
     }
-    final entry = await sessions.connect(host);
-    openSftp(entry.id);
+    try {
+      final entry = await sessions.connect(host);
+      openSftp(entry.id);
+    } on EngineException catch (e) {
+      AppToast.error(e.message);
+    }
+  }
+
+  void openEasyTier(String hostId) {
+    Get.toNamed(Routes.easytier, id: _currentNavId, arguments: hostId);
   }
 
   void openSession(String sessionId) {
@@ -112,8 +128,12 @@ class ShellController extends GetxController {
     Get.toNamed(Routes.transfers, id: _currentNavId);
   }
 
-  void openHostEdit({String? hostId}) {
-    Get.toNamed(Routes.hostEdit, id: _currentNavId, arguments: hostId);
+  void openHostEdit({String? hostId, Map<String, dynamic>? preset}) {
+    Get.toNamed(
+      Routes.hostEdit,
+      id: _currentNavId,
+      arguments: preset ?? hostId,
+    );
   }
 
   void openBackup() {

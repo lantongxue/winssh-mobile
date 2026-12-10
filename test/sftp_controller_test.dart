@@ -287,4 +287,6 @@ class _DiskStagingEngine implements EngineApi {
   BackupApi get backup => _inner.backup;
   @override
   BackupSyncApi get backupSync => _inner.backupSync;
+  @override
+  EasyTierApi get easytier => _inner.easytier;
 }

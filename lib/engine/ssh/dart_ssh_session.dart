@@ -22,6 +22,7 @@ import 'package:dartssh2/dartssh2.dart' as ssh2;
 import '../../db/repositories.dart';
 import '../../db/rows.dart';
 import '../api.dart';
+import 'socks5_ssh_socket.dart';
 
 /// 单条 SSH 会话：连接、主机密钥 TOFU、认证、shell、重连与探活。
 ///
@@ -248,11 +249,25 @@ class DartSshSession implements SshSessionApi {
 
     ssh2.SSHSocket? socket;
     try {
-      socket = await ssh2.SSHSocket.connect(
-        options.host,
-        options.port,
-        timeout: Duration(milliseconds: options.connectTimeoutMs),
-      );
+      final timeout = Duration(milliseconds: options.connectTimeoutMs);
+      final proxy = options.socks5Proxy;
+      if (proxy != null && proxy.host.isNotEmpty) {
+        socket = await Socks5SshSocket.connect(
+          proxyHost: proxy.host,
+          proxyPort: proxy.port,
+          targetHost: options.host,
+          targetPort: options.port,
+          username: proxy.username,
+          password: proxy.password,
+          timeout: timeout,
+        );
+      } else {
+        socket = await ssh2.SSHSocket.connect(
+          options.host,
+          options.port,
+          timeout: timeout,
+        );
+      }
     } catch (e) {
       if (epoch != _epoch || _disposed) return;
       _fail(_networkErrorText(e) ?? '网络错误');

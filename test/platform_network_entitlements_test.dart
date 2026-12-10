@@ -96,6 +96,25 @@ void main() {
             'debug/profile 清单里的这条权限，包内的远程连接全部失败。',
       );
     });
+
+    test('main 清单声明 EasyTierVpnService 与前台服务权限', () {
+      final xml = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
+      expect(
+        _hasAndroidPermission(xml, 'android.permission.FOREGROUND_SERVICE'),
+        isTrue,
+      );
+      expect(
+        _hasAndroidPermission(
+          xml,
+          'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+        ),
+        isTrue,
+      );
+      expect(xml.contains('android:name=".EasyTierVpnService"'), isTrue);
+      expect(xml.contains('android.permission.BIND_VPN_SERVICE'), isTrue);
+    });
   });
 
   group('iOS Info.plist', () {
@@ -136,6 +155,19 @@ void main() {
         isFalse,
         reason: '$path 全局放开 ATS 属于不必要的安全降级。',
       );
+    });
+
+    test('Runner 与 EasyTierTunnel entitlements 声明 packet-tunnel-provider 与共享 App Group', () {
+      for (final p in [
+        'ios/Runner/Runner.entitlements',
+        'ios/EasyTierTunnel/EasyTierTunnel.entitlements',
+      ]) {
+        final f = File(p);
+        expect(f.existsSync(), isTrue, reason: '$p 不存在');
+        final xml = f.readAsStringSync();
+        expect(xml.contains('packet-tunnel-provider'), isTrue, reason: p);
+        expect(xml.contains('group.net.winssh.app'), isTrue, reason: p);
+      }
     });
   });
 }

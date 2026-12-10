@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../features/easytier/easytier_console_page.dart';
 import '../features/hosts/host_edit_page.dart';
 import '../features/hosts/hosts_page.dart';
 import '../features/sessions/sessions_page.dart';
@@ -21,6 +22,7 @@ import 'welcome_page.dart';
 List<GetPage> hostTabPages() => [
   GetPage(name: Routes.hosts, page: () => const HostsPage()),
   _hostEditPage(),
+  GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
@@ -51,6 +53,7 @@ List<GetPage> settingsTabPages() => [
 /// 常规壳内容栏栈（§4.1）。
 List<GetPage> contentPages() => [
   GetPage(name: Routes.welcome, page: () => const WelcomePage()),
+  GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
   _sessionPage(),
   _sftpPage(),
   _hostEditPage(),

@@ -1,5 +1,6 @@
 import 'api.dart';
 import 'file_store_base.dart';
+import 'stub/stub_easytier.dart';
 import 'stub/stub_session.dart';
 import 'stub/stub_sftp.dart';
 import 'stub/stub_transfers.dart';
@@ -19,6 +20,7 @@ class StubEngine {
       (id) => _fs[id],
       (id) => _opts[id]?.host ?? '',
     );
+    easytier = StubEasyTierApi();
   }
 
   final FileStore fileStore;
@@ -30,6 +32,7 @@ class StubEngine {
   late final SshApi ssh;
   late final SftpApi sftp;
   late final TransfersApi transfers;
+  late final EasyTierApi easytier;
 
   StubFs? fsFor(String sessionId) => _fs[sessionId];
 

@@ -54,6 +54,24 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      - name: Install protoc for EasyTier Rust build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+
+      - name: Set up Rust toolchain (Android targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/easytier_ffi
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -152,6 +170,25 @@ jobs:
 
       - name: Install Flutter dependencies
         run: flutter pub get
+
+      - name: Build EasyTier Rust JNI libraries
+        env:
+          BUILD_MODE: ${{ steps.meta.outputs.build_mode }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_NDK_HOME:-}" ]; then
+            if [ -n "${ANDROID_NDK_LATEST_HOME:-}" ]; then
+              export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+            elif [ -n "${ANDROID_NDK_ROOT:-}" ]; then
+              export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+            fi
+          fi
+          chmod +x tool/build_easytier_rust.sh
+          if [ "$BUILD_MODE" = "debug" ]; then
+            ./tool/build_easytier_rust.sh android --debug
+          else
+            ./tool/build_easytier_rust.sh android --release
+          fi
 
       - name: Build Android APK
         env:

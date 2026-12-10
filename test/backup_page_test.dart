@@ -208,6 +208,9 @@ class _FakeNative implements EngineApi {
 
   @override
   BackupSyncApi get backupSync => _inner.backupSync;
+
+  @override
+  EasyTierApi get easytier => _inner.easytier;
 }
 
 class _FakeBackupApi implements BackupApi {

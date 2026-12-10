@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../domain/enums.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
+import '../../state/easytier_controller.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';
@@ -628,6 +629,9 @@ class _RackGroupSectionState extends State<_RackGroupSection>
     final view = widget.view;
     final t = context.tokens;
     final sessions = Get.find<SessionsController>();
+    final easytier = Get.isRegistered<EasyTierController>()
+        ? Get.find<EasyTierController>()
+        : null;
     final title = view.title.isEmpty ? 'hosts.ungrouped'.tr : view.title;
     final hPad = widget.dense ? AppSpacing.md : AppSpacing.lg;
     final cardRadius = widget.dense ? 14.0 : t.hostCardRadius;
@@ -636,11 +640,12 @@ class _RackGroupSectionState extends State<_RackGroupSection>
     final animating = _controller.isAnimating;
     final isOpenCard = showRows && view.hosts.isNotEmpty;
 
-    final liveInGroup = view.hosts
-        .where((h) => sessions.hasActiveSessionForHost(h.id))
-        .length;
+    final liveInGroup = view.hosts.where((h) {
+      if (h.isEasyTier) return easytier?.isRunning(h.id) ?? false;
+      return sessions.hasActiveSessionForHost(h.id);
+    }).length;
     final previewHosts = view.hosts
-        .where((h) => h.connectable)
+        .where((h) => h.isSupported)
         .take(3)
         .toList(growable: false);
 
@@ -1264,15 +1269,18 @@ class _FleetGridCardState extends State<_FleetGridCard> {
     final lastMs = hosts.lastConnectedMs(host.id);
 
     return Obx(() {
-      final isLive = Get.find<SessionsController>().hasActiveSessionForHost(
-        host.id,
-      );
+      final easytier = Get.isRegistered<EasyTierController>()
+          ? Get.find<EasyTierController>()
+          : null;
+      final isLive = host.isEasyTier
+          ? (easytier?.isRunning(host.id) ?? false)
+          : Get.find<SessionsController>().hasActiveSessionForHost(host.id);
       final borderSide = isLive
           ? BorderSide(color: t.tealRing)
           : (classic ? BorderSide(color: t.cardBorder) : BorderSide.none);
 
       return Opacity(
-        opacity: _lifted ? 0 : (host.connectable ? 1.0 : 0.80),
+        opacity: _lifted ? 0 : (host.isSupported ? 1.0 : 0.80),
         child: AppSolidScope(
           child: Container(
             key: _cardKey,
@@ -1326,16 +1334,28 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                               ),
                               if (isLive)
                                 _MicroBadge(
-                                  label: 'hosts.filterActive'.tr,
+                                  label: host.isEasyTier
+                                      ? 'easytier.statusRunning'.tr
+                                      : 'hosts.filterActive'.tr,
                                   fg: t.teal,
                                   bg: t.tealSoft,
                                 )
-                              else if (!host.connectable)
+                              else if (!host.isSupported)
                                 _MicroBadge(
                                   label: 'hosts.desktopOnly'.tr,
                                   fg: t.faintForeground,
                                   bg: t.well,
                                   border: t.cardBorder,
+                                )
+                              else if (host.isEasyTier)
+                                _MicroBadge(
+                                  label:
+                                      host.easytierSettings.access ==
+                                          EasyTierAccess.tun
+                                      ? 'TUN'
+                                      : 'SOCKS5',
+                                  fg: t.sky,
+                                  bg: t.skySoft,
                                 )
                               else if (lastMs != null)
                                 Text(
@@ -1436,6 +1456,55 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                       ),
                                     ),
                                   )
+                                else if (host.isEasyTier)
+                                  Material(
+                                    color: isLive ? t.tealSoft : t.well,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(7),
+                                      side: BorderSide(
+                                        color: isLive
+                                            ? t.tealRing
+                                            : (classic
+                                                  ? t.cardBorder
+                                                  : Colors.transparent),
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => toggleEasyTierHost(host),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6.5,
+                                          vertical: 4,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              AppIcons.power,
+                                              size: 11,
+                                              color: isLive
+                                                  ? t.teal
+                                                  : t.mutedForeground,
+                                            ),
+                                            const SizedBox(width: 3.5),
+                                            Text(
+                                              isLive ? 'ON' : 'OFF',
+                                              style: TextStyle(
+                                                fontFamily: 'JetBrains Mono',
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: isLive
+                                                    ? t.teal
+                                                    : t.mutedForeground,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
                                 else
                                   Text(
                                     'hosts.desktopReadOnly'.tr,
@@ -1483,9 +1552,12 @@ class HostCardPreview extends StatelessWidget {
     final radius = dense ? 14.0 : t.hostCardRadius;
     final corners = BorderRadius.circular(radius);
     return Obx(() {
-      final isLive = Get.find<SessionsController>().hasActiveSessionForHost(
-        host.id,
-      );
+      final easytier = Get.isRegistered<EasyTierController>()
+          ? Get.find<EasyTierController>()
+          : null;
+      final isLive = host.isEasyTier
+          ? (easytier?.isRunning(host.id) ?? false)
+          : Get.find<SessionsController>().hasActiveSessionForHost(host.id);
       return DecoratedBox(
         decoration: BoxDecoration(
           color: t.card,
@@ -1537,7 +1609,7 @@ class _HostRowState extends State<_HostRow>
   bool _lifted = false;
   late final AnimationController _swipeCtrl;
 
-  double get _revealExtent => widget.host.connectable ? 156.0 : 106.0;
+  double get _revealExtent => widget.host.isSupported ? 156.0 : 106.0;
 
   @override
   void initState() {
@@ -1653,6 +1725,18 @@ class _HostRowState extends State<_HostRow>
                                     onTap: () {
                                       _closeSwipe();
                                       shell.openHostSftp(widget.host);
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
+                                ] else if (widget.host.isEasyTier) ...[
+                                  _SwipeActionPill(
+                                    icon: AppIcons.power,
+                                    label: 'EasyTier',
+                                    fg: t.teal,
+                                    bg: t.tealSoft,
+                                    onTap: () {
+                                      _closeSwipe();
+                                      toggleEasyTierHost(widget.host);
                                     },
                                   ),
                                   const SizedBox(width: 6),
@@ -1787,9 +1871,12 @@ class _HostTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shell = Get.find<ShellController>();
     return Obx(() {
-      final isLive = Get.find<SessionsController>().hasActiveSessionForHost(
-        host.id,
-      );
+      final easytier = Get.isRegistered<EasyTierController>()
+          ? Get.find<EasyTierController>()
+          : null;
+      final isLive = host.isEasyTier
+          ? (easytier?.isRunning(host.id) ?? false)
+          : Get.find<SessionsController>().hasActiveSessionForHost(host.id);
       return Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1825,11 +1912,15 @@ Widget _hostTileBody(
   final classic = AppStyle.isClassic(context);
   final hosts = Get.find<HostsController>();
   final shell = Get.find<ShellController>();
+  final easytier = Get.isRegistered<EasyTierController>()
+      ? Get.find<EasyTierController>()
+      : null;
+  final etInfo = host.isEasyTier ? easytier?.infoOf(host.id) : null;
   final lastMs = hosts.lastConnectedMs(host.id);
-  final titleColor = host.connectable
+  final titleColor = host.isSupported
       ? t.foreground
       : t.foreground.withValues(alpha: 0.72);
-  final subColor = host.connectable
+  final subColor = host.isSupported
       ? t.mutedForeground
       : t.mutedForeground.withValues(alpha: 0.78);
   final shownTags = host.tags.take(isLive ? 1 : 2).toList(growable: false);
@@ -1874,7 +1965,9 @@ Widget _hostTileBody(
                   if (isLive) ...[
                     const SizedBox(width: 5.5),
                     _MicroBadge(
-                      label: 'hosts.filterActive'.tr,
+                      label: host.isEasyTier
+                          ? 'easytier.statusRunning'.tr
+                          : 'hosts.filterActive'.tr,
                       fg: t.teal,
                       bg: t.tealSoft,
                     ),
@@ -1884,13 +1977,23 @@ Widget _hostTileBody(
                       const SizedBox(width: 5),
                       _TagMicroPill(tag: tag, query: query),
                     ],
-                  if (!host.connectable) ...[
+                  if (!host.isSupported) ...[
                     const SizedBox(width: 5.5),
                     _MicroBadge(
                       label: 'hosts.desktopOnly'.tr,
                       fg: t.faintForeground,
                       bg: t.well,
                       border: t.cardBorder,
+                    ),
+                  ] else if (host.isEasyTier && !dense) ...[
+                    const SizedBox(width: 5.5),
+                    _MicroBadge(
+                      label:
+                          host.easytierSettings.access == EasyTierAccess.tun
+                          ? 'TUN'
+                          : 'SOCKS5 :${host.easytierSettings.socks5Port}',
+                      fg: t.sky,
+                      bg: t.skySoft,
                     ),
                   ],
                 ],
@@ -1920,6 +2023,21 @@ Widget _hostTileBody(
                         ),
                       ),
                     ],
+                  ] else if (host.isEasyTier &&
+                      isLive &&
+                      etInfo != null &&
+                      etInfo.virtualIpOnly.isNotEmpty &&
+                      !dense) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '· ${etInfo.virtualIpOnly}',
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.teal,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -1967,6 +2085,56 @@ Widget _hostTileBody(
               ),
               child: Center(
                 child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
+              ),
+            ),
+        ],
+        if (host.isEasyTier && !dense) ...[
+          const SizedBox(width: 8),
+          if (interactive)
+            Tooltip(
+              message: isLive ? 'easytier.stop'.tr : 'easytier.start'.tr,
+              child: Material(
+                color: isLive ? t.tealSoft : t.well,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(classic ? 10 : 11),
+                  side: isLive
+                      ? BorderSide(color: t.tealRing)
+                      : (classic
+                            ? BorderSide(color: t.cardBorder)
+                            : BorderSide.none),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => toggleEasyTierHost(host),
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Center(
+                      child: AppIcon(
+                        AppIcons.power,
+                        size: 15,
+                        color: isLive ? t.teal : t.mutedForeground,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: isLive ? t.tealSoft : t.well,
+                borderRadius: BorderRadius.circular(classic ? 10 : 11),
+                border: classic ? Border.all(color: t.cardBorder) : null,
+              ),
+              child: Center(
+                child: AppIcon(
+                  AppIcons.power,
+                  size: 15,
+                  color: isLive ? t.teal : t.mutedForeground,
+                ),
               ),
             ),
         ],

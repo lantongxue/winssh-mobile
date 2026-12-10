@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/enums.dart';
 import '../engine/api.dart';
+import 'easytier_controller.dart';
 import 'sessions_controller.dart';
 import 'settings_controller.dart';
 import 'transfers_controller.dart';
@@ -190,6 +191,10 @@ class HostsController extends GetxController {
     return list;
   }
 
+  /// 全部已配置的 EasyTier 组网条目（供 SSH 代理选择器与列表联动）。
+  List<HostRow> get easyTierHosts =>
+      hosts.where((h) => h.isEasyTier).toList(growable: false);
+
   /// 根据 groupId 查找分组显示名。
   String groupNameOf(int id) => _groupName(id);
 
@@ -207,15 +212,20 @@ class HostsController extends GetxController {
         onlyActive && Get.isRegistered<SessionsController>()
         ? Get.find<SessionsController>()
         : null;
+    final easytier =
+        onlyActive && Get.isRegistered<EasyTierController>()
+        ? Get.find<EasyTierController>()
+        : null;
     final views = <HostGroupView>[];
 
     for (final group in groups) {
       if (selectedGroup != null && group.id != selectedGroup) continue;
       final list = hosts.where((h) {
         if (h.groupId != group.id) return false;
-        if (onlyActive &&
-            (sessions == null || !sessions.hasActiveSessionForHost(h.id))) {
-          return false;
+        if (onlyActive) {
+          final liveSession = sessions?.hasActiveSessionForHost(h.id) ?? false;
+          final liveEt = easytier?.isRunning(h.id) ?? false;
+          if (!liveSession && !liveEt) return false;
         }
         if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
           return false;
@@ -243,9 +253,10 @@ class HostsController extends GetxController {
       final known = groups.map((g) => g.id).toSet();
       final orphans = hosts.where((h) {
         if (known.contains(h.groupId)) return false;
-        if (onlyActive &&
-            (sessions == null || !sessions.hasActiveSessionForHost(h.id))) {
-          return false;
+        if (onlyActive) {
+          final liveSession = sessions?.hasActiveSessionForHost(h.id) ?? false;
+          final liveEt = easytier?.isRunning(h.id) ?? false;
+          if (!liveSession && !liveEt) return false;
         }
         if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
           return false;
@@ -385,6 +396,10 @@ class HostsController extends GetxController {
   }
 
   Future<void> remove(String id) async {
+    // 若删除的是正在运行的 EasyTier 组网条目，先停止实例。
+    if (Get.isRegistered<EasyTierController>()) {
+      await Get.find<EasyTierController>().stop(id);
+    }
     // 删除进行中传输的目标主机：先取消任务（§10），经会话表反查归属。
     final transfers = Get.find<TransfersController>();
     for (final t in transfers.tasks) {

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
+import '../../state/easytier_controller.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../ui/button.dart';
@@ -33,10 +34,30 @@ Future<void> showHostMenu(
   BorderRadius? liftCorners,
 }) async {
   final shell = Get.find<ShellController>();
+  final easytier = Get.isRegistered<EasyTierController>()
+      ? Get.find<EasyTierController>()
+      : null;
+  final etRunning = h.isEasyTier && (easytier?.isRunning(h.id) ?? false);
   final t = context.tokens;
   await showAppMenu(
     context,
     [
+      if (h.isEasyTier)
+        AppMenuEntry(
+          id: 'easytier_console',
+          label: 'easytier.openConsole'.tr,
+          icon: AppIcons.globe,
+          iconColor: t.sky,
+          onTap: () => shell.openEasyTier(h.id),
+        ),
+      if (h.isEasyTier && easytier != null)
+        AppMenuEntry(
+          id: 'easytier_toggle',
+          label: etRunning ? 'easytier.stop'.tr : 'easytier.start'.tr,
+          icon: AppIcons.power,
+          iconColor: etRunning ? t.destructive : t.teal,
+          onTap: () => toggleEasyTierHost(h),
+        ),
       if (h.connectable)
         AppMenuEntry(
           id: 'connect',
@@ -52,8 +73,12 @@ Future<void> showHostMenu(
           icon: AppIcons.folder,
           iconColor: t.coral,
           onTap: () async {
-            final entry = await Get.find<SessionsController>().connect(h);
-            shell.openSftp(entry.id);
+            try {
+              final entry = await Get.find<SessionsController>().connect(h);
+              shell.openSftp(entry.id);
+            } on EngineException catch (e) {
+              AppToast.error(e.message);
+            }
           },
         ),
       AppMenuEntry(
@@ -99,6 +124,23 @@ Future<void> showHostMenu(
 }
 
 /// V3 长按快捷「移动至其他分组」：弹出同心分组选择器并即时归类。
+Future<void> toggleEasyTierHost(HostRow h) async {
+  if (!Get.isRegistered<EasyTierController>()) return;
+  final easytier = Get.find<EasyTierController>();
+  if (easytier.isRunning(h.id)) {
+    await easytier.stop(h.id);
+    AppToast.info('easytier.stopped'.tr);
+  } else {
+    final ok = await easytier.start(h);
+    if (ok) {
+      AppToast.success('easytier.started'.tr);
+    } else {
+      final msg = easytier.errorOf(h.id) ?? '';
+      AppToast.error('easytier.startFailed'.trParams({'reason': msg}));
+    }
+  }
+}
+
 Future<void> moveHostToGroup(BuildContext context, HostRow h) async {
   final picked = await showGroupPickerSheet(
     context,

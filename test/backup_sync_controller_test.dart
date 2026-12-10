@@ -129,6 +129,9 @@ class _FakeNative implements EngineApi {
 
   @override
   BackupApi get backup => _inner.backup;
+
+  @override
+  EasyTierApi get easytier => _inner.easytier;
 }
 
 /// 只实现 autoCheck，其余面本测试不碰。

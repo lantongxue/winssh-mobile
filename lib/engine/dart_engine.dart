@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'backup_api.dart';
 import 'backup_sync_api.dart';
+import 'easytier/native_easytier_api.dart';
 import 'file_store_base.dart';
 import 'sftp/dart_sftp_api.dart';
 import 'ssh/dart_ssh_api.dart';
@@ -40,6 +41,7 @@ class DartEngineApi implements EngineApi {
     required SshApi sshApi,
     required SftpApi sftpApi,
     required TransfersApi transfersApi,
+    required EasyTierApi easytierApi,
   }) : _dbService = dbService,
        _dbPath = dbPath {
     hosts = _DartHostsApi(_dbService);
@@ -51,6 +53,7 @@ class DartEngineApi implements EngineApi {
     transfers = transfersApi;
     backup = DartBackupApi(_dbService, _dbPath);
     backupSync = DartBackupSyncApi(_dbService, _dbPath);
+    easytier = easytierApi;
   }
 
   /// 创建引擎实例。
@@ -75,6 +78,7 @@ class DartEngineApi implements EngineApi {
       sshApi: sshApi,
       sftpApi: DartSftpApi(sshApi),
       transfersApi: DartTransfersApi(sshApi),
+      easytierApi: NativeEasyTierApi(),
     );
   }
 
@@ -99,6 +103,8 @@ class DartEngineApi implements EngineApi {
   late final BackupApi backup;
   @override
   late final BackupSyncApi backupSync;
+  @override
+  late final EasyTierApi easytier;
 
   /// 库文件是否持久化在磁盘上（内存库时为 false）。
   bool get persistent => _dbService.persistent;
@@ -115,6 +121,7 @@ class DartEngineApi implements EngineApi {
       sshApi: stub.ssh,
       sftpApi: stub.sftp,
       transfersApi: stub.transfers,
+      easytierApi: stub.easytier,
     );
   }
 }
@@ -150,7 +157,29 @@ class _DartHostsApi implements HostsApi {
     if (existing == null) {
       throw StateError('unknown host: ${record.id}');
     }
-    _repo.update(record);
+    // 保留 HostRow 未展开编辑的桌面端专属列（forwards / jump_host_id / 各协议 settings 等），
+    // 确保移动端编辑与桌面端 .wspbak 往返无损。
+    final merged = existing.copyWith(
+      groupId: record.groupId,
+      name: record.name,
+      user: record.user,
+      hostname: record.hostname,
+      port: record.port,
+      platform: record.platform,
+      sortOrder: record.sortOrder,
+      kind: record.kind,
+      authMethod: record.authMethod,
+      password: record.password,
+      keyContent: record.keyContent,
+      keyPassphrase: record.keyPassphrase,
+      tags: record.tags,
+      proxy: record.proxy,
+      easytierSettings: record.easytierSettings,
+      favorites: record.favorites,
+      terminalScheme: record.terminalScheme,
+      passthrough: {...existing.passthrough, ...record.passthrough},
+    );
+    _repo.update(merged);
   }
 
   @override

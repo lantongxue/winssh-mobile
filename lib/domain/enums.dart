@@ -256,7 +256,10 @@ enum ProxyMode {
     clash,
   ];
 
-  String get asStr => name;
+  String get asStr => switch (this) {
+    easyTier => 'easytier',
+    _ => name,
+  };
 
   static ProxyMode fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();

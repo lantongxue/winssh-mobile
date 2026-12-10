@@ -52,13 +52,25 @@ class OsPlatformTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final isEasyTier = HostKind.fromStrOrDefault(kind) == HostKind.easyTier;
     final osKey = connectable ? normalizeOsPlatform(platform) : null;
     final iconSize = (size * 0.48).clamp(13.0, 20.0);
 
     final BoxDecoration deco;
     final Widget inner;
 
-    if (!connectable) {
+    if (isEasyTier) {
+      final accent = live ? t.teal : t.sky;
+      deco = BoxDecoration(
+        color: accent.withValues(alpha: t.isDark ? 0.16 : 0.11),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: live ? t.tealRing : accent.withValues(alpha: 0.28),
+          width: live ? 1.4 : 1.0,
+        ),
+      );
+      inner = AppIcon(AppIcons.globe, size: iconSize, color: accent);
+    } else if (!connectable) {
       deco = BoxDecoration(
         color: t.well,
         borderRadius: BorderRadius.circular(radius),

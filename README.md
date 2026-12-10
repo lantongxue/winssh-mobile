@@ -11,8 +11,27 @@ WinSSH Pro 移动端（iOS / Android），纯 Flutter/Dart（dartssh2 + sqlite3 
 
 ```bash
 flutter pub get
+# 编译 EasyTier Rust FFI 原生库（按需选择平台：macos / android / ios）
+./tool/build_easytier_rust.sh macos
 flutter run
 ```
+
+### EasyTier 组网原生库构建（Rust）
+
+EasyTier 组网核心位于 [rust/easytier_ffi](rust/easytier_ffi)，通过轻量 C-ABI (`dart:ffi`) 嵌入，支持 SOCKS5 用户态代理与双端系统 VPN（Android `VpnService` / iOS `NEPacketTunnelProvider`）：
+
+```bash
+# macOS 本地开发与测试（产出 build/easytier/libeasytier_ffi.dylib）
+./tool/build_easytier_rust.sh macos
+
+# Android 全架构 JNI 库（需 cargo-ndk 与 Android NDK，产出 android/app/src/main/jniLibs/）
+./tool/build_easytier_rust.sh android
+
+# iOS XCFramework（产出 ios/Frameworks/EasyTierFFI.xcframework 与 ios/Flutter/EasyTier.xcconfig）
+./tool/build_easytier_rust.sh ios
+```
+
+> 依赖要求：Rust toolchain（`rustup`）、`protoc`（protobuf compiler）；Android 交叉编译另需 `cargo-ndk` 与 Android NDK；iOS TUN 扩展（`EasyTierTunnel`）需在 Xcode 配置含 Network Extension 权限的 Apple 开发者团队签名。
 
 ## 自动构建 APK（GitHub Actions）
 
