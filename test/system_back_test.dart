@@ -225,10 +225,10 @@ void main() {
     expect(find.textContaining('Connected'), findsOneWidget);
     expect(lastFrameworkHandlesBack, isTrue);
 
-    // 第四次系统返回：弹出终端页回到主机页，不退出 App。
+    // 第四次系统返回：弹出终端页回到主机页，不退出 App（活跃微卡 + 列表行均展示主机）。
     await pressSystemBack(tester);
     expect(systemPopCount, 0);
-    expect(find.text('prod-web-01'), findsOneWidget);
+    expect(find.text('prod-web-01'), findsAtLeastNWidgets(1));
     expect(Get.find<ShellController>().dockVisible, isTrue);
     expect(lastFrameworkHandlesBack, isFalse);
   });
@@ -247,7 +247,7 @@ void main() {
     await pressSystemBack(tester);
     expect(systemPopCount, 0);
     expect(find.text('New host'), findsNothing);
-    expect(find.text('Pick a host to start'), findsOneWidget);
+    expect(find.text('Recent · Quick connect'), findsOneWidget);
     expect(lastFrameworkHandlesBack, isFalse);
 
     // 欢迎页根态再按系统返回：放行退出 App。

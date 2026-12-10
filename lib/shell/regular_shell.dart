@@ -14,6 +14,7 @@ import '../ui/field.dart';
 import '../ui/icon.dart';
 import '../ui/icon_button.dart';
 import '../ui/icons.dart';
+import '../ui/os_icon.dart';
 import '../ui/page.dart';
 import '../ui/sidebar_item.dart';
 import '../ui/tokens.dart';
@@ -163,6 +164,47 @@ class _Sidebar extends StatelessWidget {
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
+                              Obx(() {
+                                final active = sessions.activeCount;
+                                if (active == 0) return const SizedBox.shrink();
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: Container(
+                                    height: 22,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: t.tealSoft,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.full,
+                                      ),
+                                      border: Border.all(color: t.tealRing),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        AppStatusDot(
+                                          color: t.teal,
+                                          size: 5.5,
+                                          glow: true,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '$active',
+                                          style: TextStyle(
+                                            fontFamily: 'JetBrains Mono',
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: t.teal,
+                                            height: 1.05,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }),
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: AppIconButton(
@@ -183,39 +225,84 @@ class _Sidebar extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: AlignmentDirectional.centerStart,
-                minWidth: 312,
-                maxWidth: 312,
-                child: _maybeFade(
-                  _labelOpacity,
-                  IgnorePointer(
-                    ignoring: _rail,
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                          ),
-                          child: AppTextField(
-                            hint: 'hosts.searchHint'.tr,
-                            dense: true,
-                            prefix: AppIcon(
-                              AppIcons.search,
-                              size: 15,
-                              color: t.mutedForeground,
+            child: Stack(
+              children: [
+                ClipRect(
+                  child: OverflowBox(
+                    alignment: AlignmentDirectional.centerStart,
+                    minWidth: 312,
+                    maxWidth: 312,
+                    child: _maybeFade(
+                      _labelOpacity,
+                      IgnorePointer(
+                        ignoring: _rail,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                              ),
+                              child: AppTextField(
+                                hint: 'hosts.searchHint'.tr,
+                                dense: true,
+                                prefix: AppIcon(
+                                  AppIcons.search,
+                                  size: 15,
+                                  color: t.mutedForeground,
+                                ),
+                                onChanged: (v) => hosts.query.value = v,
+                              ),
                             ),
-                            onChanged: (v) => hosts.query.value = v,
-                          ),
+                            const SizedBox(height: AppSpacing.sm),
+                            hostBrowser,
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        hostBrowser,
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+                if (_rail)
+                  Positioned.fill(
+                    child: Obx(() {
+                      final quick = hosts.recentConnectable.take(5).toList();
+                      return ListView.separated(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: quick.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final host = quick[i];
+                          final live = sessions.hasActiveSessionForHost(
+                            host.id,
+                          );
+                          return Center(
+                            child: Tooltip(
+                              message: host.displayName,
+                              child: GestureDetector(
+                                onTap: () {
+                                  final existing = sessions
+                                      .activeSessionForHost(host.id);
+                                  if (existing != null) {
+                                    shell.openSession(existing.id);
+                                  } else {
+                                    shell.connectHost(host);
+                                  }
+                                },
+                                child: OsPlatformTile(
+                                  kind: host.kind,
+                                  platform: host.platform,
+                                  connectable: host.connectable,
+                                  live: live,
+                                  size: 32,
+                                  radius: 9,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    }),
+                  ),
+              ],
             ),
           ),
           Divider(height: 1, color: t.cardBorder),

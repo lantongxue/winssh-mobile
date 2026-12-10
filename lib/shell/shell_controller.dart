@@ -116,6 +116,10 @@ class ShellController extends GetxController {
     Get.toNamed(Routes.hostEdit, id: _currentNavId, arguments: hostId);
   }
 
+  void openBackup() {
+    Get.toNamed(Routes.backup, id: _currentNavId);
+  }
+
   /// 当前栈内 push 二级页（设置子页等）。
   void push(String route, {Object? arguments}) {
     Get.toNamed(route, id: _currentNavId, arguments: arguments);

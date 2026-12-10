@@ -12,6 +12,7 @@ import '../../ui/menu.dart';
 import '../../ui/toast.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
+import 'group_picker_sheet.dart';
 
 /// 主机行上的认证方式副标题。与列表/菜单共用同一个口径。
 String hostAuthLabel(HostRow h) {
@@ -56,11 +57,18 @@ Future<void> showHostMenu(
           },
         ),
       AppMenuEntry(
+        id: 'move_group',
+        label: 'hosts.moveToGroup'.tr,
+        icon: AppIcons.folderMove,
+        iconColor: t.warning,
+        separatorBefore: true,
+        onTap: () => moveHostToGroup(context, h),
+      ),
+      AppMenuEntry(
         id: 'edit',
         label: 'hosts.editConfig'.tr,
         icon: AppIcons.pencil,
         iconColor: t.sky,
-        separatorBefore: true,
         onTap: () => shell.openHostEdit(hostId: h.id),
       ),
       AppMenuEntry(
@@ -81,7 +89,7 @@ Future<void> showHostMenu(
         icon: AppIcons.trash,
         danger: true,
         separatorBefore: true,
-        onTap: () => _confirmDelete(context, h),
+        onTap: () => confirmDeleteHost(context, h),
       ),
     ],
     anchorRect: anchorRect,
@@ -90,7 +98,21 @@ Future<void> showHostMenu(
   );
 }
 
-Future<void> _confirmDelete(BuildContext context, HostRow h) async {
+/// V3 长按快捷「移动至其他分组」：弹出同心分组选择器并即时归类。
+Future<void> moveHostToGroup(BuildContext context, HostRow h) async {
+  final picked = await showGroupPickerSheet(
+    context,
+    selectedGroupId: h.groupId,
+  );
+  if (picked == null || picked == h.groupId) return;
+  final hosts = Get.find<HostsController>();
+  await hosts.updateHost(h.copyWith(groupId: picked));
+  final rawName = hosts.groupNameOf(picked);
+  final name = rawName.isEmpty ? 'hosts.ungrouped'.tr : rawName;
+  AppToast.success('hosts.movedToGroup'.trParams({'name': name}));
+}
+
+Future<void> confirmDeleteHost(BuildContext context, HostRow h) async {
   final ok = await showAppConfirm(
     context,
     title: 'hosts.deleteTitle'.tr,

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/FilterChip：主机列表的协议/状态筛选片（自绘 solid，双端同源）。
+/// ui/FilterChip：主机列表的范围 / 协议 / 分组筛选片（自绘 solid，双端同源）。
 ///
-/// V2 胶囊形态：未选中为卡片面 + 1px 描边；选中态为 primaryContainer 浅蓝底 +
-/// 柔和主色描边；可选 [dotColor] 渲染洋红等前置状态小圆点。
+/// V3 胶囊形态：
+/// - 经典体系：未选中为卡片面 + 1px 描边；选中态为 primaryContainer 浅蓝底 + 柔和主色描边。
+/// - 液态玻璃体系：未选中为无描边实色胶囊；选中态为实心 iOS 系统蓝底 + 白字。
+/// - [inlineCount] = true 时将计数并入同一 Text.rich（等宽数字），紧凑且避免文本查找与组头碰撞。
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({
     super.key,
@@ -14,6 +16,8 @@ class AppFilterChip extends StatelessWidget {
     this.count,
     this.selected = false,
     this.dotColor,
+    this.inlineCount = false,
+    this.compact = false,
     this.onTap,
   });
 
@@ -21,6 +25,8 @@ class AppFilterChip extends StatelessWidget {
   final String? count;
   final bool selected;
   final Color? dotColor;
+  final bool inlineCount;
+  final bool compact;
   final VoidCallback? onTap;
 
   @override
@@ -30,13 +36,26 @@ class AppFilterChip extends StatelessWidget {
     final classic = AppStyle.isClassic(context);
     final bg = classic
         ? (selected ? t.primaryContainer : t.card)
-        : (selected ? t.accent : t.card);
+        : (selected ? t.primary : t.card);
     final borderColor = classic
         ? (selected ? t.primary.withValues(alpha: 0.40) : t.cardBorder)
-        : (selected ? t.primaryRing : t.cardBorder);
+        : Colors.transparent;
     final fg = classic
         ? (selected ? t.onPrimaryContainer : t.mutedForeground)
-        : (selected ? t.primary : t.mutedForeground);
+        : (selected ? t.primaryForeground : t.mutedForeground);
+    final fontSize = compact ? 11.0 : 11.5;
+    final countSize = compact ? 10.0 : 10.5;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      fontSize: fontSize,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      color: fg,
+    );
+    final countStyle = TextStyle(
+      fontFamily: 'JetBrains Mono',
+      fontSize: countSize,
+      fontWeight: FontWeight.w600,
+      color: fg.withValues(alpha: selected ? 0.92 : 0.72),
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -45,12 +64,12 @@ class AppFilterChip extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
+          height: compact ? 25 : 27,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 9 : 10.5),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: Border.all(color: borderColor, width: 1),
+            border: classic ? Border.all(color: borderColor, width: 1) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -60,36 +79,42 @@ class AppFilterChip extends StatelessWidget {
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: dotColor,
+                    color: (!classic && selected) ? t.primaryForeground : dotColor,
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5.5),
               ],
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: fg,
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  count!,
+              if (inlineCount && count != null)
+                Text.rich(
+                  TextSpan(
+                    text: label,
+                    style: labelStyle,
+                    children: [
+                      TextSpan(text: ' $count', style: countStyle),
+                    ],
+                  ),
                   maxLines: 1,
                   softWrap: false,
-                  style: TextStyle(
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg.withValues(alpha: selected ? 0.9 : 0.7),
-                  ),
+                  overflow: TextOverflow.fade,
+                )
+              else ...[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: labelStyle,
                 ),
+                if (count != null) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    count!,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: countStyle,
+                  ),
+                ],
               ],
             ],
           ),

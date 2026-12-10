@@ -83,6 +83,7 @@ flutter:
     - assets/logo.svg
     - assets/logo-slim.svg
     - assets/app-icon.png
+    - assets/icons/os/
     - assets/fonts/licenses/
 
   # 内嵌字体：仅终端 JetBrains Mono（OFL，见 licenses/）。

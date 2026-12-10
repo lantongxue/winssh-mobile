@@ -1,0 +1,4220 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-app="dark" data-style="classic">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WinSSH Pro App · 主机管理面板 V3 视觉重设计稿</title>
+<style>
+/* ============================================================================
+   WinSSH Pro App · 主机管理面板 V3 视觉设计系统
+   设计命题：精密主机工作台（Precision Fleet Console）
+   - 2×2 正交体系：深/浅双外观 × 经典极简（Obsidian/Ceramic）/ 液态玻璃（iOS 26/27）
+   - 跨平台同源：iOS / Android / iPad / Android 平板 100% 共用组件与 Token
+   - 严格贴合现有 SQLite hosts schema（platform / tags / host_groups / kind / auth）
+   ============================================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 画板外壳（深色默认） */
+  --board-bg: #07070A;
+  --board-dot: rgba(255, 255, 255, 0.032);
+  --board-bar: rgba(11, 11, 16, 0.86);
+  --board-card: #101016;
+  --board-card-2: #15151E;
+  --board-border: rgba(255, 255, 255, 0.08);
+  --board-border-strong: rgba(255, 255, 255, 0.14);
+  --board-fg: #F4F4F7;
+  --board-soft: #C4C4D0;
+  --board-muted: #7F8092;
+  --board-pill: rgba(255, 255, 255, 0.055);
+  --board-pill-on: rgba(59, 130, 246, 0.20);
+  --board-accent: #60A5FA;
+  --bezel-bg: #17171E;
+  --bezel-rim: #2D2D3A;
+  --bezel-shadow: 0 36px 90px -24px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+html[data-app="light"] {
+  --board-bg: #ECEEF4;
+  --board-dot: rgba(15, 23, 42, 0.045);
+  --board-bar: rgba(255, 255, 255, 0.86);
+  --board-card: #FFFFFF;
+  --board-card-2: #F7F8FC;
+  --board-border: rgba(15, 23, 42, 0.085);
+  --board-border-strong: rgba(15, 23, 42, 0.16);
+  --board-fg: #0F172A;
+  --board-soft: #334155;
+  --board-muted: #64748B;
+  --board-pill: rgba(15, 23, 42, 0.05);
+  --board-pill-on: rgba(29, 95, 214, 0.12);
+  --board-accent: #1D5FD6;
+  --bezel-bg: #1E2028;
+  --bezel-rim: #353946;
+  --bezel-shadow: 0 28px 72px -24px rgba(15, 23, 42, 0.26), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+/* ============================================================================
+   App 内部主题 Token · 2 × 2 正交矩阵
+   ============================================================================ */
+
+/* 1. 经典极简 · 深色（Obsidian Craft） */
+html[data-app="dark"] .app-surface {
+  --bg: #09090C;
+  --bg-recessed: #0C0C10;
+  --card: #121218;
+  --card-head: #16161F;
+  --card-hover: #181822;
+  --well: rgba(255, 255, 255, 0.052);
+  --well-strong: rgba(255, 255, 255, 0.085);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.058);
+  --top-glow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --card-radius: 16px;
+  --card-border-w: 1px;
+  --card-shadow: none;
+
+  --fg: #F4F4F7;
+  --soft: #C6C7D4;
+  --muted: #828496;
+  --faint: #555767;
+
+  --primary: #3B82F6;
+  --primary-solid: #2563EB;
+  --primary-ink: #60A5FA;
+  --primary-fg: #FFFFFF;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --primary-ring: rgba(59, 130, 246, 0.42);
+
+  --teal: #43C1A0;
+  --teal-soft: rgba(67, 193, 160, 0.14);
+  --teal-ring: rgba(67, 193, 160, 0.38);
+  --magenta: #E42B87;
+  --magenta-soft: rgba(228, 43, 135, 0.16);
+  --coral: #D9886A;
+  --coral-soft: rgba(217, 136, 106, 0.14);
+  --sky: #38BDF8;
+  --sky-soft: rgba(56, 189, 248, 0.14);
+  --amber: #F59E0B;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --danger: #F87171;
+  --danger-solid: #EF4444;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+
+  /* 克制的 OS 语义色调 */
+  --os-ubuntu: #F97316;
+  --os-ubuntu-bg: rgba(249, 115, 22, 0.13);
+  --os-debian: #FB7185;
+  --os-debian-bg: rgba(251, 113, 133, 0.13);
+  --os-alpine: #38BDF8;
+  --os-alpine-bg: rgba(56, 189, 248, 0.13);
+  --os-rocky: #34D399;
+  --os-rocky-bg: rgba(52, 211, 153, 0.13);
+  --os-arch: #22D3EE;
+  --os-arch-bg: rgba(34, 211, 238, 0.13);
+  --os-win: #60A5FA;
+  --os-win-bg: rgba(96, 165, 250, 0.13);
+  --os-neutral: #A1A5B8;
+  --os-neutral-bg: rgba(255, 255, 255, 0.065);
+
+  --dock-bg: #1B1B24;
+  --dock-border: rgba(255, 255, 255, 0.12);
+  --dock-lens: #2A2A38;
+  --dock-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --sheet-bg: #15151C;
+  --scrim: rgba(0, 0, 0, 0.64);
+  --live-card-bg: linear-gradient(135deg, rgba(67, 193, 160, 0.11) 0%, rgba(18, 18, 24, 0.98) 70%);
+  --term-mini-bg: #0A0B0E;
+}
+
+/* 2. 经典极简 · 浅色（Ceramic Daylight） */
+html[data-app="light"] .app-surface {
+  --bg: #F3F4F8;
+  --bg-recessed: #EBEDF3;
+  --card: #FFFFFF;
+  --card-head: #F8F9FC;
+  --card-hover: #F5F7FB;
+  --well: rgba(15, 23, 42, 0.048);
+  --well-strong: rgba(15, 23, 42, 0.085);
+  --border: rgba(15, 23, 42, 0.075);
+  --border-strong: rgba(15, 23, 42, 0.15);
+  --hairline: rgba(15, 23, 42, 0.062);
+  --top-glow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --card-radius: 16px;
+  --card-border-w: 1px;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.038);
+
+  --fg: #0F172A;
+  --soft: #334155;
+  --muted: #64748B;
+  --faint: #94A3B8;
+
+  --primary: #1D5FD6;
+  --primary-solid: #1D5FD6;
+  --primary-ink: #1D5FD6;
+  --primary-fg: #FFFFFF;
+  --primary-soft: rgba(29, 95, 214, 0.10);
+  --primary-ring: rgba(29, 95, 214, 0.30);
+
+  --teal: #0F9D7E;
+  --teal-soft: rgba(15, 157, 126, 0.10);
+  --teal-ring: rgba(15, 157, 126, 0.32);
+  --magenta: #D6247C;
+  --magenta-soft: rgba(214, 36, 124, 0.10);
+  --coral: #C26B4E;
+  --coral-soft: rgba(194, 107, 78, 0.11);
+  --sky: #0284C7;
+  --sky-soft: rgba(2, 132, 199, 0.10);
+  --amber: #D97706;
+  --amber-soft: rgba(217, 119, 6, 0.11);
+  --danger: #DC2626;
+  --danger-solid: #DC2626;
+  --danger-soft: rgba(220, 38, 38, 0.10);
+
+  --os-ubuntu: #EA580C;
+  --os-ubuntu-bg: rgba(234, 88, 12, 0.10);
+  --os-debian: #E11D48;
+  --os-debian-bg: rgba(225, 29, 72, 0.09);
+  --os-alpine: #0284C7;
+  --os-alpine-bg: rgba(2, 132, 199, 0.10);
+  --os-rocky: #059669;
+  --os-rocky-bg: rgba(5, 150, 105, 0.10);
+  --os-arch: #0891B2;
+  --os-arch-bg: rgba(8, 145, 178, 0.10);
+  --os-win: #2563EB;
+  --os-win-bg: rgba(37, 99, 235, 0.10);
+  --os-neutral: #475569;
+  --os-neutral-bg: rgba(15, 23, 42, 0.055);
+
+  --dock-bg: #FFFFFF;
+  --dock-border: rgba(15, 23, 42, 0.085);
+  --dock-lens: #E8EEFA;
+  --dock-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.16), 0 2px 5px rgba(15, 23, 42, 0.05);
+  --sheet-bg: #FFFFFF;
+  --scrim: rgba(15, 23, 42, 0.36);
+  --live-card-bg: linear-gradient(135deg, rgba(15, 157, 126, 0.085) 0%, #FFFFFF 70%);
+  --term-mini-bg: #F1F4F9;
+}
+
+/* 3. 液态玻璃体系（iOS 26/27 Liquid Glass · 同心无描边超椭圆实色卡 + 折射镀膜控件） */
+html[data-style="glass"][data-app="dark"] .app-surface {
+  --bg: #000000;
+  --bg-recessed: #121215;
+  --card: #1C1C1E;
+  --card-head: #232327;
+  --card-hover: #26262A;
+  --border: rgba(255, 255, 255, 0.085);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --top-glow: none;
+  --card-radius: 22px;
+  --card-border-w: 0px;
+  --card-shadow: none;
+
+  --primary: #0A84FF;
+  --primary-solid: #0A84FF;
+  --primary-ink: #0A84FF;
+  --primary-soft: rgba(10, 132, 255, 0.18);
+  --primary-ring: rgba(10, 132, 255, 0.45);
+
+  --dock-bg: linear-gradient(180deg, rgba(48, 52, 70, 0.62) 0%, rgba(24, 26, 36, 0.72) 100%);
+  --dock-border: rgba(255, 255, 255, 0.22);
+  --dock-lens: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 100%);
+  --dock-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --sheet-bg: rgba(28, 28, 32, 0.78);
+  --live-card-bg: #1C1C1E;
+  --term-mini-bg: #121215;
+}
+
+html[data-style="glass"][data-app="light"] .app-surface {
+  --bg: #F2F2F7;
+  --bg-recessed: #E5E5EA;
+  --card: #FFFFFF;
+  --card-head: #FAFAFC;
+  --card-hover: #F5F5F8;
+  --border: rgba(60, 60, 67, 0.12);
+  --hairline: rgba(60, 60, 67, 0.10);
+  --top-glow: none;
+  --card-radius: 22px;
+  --card-border-w: 0px;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.035);
+
+  --primary: #007AFF;
+  --primary-solid: #007AFF;
+  --primary-ink: #007AFF;
+  --primary-soft: rgba(0, 122, 255, 0.12);
+  --primary-ring: rgba(0, 122, 255, 0.35);
+
+  --dock-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 245, 255, 0.70) 100%);
+  --dock-border: rgba(255, 255, 255, 0.90);
+  --dock-lens: linear-gradient(180deg, rgba(0, 122, 255, 0.18) 0%, rgba(0, 122, 255, 0.08) 100%);
+  --dock-shadow: 0 16px 38px -10px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --sheet-bg: rgba(242, 242, 247, 0.82);
+  --live-card-bg: #FFFFFF;
+  --term-mini-bg: #F2F2F7;
+}
+
+/* 液态玻璃环境径向光晕与镀膜模糊 */
+html[data-style="glass"] .app-surface::before {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: -60px;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.17) 0%, rgba(139, 92, 246, 0.09) 42%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-style="glass"][data-app="light"] .app-surface::before {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(139, 92, 246, 0.09) 42%, transparent 72%);
+}
+html[data-style="glass"] .dock-pill,
+html[data-style="glass"] .ctx-menu,
+html[data-style="glass"] .modal-sheet,
+html[data-style="glass"] .glass-ctrl {
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+}
+html[data-style="glass"] .glass-ctrl {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+html[data-style="glass"][data-app="light"] .glass-ctrl {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 #fff;
+}
+html[data-style="glass"] .rack-card,
+html[data-style="glass"] .grid-host-card,
+html[data-style="glass"] .live-mini-card,
+html[data-style="glass"] .v2-card-group {
+  border-color: transparent !important;
+  box-shadow: var(--card-shadow);
+}
+html[data-style="glass"] .rack-card {
+  border-radius: 22px;
+}
+html[data-style="glass"] .modal-sheet {
+  border-radius: 34px 34px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.24);
+}
+html[data-style="glass"][data-app="light"] .modal-sheet {
+  border-top: 1px solid rgba(255, 255, 255, 0.95);
+}
+
+/* ============================================================================
+   画板全局布局与吸顶评审栏
+   ============================================================================ */
+body {
+  background: var(--board-bg);
+  background-image: radial-gradient(circle, var(--board-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--board-fg);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 100px;
+  transition: background .22s ease, color .22s ease;
+}
+button, input { font-family: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.ic.xxs { width: 11px; height: 11px; stroke-width: 2.1; }
+.ic.xs { width: 13px; height: 13px; stroke-width: 2; }
+.ic.sm { width: 15px; height: 15px; stroke-width: 1.95; }
+.ic.md { width: 18px; height: 18px; }
+.ic.lg { width: 20px; height: 20px; }
+.ic-fill { fill: currentColor; stroke: none; }
+
+/* 吸顶总控条 */
+.board-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--board-bar);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-bottom: 1px solid var(--board-border);
+}
+.board-topbar-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.25);
+}
+.brand-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-tag {
+  font: 600 10.5px/1 var(--mono);
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--board-pill-on);
+  color: var(--board-accent);
+  letter-spacing: 0.02em;
+}
+.brand-sub {
+  font-size: 11.5px;
+  color: var(--board-muted);
+}
+
+.board-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.board-nav a {
+  text-decoration: none;
+  color: var(--board-muted);
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 6px 11px;
+  border-radius: 8px;
+  transition: all .15s ease;
+}
+.board-nav a:hover {
+  color: var(--board-fg);
+  background: var(--board-pill);
+}
+
+.ctrl-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seg-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--board-pill);
+  border: 1px solid var(--board-border);
+  gap: 2px;
+}
+.seg-switch button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--board-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all .16s ease;
+}
+.seg-switch button[aria-pressed="true"] {
+  background: var(--board-card);
+  color: var(--board-fg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--board-border);
+}
+
+/* 章节容器 */
+main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.board-section {
+  padding-top: 56px;
+}
+.sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+.sec-eyebrow {
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--board-accent);
+  margin-bottom: 6px;
+}
+.sec-head h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.sec-head p {
+  margin-top: 6px;
+  color: var(--board-muted);
+  font-size: 13.5px;
+  max-width: 720px;
+}
+.sec-badge {
+  font: 600 11.5px/1 var(--mono);
+  color: var(--board-soft);
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  padding: 7px 12px;
+  border-radius: 99px;
+}
+
+/* ============================================================================
+   手机 / 平板设备外壳
+   ============================================================================ */
+.phone {
+  width: 390px;
+  height: 820px;
+  padding: 11px;
+  border-radius: 52px;
+  background: linear-gradient(155deg, var(--bezel-rim) 0%, var(--bezel-bg) 36%, #0E0E13 100%);
+  box-shadow: var(--bezel-shadow);
+  position: relative;
+  flex: none;
+}
+.phone.android {
+  border-radius: 40px;
+  padding: 10px;
+}
+.phone .screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 42px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  isolation: isolate;
+}
+.phone.android .screen {
+  border-radius: 31px;
+}
+
+/* OS 状态栏 */
+.statusbar {
+  height: 44px;
+  padding: 0 24px 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  position: relative;
+  z-index: 10;
+  flex: none;
+}
+.island {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  width: 102px;
+  height: 26px;
+  border-radius: 99px;
+  background: #000000;
+}
+.punch-hole {
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  transform: translateX(-50%);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #050507;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.08);
+}
+.sb-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.home-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  width: 130px;
+  height: 4.5px;
+  border-radius: 99px;
+  background: var(--fg);
+  opacity: 0.22;
+  z-index: 30;
+  pointer-events: none;
+}
+.phone.android .home-bar {
+  width: 108px;
+  height: 3.5px;
+  opacity: 0.30;
+}
+
+.flex1 { flex: 1; min-height: 0; }
+.scroll-y {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.scroll-y::-webkit-scrollbar { display: none; }
+
+/* ============================================================================
+   V3 主机管理面板核心组件（Precision Fleet Console）
+   ============================================================================ */
+
+/* Tier 1: Command Header */
+.v3-header {
+  padding: 4px 16px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 5;
+  flex: none;
+}
+.v3-title-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.v3-h1 {
+  font-size: 25px;
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--fg);
+}
+.v3-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px 0 7px;
+  border-radius: 99px;
+  background: var(--teal-soft);
+  border: 1px solid var(--teal-ring);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform .12s ease, background .15s ease;
+}
+.v3-live-pill:hover { transform: translateY(-0.5px); }
+.v3-count-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font: 600 11px/1 var(--mono);
+}
+
+.v3-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.v3-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .14s ease;
+  box-shadow: var(--top-glow);
+}
+html[data-style="glass"] .v3-icon-btn {
+  border-radius: 99px;
+}
+.v3-icon-btn:hover {
+  background: var(--card-hover);
+  color: var(--fg);
+}
+.v3-icon-btn.active {
+  background: var(--primary-soft);
+  border-color: var(--primary-ring);
+  color: var(--primary-ink);
+}
+.v3-icon-btn.primary {
+  background: var(--primary-solid);
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -5px var(--primary-ring), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Tier 2: Unified Search + Scope Rail */
+.v3-search-wrap {
+  padding: 0 16px 8px;
+  position: relative;
+  z-index: 5;
+  flex: none;
+}
+.v3-search {
+  height: 38px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 0 10px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--card-shadow);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+html[data-style="glass"] .v3-search {
+  border-radius: 99px;
+  background: rgba(120, 120, 128, 0.18);
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-style="glass"][data-app="light"] .v3-search {
+  background: rgba(118, 118, 128, 0.12);
+}
+.v3-search:focus-within {
+  border-color: var(--primary-ring);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.v3-search .ic { color: var(--muted); }
+.v3-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--fg);
+}
+.v3-search input::placeholder { color: var(--faint); }
+.v3-search-clear {
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--well-strong);
+  color: var(--muted);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.v3-search-clear.show { display: flex; }
+.v3-kbd-hint {
+  font: 600 10px/1 var(--mono);
+  color: var(--faint);
+  background: var(--well);
+  padding: 3px 6px;
+  border-radius: 5px;
+  flex: none;
+}
+
+/* Scope & Group Quick-Jump Rail */
+.v3-scope-rail {
+  padding: 0 26px 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 5;
+  flex: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+}
+.v3-scope-rail::-webkit-scrollbar { display: none; }
+.v3-scope-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border-strong);
+  flex: none;
+  margin: 0 2px;
+}
+.v3-chip {
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: none;
+  transition: all .14s ease;
+}
+html[data-style="glass"] .v3-chip {
+  border-color: transparent;
+  background: var(--card);
+}
+.v3-chip .cnt {
+  font: 600 10.5px/1 var(--mono);
+  opacity: 0.72;
+}
+.v3-chip .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.v3-chip.on {
+  background: var(--primary-soft);
+  border-color: var(--primary-ring);
+  color: var(--primary-ink);
+  font-weight: 650;
+}
+html[data-style="glass"] .v3-chip.on {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+.v3-chip.on .cnt { opacity: 0.92; }
+
+/* 活跃会话即时回切微卡条（替代 V2 冗长横幅） */
+.live-strip-wrap {
+  padding: 0 16px 12px;
+  position: relative;
+  z-index: 4;
+}
+.live-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  padding: 0 2px;
+}
+.live-strip-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.live-strip-all {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--teal);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.live-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.live-mini-card {
+  border-radius: 14px;
+  background: var(--live-card-bg);
+  border: 1px solid var(--teal-ring);
+  padding: 9px 10px 8px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform .13s ease, border-color .15s ease;
+}
+html[data-style="glass"] .live-mini-card {
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--teal-ring);
+}
+.live-mini-card:hover { transform: translateY(-1px); }
+.live-mini-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.live-mini-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 660;
+  color: var(--fg);
+  min-width: 0;
+}
+.live-mini-name span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-mini-ms {
+  font: 600 9.5px/1 var(--mono);
+  color: var(--teal);
+  background: var(--teal-soft);
+  padding: 2.5px 5px;
+  border-radius: 99px;
+  flex: none;
+}
+.live-mini-tail {
+  font: 400 10px/1.35 var(--mono);
+  color: var(--muted);
+  background: var(--term-mini-bg);
+  padding: 4px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--hairline);
+}
+.live-mini-tail b {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+/* 脉动圆点 */
+.pulse-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+  flex: none;
+  display: inline-block;
+}
+.pulse-dot.magenta {
+  background: var(--magenta);
+  box-shadow: 0 0 0 3px var(--magenta-soft);
+}
+
+/* ============================================================================
+   V3 一体化机架分组卡片（Rack Enclosure Card）
+   ============================================================================ */
+.rack-list {
+  padding: 0 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  position: relative;
+  z-index: 4;
+}
+.rack-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  box-shadow: var(--top-glow), var(--card-shadow);
+  transition: border-color .15s ease;
+}
+
+/* 机架集成顶栏 */
+.rack-head {
+  height: 38px;
+  padding: 0 8px 0 12px;
+  background: var(--card-head);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+.rack-card.collapsed .rack-head {
+  height: 44px;
+  border-bottom-color: transparent;
+  background: var(--card);
+}
+.rack-chev {
+  color: var(--faint);
+  transition: transform .18s cubic-bezier(.2,.8,.2,1);
+}
+.rack-card.collapsed .rack-chev {
+  transform: rotate(-90deg);
+}
+.rack-folder {
+  color: var(--coral);
+}
+.rack-title {
+  font-size: 12.5px;
+  font-weight: 670;
+  color: var(--soft);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rack-card.collapsed .rack-title {
+  color: var(--fg);
+  font-size: 13px;
+}
+.rack-cnt {
+  font: 600 10.5px/1 var(--mono);
+  color: var(--muted);
+  background: var(--well);
+  padding: 2.5px 6.5px;
+  border-radius: 99px;
+}
+.rack-live-tag {
+  font: 600 10px/1 var(--mono);
+  color: var(--teal);
+  background: var(--teal-soft);
+  padding: 2.5px 6px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rack-live-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+/* 折叠态微型 OS 预览胶囊 */
+.rack-collapsed-dots {
+  margin-left: auto;
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+.rack-card.collapsed .rack-collapsed-dots { display: flex; }
+.mini-os-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mini-os-dot svg { width: 10px; height: 10px; }
+
+.rack-more {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.rack-card.collapsed .rack-more { margin-left: 2px; }
+.rack-more:hover { background: var(--well); color: var(--fg); }
+
+.rack-body { display: block; }
+.rack-card.collapsed .rack-body { display: none; }
+
+/* 主机行（精密三段排版） */
+.v3-host-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px 10px 13px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.v3-host-row:last-child { border-bottom: 0; }
+.v3-host-row:hover { background: var(--card-hover); }
+
+/* 活跃主机左侧极细遥测光轨 */
+.v3-host-row.live::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2.5px;
+  border-radius: 0 3px 3px 0;
+  background: var(--teal);
+  box-shadow: 0 0 10px var(--teal-ring);
+}
+.v3-host-row.desktop-only {
+  background: transparent;
+}
+.v3-host-row.desktop-only .v3-h-name {
+  color: var(--soft);
+}
+
+/* OS / 协议徽章瓦片 */
+.os-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  position: relative;
+  transition: transform .14s ease;
+}
+.os-tile svg { width: 18px; height: 18px; }
+.os-tile.ubuntu { background: var(--os-ubuntu-bg); color: var(--os-ubuntu); }
+.os-tile.debian { background: var(--os-debian-bg); color: var(--os-debian); }
+.os-tile.alpine { background: var(--os-alpine-bg); color: var(--os-alpine); }
+.os-tile.rocky  { background: var(--os-rocky-bg);  color: var(--os-rocky); }
+.os-tile.arch   { background: var(--os-arch-bg);   color: var(--os-arch); }
+.os-tile.win    { background: var(--os-win-bg);    color: var(--os-win); }
+.os-tile.macos,
+.os-tile.ssh    { background: var(--primary-soft); color: var(--primary-ink); }
+.os-tile.desktop {
+  background: var(--well);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.03em;
+}
+.os-tile.live {
+  box-shadow: 0 0 0 1.5px var(--teal-ring);
+}
+.os-live-badge {
+  position: absolute;
+  right: -2.5px;
+  bottom: -2.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--teal);
+  border: 2px solid var(--card);
+}
+
+/* 主体信息区 */
+.v3-h-main {
+  flex: 1;
+  min-width: 0;
+}
+.v3-h-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.v3-h-name {
+  font-size: 14px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3-badge {
+  font: 600 9.5px/1 var(--mono);
+  padding: 2.5px 5.5px;
+  border-radius: 99px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.v3-badge.live {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.v3-badge.tag {
+  background: var(--well);
+  color: var(--muted);
+  font-weight: 560;
+  border-radius: 5px;
+}
+.v3-badge.tag.hit {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+.v3-badge.desk {
+  background: var(--well);
+  color: var(--faint);
+  border: 1px solid var(--border);
+  font-family: var(--sans);
+  font-size: 9.5px;
+  padding: 2px 5.5px;
+}
+
+.v3-h-sub {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.v3-endpoint {
+  font: 400 11.5px/1.3 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3-endpoint .port-custom {
+  color: var(--sky);
+  font-weight: 550;
+}
+.v3-auth-ic {
+  color: var(--faint);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.v3-auth-ic.key { color: var(--teal); opacity: 0.82; }
+.v3-recency {
+  font: 500 10px/1 var(--mono);
+  color: var(--faint);
+  flex: none;
+}
+
+/* 尾部 SFTP 快捷按钮 */
+.v3-sftp-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--coral);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+html[data-style="glass"] .v3-sftp-btn {
+  border-color: transparent;
+  border-radius: 11px;
+}
+.v3-sftp-btn:hover {
+  background: var(--coral-soft);
+  border-color: color-mix(in srgb, var(--coral) 45%, transparent);
+}
+
+/* 搜索关键词高亮 */
+mark.hl {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+/* ============================================================================
+   V3 双列卡片网格模式（Fleet Grid View）
+   ============================================================================ */
+.fleet-grid-wrap {
+  padding: 0 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  z-index: 4;
+}
+.fleet-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  margin-bottom: 8px;
+}
+.fleet-sec-head .rack-folder { color: var(--coral); }
+.fleet-sec-head .rack-title { font-size: 12.5px; color: var(--soft); }
+.fleet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.grid-host-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--top-glow), var(--card-shadow);
+  transition: transform .14s ease, border-color .15s ease;
+}
+.grid-host-card:hover { transform: translateY(-1px); }
+.grid-host-card.live {
+  border-color: var(--teal-ring);
+}
+html[data-style="glass"] .grid-host-card.live {
+  box-shadow: inset 0 0 0 1px var(--teal-ring);
+}
+.grid-host-card.live::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: var(--teal);
+  opacity: 0.85;
+}
+.grid-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.grid-card-top .os-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.grid-card-top .os-tile svg { width: 16px; height: 16px; }
+.grid-card-mid { min-width: 0; }
+.grid-card-name {
+  font-size: 13.5px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-card-ip {
+  margin-top: 2px;
+  font: 400 10.5px/1.3 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-card-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.grid-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.grid-mini-sftp {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--coral);
+  font: 600 10px/1 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+html[data-style="glass"] .grid-mini-sftp { border-color: transparent; }
+
+/* ============================================================================
+   左滑手势操作演示（Swipe Actions）
+   ============================================================================ */
+.swipe-row-wrap {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--hairline);
+}
+.swipe-row-wrap:last-child { border-bottom: 0; }
+.swipe-actions-bg {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-recessed);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 10px;
+}
+.swipe-pill {
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 9.5px;
+  font-weight: 650;
+  border: 0;
+}
+.swipe-pill.sftp { background: var(--coral-soft); color: var(--coral); }
+.swipe-pill.edit { background: var(--sky-soft); color: var(--sky); }
+.swipe-pill.del  { background: var(--danger-soft); color: var(--danger); }
+.swipe-fg {
+  position: relative;
+  background: var(--card);
+  transform: translateX(-160px);
+  border-right: 1px solid var(--border);
+  border-radius: 0 12px 12px 0;
+  box-shadow: 6px 0 18px rgba(0, 0, 0, 0.22);
+}
+.swipe-fg .v3-host-row { border-bottom: 0; }
+
+/* ============================================================================
+   长按原地抬升 + 语义浮层菜单 & 底部弹层
+   ============================================================================ */
+.scrim-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+}
+.lifted-host-card {
+  margin: 0 16px;
+  background: var(--card);
+  border: 1.5px solid var(--primary-ring);
+  border-radius: var(--card-radius);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+  position: relative;
+  z-index: 24;
+}
+.ctx-menu {
+  width: 236px;
+  background: var(--sheet-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 24px 56px -10px rgba(0, 0, 0, 0.72), var(--top-glow);
+  z-index: 25;
+}
+html[data-style="glass"] .ctx-menu { border-radius: 22px; }
+.ctx-item {
+  height: 39px;
+  padding: 0 11px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 540;
+  color: var(--fg);
+  cursor: pointer;
+}
+.ctx-item:hover { background: var(--well); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-div {
+  height: 1px;
+  background: var(--hairline);
+  margin: 4px 8px;
+}
+
+/* 底部弹层（分组选择） */
+.modal-sheet {
+  margin-top: auto;
+  background: var(--sheet-bg);
+  border-radius: 28px 28px 0 0;
+  border-top: 1px solid var(--border-strong);
+  padding: 10px 16px 26px;
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.48);
+}
+.sheet-handle {
+  width: 38px;
+  height: 4.5px;
+  border-radius: 99px;
+  background: var(--faint);
+  opacity: 0.45;
+  margin: 0 auto 14px;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding: 0 2px;
+}
+.sheet-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sheet-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--well);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+html[data-style="glass"] .sheet-card {
+  border-color: transparent;
+  border-radius: 22px;
+}
+.sheet-row {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-bottom: 1px solid var(--hairline);
+}
+.sheet-row:last-child { border-bottom: 0; }
+.sheet-row.selected { background: var(--primary-soft); }
+html[data-style="glass"] .sheet-row.selected { background: transparent; }
+.sheet-row-title { font-size: 14px; font-weight: 600; color: var(--fg); }
+.sheet-row-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.sheet-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 620;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+html[data-style="glass"] .sheet-btn {
+  border-radius: 99px;
+  border-color: transparent;
+}
+html[data-style="glass"] .sheet-btn:not(.primary) {
+  background: rgba(120, 120, 128, 0.22);
+}
+.sheet-btn.primary {
+  background: var(--primary-solid);
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -8px var(--primary-ring);
+}
+
+/* ============================================================================
+   底部悬浮圆角胶囊 Dock（FlClash / WinSSH App 同几何）
+   ============================================================================ */
+.dock-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 19px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 15;
+}
+.dock-pill {
+  pointer-events: auto;
+  width: 266px;
+  height: 60px;
+  border-radius: 30px;
+  padding: 4px;
+  background: var(--dock-bg);
+  border: 1px solid var(--dock-border);
+  box-shadow: var(--dock-shadow);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+.dock-tab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  border-radius: 26px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 620;
+  cursor: pointer;
+  position: relative;
+}
+.dock-tab .ic { width: 20px; height: 20px; stroke-width: 1.85; }
+.dock-tab.active {
+  background: var(--dock-lens);
+  color: var(--primary-ink);
+}
+.dock-tab .tab-cnt {
+  position: absolute;
+  top: 6px;
+  right: 19px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--magenta);
+  color: #FFFFFF;
+  font: 700 9.5px/16px var(--mono);
+  text-align: center;
+}
+
+/* 模拟 Toast */
+.phone-toast {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-14px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: var(--card-head);
+  border: 1px solid var(--border-strong);
+  color: var(--fg);
+  padding: 7px 13px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  transition: all .22s cubic-bezier(.2,.8,.2,1);
+}
+.phone-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================================
+   Section 01 · Hero 交互原型布局
+   ============================================================================ */
+.hero-stage {
+  display: grid;
+  grid-template-columns: 390px 1fr;
+  gap: 36px;
+  align-items: start;
+}
+.inspector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.sim-box {
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  border-radius: 20px;
+  padding: 20px;
+}
+.sim-box-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sim-box-title span {
+  font: 500 11px/1 var(--mono);
+  color: var(--board-muted);
+}
+.sim-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sim-btn {
+  border: 1px solid var(--board-border);
+  background: var(--board-card-2);
+  color: var(--board-soft);
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all .15s ease;
+}
+.sim-btn:hover {
+  border-color: var(--board-border-strong);
+  color: var(--board-fg);
+  transform: translateY(-1px);
+}
+.sim-btn.on {
+  background: var(--board-pill-on);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: var(--board-accent);
+}
+
+.pillar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pillar-card {
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  border-radius: 16px;
+  padding: 16px 17px;
+}
+.pillar-card.wide { grid-column: span 2; }
+.pillar-num {
+  font: 700 10.5px/1 var(--mono);
+  color: var(--board-accent);
+  margin-bottom: 6px;
+}
+.pillar-card h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-bottom: 5px;
+  letter-spacing: -0.015em;
+}
+.pillar-card p {
+  font-size: 12.5px;
+  color: var(--board-muted);
+  line-height: 1.55;
+}
+
+/* ============================================================================
+   Section 02 · V2 vs V3 对照画板（含 V2 原样组件）
+   ============================================================================ */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  align-items: start;
+}
+.compare-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.compare-banner {
+  width: 100%;
+  max-width: 460px;
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  border-radius: 14px;
+  padding: 12px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.compare-banner.v3 {
+  border-color: rgba(67, 193, 160, 0.35);
+}
+.compare-banner b { font-size: 14px; display: block; }
+.compare-banner small { font-size: 12px; color: var(--board-muted); }
+.metric-tag {
+  font: 700 11px/1 var(--mono);
+  padding: 5px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.metric-tag.old { background: rgba(245, 158, 11, 0.14); color: #F59E0B; }
+.metric-tag.new { background: rgba(67, 193, 160, 0.14); color: #43C1A0; }
+
+.delta-notes {
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.delta-pill {
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  border-radius: 11px;
+  padding: 9px 11px;
+  font-size: 11.5px;
+  color: var(--board-soft);
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  line-height: 1.4;
+}
+.delta-pill .mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 10px/1 var(--mono);
+  flex: none;
+  margin-top: 1px;
+}
+.delta-pill.neg .mark { background: rgba(245, 158, 11, 0.15); color: #F59E0B; }
+.delta-pill.pos .mark { background: rgba(67, 193, 160, 0.16); color: #43C1A0; }
+
+/* V2 忠实复原样式（仅用于对照屏） */
+.v2-head { padding: 4px 16px 8px; display: flex; align-items: center; justify-content: space-between; }
+.v2-h1 { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.v2-cnt { font: 600 11px/1 var(--mono); color: var(--muted); background: var(--well); border: 1px solid var(--border); padding: 3px 7px; border-radius: 99px; }
+.v2-search { margin: 0 16px 10px; height: 38px; border-radius: 11px; background: var(--card); border: 1px solid var(--border); padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--faint); }
+.v2-chips { padding: 0 16px 10px; display: flex; gap: 6px; overflow: hidden; }
+.v2-banner { margin: 0 16px 10px; padding: 9px 12px; border-radius: 12px; background: linear-gradient(90deg, var(--teal-soft), var(--primary-soft)); border: 1px solid var(--teal-ring); display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+.v2-grp-hdr { padding: 4px 16px 7px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.v2-card-group { margin: 0 16px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.v2-row { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); }
+.v2-row:last-child { border-bottom: 0; }
+.v2-proto { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; position: relative; font: 700 10px/1 var(--mono); background: var(--primary-soft); border: 1px solid var(--primary-ring); color: var(--primary-ink); }
+.v2-proto.live { background: var(--teal-soft); border-color: var(--teal-ring); color: var(--teal); }
+.v2-proto.desk { background: var(--well); border-color: var(--border); color: var(--muted); }
+.v2-live-pin { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--magenta); border: 2px solid var(--card); }
+.v2-auth-pill { font-size: 10px; color: var(--muted); background: var(--well); padding: 1px 5px; border-radius: 4px; flex: none; }
+.v2-chrome-ruler {
+  position: absolute;
+  right: 4px;
+  top: 46px;
+  height: 204px;
+  width: 3px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.55);
+  z-index: 12;
+}
+.v3-chrome-ruler {
+  position: absolute;
+  right: 4px;
+  top: 46px;
+  height: 114px;
+  width: 3px;
+  border-radius: 3px;
+  background: rgba(67, 193, 160, 0.65);
+  z-index: 12;
+}
+
+/* ============================================================================
+   多屏展示网格（Section 03 & 04）
+   ============================================================================ */
+.shots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+  gap: 32px 24px;
+  justify-items: center;
+}
+figure.shot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 390px;
+}
+figure.shot figcaption {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 4px;
+}
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  font: 700 11.5px/22px var(--mono);
+  text-align: center;
+  color: var(--board-accent);
+  flex: none;
+  margin-top: 1px;
+}
+figure.shot figcaption b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+figure.shot figcaption small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--board-muted);
+  line-height: 1.5;
+}
+
+/* 空态卡片 */
+.v3-empty-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 28px 96px;
+}
+.v3-empty-orb {
+  width: 72px;
+  height: 72px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-ink);
+  margin-bottom: 18px;
+  position: relative;
+  box-shadow: var(--top-glow), 0 16px 36px -14px var(--primary-ring);
+}
+.v3-empty-wrap h3 {
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+.v3-empty-wrap p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-bottom: 22px;
+}
+.v3-empty-ctas {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* ============================================================================
+   Section 05 · 平板双栏自适应（1060×660）
+   ============================================================================ */
+.tablet-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.tablet-frame {
+  width: 100%;
+  max-width: 1080px;
+  height: 650px;
+  padding: 13px;
+  border-radius: 34px;
+  background: linear-gradient(155deg, var(--bezel-rim) 0%, var(--bezel-bg) 40%, #0E0E13 100%);
+  box-shadow: var(--bezel-shadow);
+}
+.tablet-frame .screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 23px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--bg);
+  color: var(--fg);
+  isolation: isolate;
+}
+.tablet-statusbar {
+  height: 28px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 620;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-recessed);
+  flex: none;
+  z-index: 6;
+}
+.tablet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.t-sidebar {
+  width: 308px;
+  background: var(--bg-recessed);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  transition: width .24s cubic-bezier(.2,.8,.2,1);
+  overflow: hidden;
+}
+.t-sidebar.rail { width: 62px; }
+.t-sidebar .rail-only { display: none; }
+.t-sidebar.rail .rail-only { display: flex; }
+.t-sidebar.rail .rail-hide { display: none !important; }
+.t-side-top {
+  padding: 10px 11px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.t-sidebar.rail .t-side-top { justify-content: center; padding: 10px 0; }
+.t-side-foot {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.t-foot-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.t-sidebar.rail .t-foot-btn { justify-content: center; padding: 0; }
+.t-foot-btn:hover { background: var(--well); color: var(--fg); }
+.t-foot-btn.on { background: var(--primary-soft); color: var(--primary-ink); }
+
+.t-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.t-main-bar {
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+.t-mode-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--well);
+  gap: 2px;
+}
+.t-mode-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 620;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.t-mode-tabs button.on {
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.16);
+}
+
+/* 平板终端主视图 */
+.t-term-pane {
+  flex: 1;
+  background: #0A0B0F;
+  color: #E6E7EC;
+  font: 400 12.5px/1.65 var(--mono);
+  padding: 16px 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.t-term-pane .c-g { color: #43C1A0; }
+.t-term-pane .c-b { color: #60A5FA; }
+.t-term-pane .c-c { color: #38BDF8; }
+.t-term-pane .c-y { color: #FBBF24; }
+.t-term-pane .c-d { color: #6C7086; }
+
+/* 平板舰队欢迎总览态 */
+.t-welcome-pane {
+  flex: 1;
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+}
+.t-welcome-pane.show { display: flex; }
+.t-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* ============================================================================
+   Section 06 · 视觉规范与 Token 矩阵
+   ============================================================================ */
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.spec-card {
+  background: var(--board-card);
+  border: 1px solid var(--board-border);
+  border-radius: 18px;
+  padding: 20px;
+}
+.spec-card h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.spec-card h3 span {
+  font: 600 10.5px/1 var(--mono);
+  color: var(--board-muted);
+}
+.os-showcase {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.os-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--board-card-2);
+  border: 1px solid var(--board-border);
+}
+.os-swatch span {
+  font: 500 10px/1 var(--mono);
+  color: var(--board-muted);
+}
+.token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--board-border);
+  font-size: 12.5px;
+}
+.token-row:last-child { border-bottom: 0; }
+.token-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 11px/1 var(--mono);
+  color: var(--board-soft);
+}
+.swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.16);
+}
+.budget-bar {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.budget-item label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--board-soft);
+  margin-bottom: 5px;
+}
+.budget-track {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--board-pill);
+  overflow: hidden;
+}
+.budget-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+@media (max-width: 1080px) {
+  .hero-stage, .compare-grid, .spec-grid { grid-template-columns: 1fr; }
+  .hero-stage { justify-items: center; }
+  .tablet-frame { height: auto; }
+  .tablet-body { flex-direction: column; }
+  .t-sidebar { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+
+<!-- ==========================================================================
+     内联 SVG 符号库（含 assets/logo.svg 与 assets/icons/os/*.svg 真实资产）
+     ========================================================================== -->
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" aria-hidden="true">
+  <defs>
+    <radialGradient id="wspBg" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#0E2856"/><stop offset="60%" stop-color="#07132B"/><stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+    <linearGradient id="wspChev" x1="100" y1="130" x2="245" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/><stop offset="50%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="wspCer" x1="200" y1="140" x2="380" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+  </defs>
+
+  <symbol id="i-logo" viewBox="0 0 512 512">
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#wspBg)"/>
+    <path d="M 122 148 L 226 212 L 122 276" stroke="url(#wspChev)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <ellipse cx="368" cy="212" rx="28" ry="58" fill="url(#wspCer)"/>
+    <path d="M 96 322 C 168 396 324 396 432 274 C 330 376 186 376 96 322 Z" fill="url(#wspCer)"/>
+  </symbol>
+
+  <!-- UI 控件图标 -->
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7.5" rx="2"/><rect x="3" y="13.5" width="18" height="7.5" rx="2"/><path d="M7 6.8h.01M7 17.2h.01"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 17 5.5-5.5L5 6M12.5 18h6.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6M9 13h6"/></symbol>
+  <symbol id="i-folder-move" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m12 10 3 3-3 3M9 13h6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><rect x="3" y="10.75" width="18" height="4.5" rx="1.5"/><rect x="3" y="17.5" width="18" height="3.5" rx="1.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2.5 2.5M14 9l2.2 2.2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/><path d="M6 8.5h1.2M6 11.5h1.2"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="m20 16-3.5 3.5L13 16M16.5 19.5V5M4 8l3.5-3.5L11 8M7.5 4.5V19"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></symbol>
+  <symbol id="i-cellular" viewBox="0 0 20 14"><rect x="1" y="9" width="3" height="4" rx="1"/><rect x="6" y="6.5" width="3" height="6.5" rx="1"/><rect x="11" y="4" width="3" height="9" rx="1"/><rect x="16" y="1" width="3" height="12" rx="1"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 28 14"><rect x="1" y="2" width="22" height="10" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.2" y="4.2" width="16.2" height="5.6" rx="1.2"/><rect x="24.5" y="4.8" width="2.2" height="4.4" rx="1"/></symbol>
+
+  <!-- 真实 OS 平台矢量图标（直接源自 assets/icons/os/*.svg） -->
+  <symbol id="os-ubuntu" viewBox="0 0 24 24"><path fill="currentColor" d="M17.61.455a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zM12.92.8C8.923.777 5.137 2.941 3.148 6.451a4.5 4.5 0 0 1 .26-.007 4.92 4.92 0 0 1 2.585.737A8.316 8.316 0 0 1 12.688 3.6 4.944 4.944 0 0 1 13.723.834 11.008 11.008 0 0 0 12.92.8zm9.226 4.994a4.915 4.915 0 0 1-1.918 2.246 8.36 8.36 0 0 1-.273 8.303 4.89 4.89 0 0 1 1.632 2.54 11.156 11.156 0 0 0 .559-13.089zM3.41 7.932A3.41 3.41 0 0 0 0 11.342a3.41 3.41 0 0 0 3.41 3.409 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zm2.027 7.866a4.908 4.908 0 0 1-2.915.358 11.1 11.1 0 0 0 7.991 6.698 11.234 11.234 0 0 0 2.422.249 4.879 4.879 0 0 1-.999-2.85 8.484 8.484 0 0 1-.836-.136 8.304 8.304 0 0 1-5.663-4.32zm11.405.928a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41z"/></symbol>
+  <symbol id="os-debian" viewBox="0 0 24 24"><path fill="currentColor" d="M13.88 12.685c-.4 0 .08.2.601.28.14-.1.27-.22.39-.33a3.001 3.001 0 01-.99.05m2.14-.53c.23-.33.4-.69.47-1.06-.06.27-.2.5-.33.73-.75.47-.07-.27 0-.56-.8 1.01-.11.6-.14.89m.781-2.05c.05-.721-.14-.501-.2-.221.07.04.13.5.2.22M12.38.31c.2.04.45.07.42.12.23-.05.28-.1-.43-.12m.43.12l-.15.03.14-.01V.43m6.633 9.944c.02.64-.2.95-.38 1.5l-.35.181c-.28.54.03.35-.17.78-.44.39-1.34 1.22-1.62 1.301-.201 0 .14-.25.19-.34-.591.4-.481.6-1.371.85l-.03-.06c-2.221 1.04-5.303-1.02-5.253-3.842-.03.17-.07.13-.12.2a3.551 3.552 0 012.001-3.501 3.361 3.362 0 013.732.48 3.341 3.342 0 00-2.721-1.3c-1.18.01-2.281.76-2.651 1.57-.6.38-.67 1.47-.93 1.661-.361 2.601.66 3.722 2.38 5.042.27.19.08.21.12.35a4.702 4.702 0 01-1.53-1.16c.23.33.47.66.8.91-.55-.18-1.27-1.3-1.48-1.35.93 1.66 3.78 2.921 5.261 2.3a6.203 6.203 0 01-2.33-.28c-.33-.16-.77-.51-.7-.57a5.802 5.803 0 005.902-.84c.44-.35.93-.94 1.07-.95-.2.32.04.16-.12.44.44-.72-.2-.3.46-1.24l.24.33c-.09-.6.74-1.321.66-2.262.19-.3.2.3 0 .97.29-.74.08-.85.15-1.46.08.2.18.42.23.63-.18-.7.2-1.2.28-1.6-.09-.05-.28.3-.32-.53 0-.37.1-.2.14-.28-.08-.05-.26-.32-.38-.861.08-.13.22.33.34.34-.08-.42-.2-.75-.2-1.08-.34-.68-.12.1-.4-.3-.34-1.091.3-.25.34-.74.54.77.84 1.96.981 2.46-.1-.6-.28-1.2-.49-1.76.16.07-.26-1.241.21-.37A7.823 7.824 0 0017.702 1.6c.18.17.42.39.33.42-.75-.45-.62-.48-.73-.67-.61-.25-.65.02-1.06 0C15.082.73 14.862.8 13.8.4l.05.23c-.77-.25-.9.1-1.73 0-.05-.04.27-.14.53-.18-.741.1-.701-.14-1.431.03.17-.13.36-.21.55-.32-.6.04-1.44.35-1.18.07C9.6.68 7.847 1.3 6.867 2.22L6.838 2c-.45.54-1.96 1.611-2.08 2.311l-.131.03c-.23.4-.38.85-.57 1.261-.3.52-.45.2-.4.28-.6 1.22-.9 2.251-1.16 3.102.18.27 0 1.65.07 2.76-.3 5.463 3.84 10.776 8.363 12.006.67.23 1.65.23 2.49.25-.99-.28-1.12-.15-2.08-.49-.7-.32-.85-.7-1.34-1.13l.2.35c-.971-.34-.57-.42-1.361-.67l.21-.27c-.31-.03-.83-.53-.97-.81l-.34.01c-.41-.501-.63-.871-.61-1.161l-.111.2c-.13-.21-1.52-1.901-.8-1.511-.13-.12-.31-.2-.5-.55l.14-.17c-.35-.44-.64-1.02-.62-1.2.2.24.32.3.45.33-.88-2.172-.93-.12-1.601-2.202l.15-.02c-.1-.16-.18-.34-.26-.51l.06-.6c-.63-.74-.18-3.102-.09-4.402.07-.54.53-1.1.88-1.981l-.21-.04c.4-.71 2.341-2.872 3.241-2.761.43-.55-.09 0-.18-.14.96-.991 1.26-.7 1.901-.88.7-.401-.6.16-.27-.151 1.2-.3.85-.7 2.421-.85.16.1-.39.14-.52.26 1-.49 3.151-.37 4.562.27 1.63.77 3.461 3.011 3.531 5.132l.08.02c-.04.85.13 1.821-.17 2.711l.2-.42"/></symbol>
+  <symbol id="os-alpine" viewBox="0 0 24 24"><path fill="currentColor" d="M5.998 1.607L0 12l5.998 10.393h12.004L24 12 18.002 1.607H5.998zM9.965 7.12L12.66 9.9l1.598 1.595.002-.002 2.41 2.363c-.2.14-.386.252-.563.344a3.756 3.756 0 01-.496.217 2.702 2.702 0 01-.425.111c-.131.023-.25.034-.358.034-.13 0-.242-.014-.338-.034a1.317 1.317 0 01-.24-.072.95.95 0 01-.2-.113l-1.062-1.092-3.039-3.041-1.1 1.053-3.07 3.072a.974.974 0 01-.2.111 1.274 1.274 0 01-.237.073c-.096.02-.209.033-.338.033-.108 0-.227-.009-.358-.031a2.7 2.7 0 01-.425-.114 3.748 3.748 0 01-.496-.217 5.228 5.228 0 01-.563-.343l6.803-6.727zm4.72.785l4.579 4.598 1.382 1.353a5.24 5.24 0 01-.564.344 3.73 3.73 0 01-.494.217 2.697 2.697 0 01-.426.111c-.13.023-.251.034-.36.034-.129 0-.241-.014-.337-.034a1.285 1.285 0 01-.385-.146c-.033-.02-.05-.036-.053-.04l-1.232-1.218-2.111-2.111-.334.334L12.79 9.8l1.896-1.897zm-5.966 4.12v2.529a2.128 2.128 0 01-.356-.035 2.765 2.765 0 01-.422-.116 3.708 3.708 0 01-.488-.214 5.217 5.217 0 01-.555-.34l1.82-1.825Z"/></symbol>
+  <symbol id="os-rocky" viewBox="0 0 24 24"><path fill="currentColor" d="M23.332 15.957c.433-1.239.668-2.57.668-3.957 0-6.627-5.373-12-12-12S0 5.373 0 12c0 3.28 1.315 6.251 3.447 8.417L15.62 8.245l3.005 3.005zm-2.192 3.819l-5.52-5.52L6.975 22.9c1.528.706 3.23 1.1 5.025 1.1 3.661 0 6.94-1.64 9.14-4.224z"/></symbol>
+  <symbol id="os-arch" viewBox="0 0 24 24"><path fill="currentColor" d="M11.39.605C10.376 3.092 9.764 4.72 8.635 7.132c.693.734 1.543 1.589 2.923 2.554-1.484-.61-2.496-1.224-3.252-1.86C6.86 10.842 4.596 15.138 0 23.395c3.612-2.085 6.412-3.37 9.021-3.862a6.61 6.61 0 01-.171-1.547l.003-.115c.058-2.315 1.261-4.095 2.687-3.973 1.426.12 2.534 2.096 2.478 4.409a6.52 6.52 0 01-.146 1.243c2.58.505 5.352 1.787 8.914 3.844-.702-1.293-1.33-2.459-1.929-3.57-.943-.73-1.926-1.682-3.933-2.713 1.38.359 2.367.772 3.137 1.234-6.09-11.334-6.582-12.84-8.67-17.74z"/></symbol>
+  <symbol id="os-centos" viewBox="0 0 24 24"><path fill="currentColor" d="M12.076.066L8.883 3.28H3.348v5.434L0 12.01l3.349 3.298v5.39h5.374l3.285 3.236 3.285-3.236h5.43v-5.374L24 12.026l-3.232-3.252V3.321H15.31zm0 .749l2.49 2.506h-1.69v6.441l-.8.805-.81-.815V3.28H9.627zm-8.2 2.991h4.483L6.485 5.692l4.253 4.279v.654H9.94L5.674 6.423l-1.798 1.77zm5.227 0h1.635v5.415l-3.509-3.53zm4.302.043h1.687l1.83 1.842-3.517 3.539zm2.431 0h4.404v4.394l-1.83-1.842-4.241 4.267h-.764v-.69l4.261-4.287zm2.574 3.3l1.83 1.843v1.676h-5.327zm-12.735.013l3.515 3.462H3.876v-1.69zM3.348 9.454v1.697h6.377l.871.858-.782.77H3.35v1.786L.753 12.01zm17.42.068l2.488 2.503-2.533 2.55v-1.796h-6.41l-.75-.754.825-.83h6.38zm-9.502.978l.81.815.186-.188.614-.618v.686h.768l-.825.83.75.754h-.719v.808l-.842-.83-.741.73v-.707h-.7l.781-.77-.188-.186-.682-.672h.788zm-7.39 2.807h5.402l-3.603 3.55-1.798-1.772zm6.154 0h.708v.7l-4.404 4.338 1.852 1.824h-4.31v-4.342l1.798 1.77zm3.348 0h.715l4.317 4.343.186-.187 1.599-1.61v4.316h-4.366l1.853-1.825-.188-.185-4.116-4.054zm1.46 0h5.357v1.798l-1.785 1.796zm-2.83.191l.842.829v6.37h1.691l-2.532 2.495-2.533-2.495h1.79V14.23zm-1.27 1.251v5.42H8.939l-1.852-1.823zm2.64.097l3.552 3.499-1.853 1.825h-1.7z"/></symbol>
+  <symbol id="os-redhat" viewBox="0 0 24 24"><path fill="currentColor" d="M16.009 13.386c1.577 0 3.86-.326 3.86-2.202a1.765 1.765 0 0 0-.04-.431l-.94-4.08c-.216-.898-.406-1.305-1.982-2.093-1.223-.625-3.888-1.658-4.676-1.658-.733 0-.947.946-1.822.946-.842 0-1.467-.706-2.255-.706-.757 0-1.25.515-1.63 1.576 0 0-1.06 2.99-1.197 3.424a.81.81 0 0 0-.028.245c0 1.162 4.577 4.974 10.71 4.974m4.101-1.435c.218 1.032.218 1.14.218 1.277 0 1.765-1.984 2.745-4.593 2.745-5.895.004-11.06-3.451-11.06-5.734a2.326 2.326 0 0 1 .19-.925C2.746 9.415 0 9.794 0 12.217c0 3.969 9.405 8.861 16.851 8.861 5.71 0 7.149-2.582 7.149-4.62 0-1.605-1.387-3.425-3.887-4.512"/></symbol>
+  <symbol id="os-macos" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+  <symbol id="os-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/></symbol>
+</svg>
+
+<!-- ==========================================================================
+     吸顶总控条（2×2 主题实时切换）
+     ========================================================================== -->
+<header class="board-topbar">
+  <div class="board-topbar-inner">
+    <div class="brand-lockup">
+      <div class="brand-mark"><svg viewBox="0 0 512 512" width="34" height="34"><use href="#i-logo"/></svg></div>
+      <div>
+        <div class="brand-title">WinSSH Pro App · 主机管理面板 <span class="brand-tag">V3 VISUAL PROPOSAL</span></div>
+        <div class="brand-sub">精密主机工作台 · 2×2 双外观 × 双体系（经典极简 / 液态玻璃）· 双端同源</div>
+      </div>
+    </div>
+
+    <nav class="board-nav">
+      <a href="#live-demo">交互原型</a>
+      <a href="#compare">V2 → V3 对照</a>
+      <a href="#states">视图与手势</a>
+      <a href="#sheets">浮层与空态</a>
+      <a href="#tablet">平板双栏</a>
+      <a href="#spec">视觉规范</a>
+    </nav>
+
+    <div class="ctrl-cluster">
+      <div class="seg-switch" role="group" aria-label="外观模式">
+        <button data-set-app="dark" aria-pressed="true"><svg class="ic xs"><use href="#i-moon"/></svg>深色</button>
+        <button data-set-app="light" aria-pressed="false"><svg class="ic xs"><use href="#i-sun"/></svg>浅色</button>
+      </div>
+      <div class="seg-switch" role="group" aria-label="视觉体系">
+        <button data-set-style="classic" aria-pressed="true">经典极简</button>
+        <button data-set-style="glass" aria-pressed="false"><svg class="ic xs"><use href="#i-sparkles"/></svg>液态玻璃</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ==========================================================================
+     SECTION 01 · 可交互 V3 旗舰原型（真实搜索 / 分组快切 / 列表↔网格 / 长按浮层）
+     ========================================================================== -->
+<section id="live-demo" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">01 / INTERACTIVE V3 PROTOTYPE</div>
+      <h2>精密主机工作台 · 可交互原型体验</h2>
+      <p>将原先 5 层顶栏压缩为 2 层紧凑指令栏（释放 <b>+115px</b> 首屏列表空间），引入真实 OS 发行版徽标、一体化可折叠机架分组卡、活跃会话终端尾输出微卡直跳、行内 #标签 与 列表↔双列网格 视图切换。</p>
+    </div>
+    <span class="sec-badge">可直接点击体验 · 支持右上角 2×2 材质实时切换</span>
+  </div>
+
+  <div class="hero-stage">
+    <!-- 可交互旗舰手机 -->
+    <div class="phone">
+      <div class="screen app-surface" id="liveScreen">
+        <div class="statusbar">
+          <span>9:41</span>
+          <div class="island"></div>
+          <div class="sb-right">
+            <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+            <svg class="ic xs"><use href="#i-wifi"/></svg>
+            <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+          </div>
+        </div>
+
+        <!-- Tier 1: 指令页头 -->
+        <div class="v3-header">
+          <div class="v3-title-group">
+            <div class="v3-h1">主机</div>
+            <button class="v3-live-pill" id="liveHeaderPill" title="查看运行中会话">
+              <span class="pulse-dot"></span>
+              <span id="liveHeaderPillText">2 在线</span>
+              <svg class="ic xxs"><use href="#i-arrow-ur"/></svg>
+            </button>
+          </div>
+          <div class="v3-actions">
+            <button class="v3-icon-btn glass-ctrl" id="viewModeBtn" title="切换列表 / 双列网格">
+              <svg class="ic sm" id="viewModeIcon"><use href="#i-grid"/></svg>
+            </button>
+            <button class="v3-icon-btn glass-ctrl" id="liveNewGroupBtn" title="新建分组">
+              <svg class="ic sm"><use href="#i-folder-plus"/></svg>
+            </button>
+            <button class="v3-icon-btn primary" id="liveNewHostBtn" title="添加主机">
+              <svg class="ic md"><use href="#i-plus"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tier 2: 统一搜索井 + 范围/分组快切轨 -->
+        <div class="v3-search-wrap">
+          <div class="v3-search">
+            <svg class="ic sm"><use href="#i-search"/></svg>
+            <input type="text" id="liveSearchInput" placeholder="搜索主机、IP、分组或 #标签…" autocomplete="off">
+            <button class="v3-search-clear" id="liveSearchClear" aria-label="清空搜索"><svg class="ic xxs"><use href="#i-x"/></svg></button>
+            <span class="v3-kbd-hint" id="liveSearchTagHint">#tag</span>
+          </div>
+        </div>
+
+        <div class="v3-scope-rail" id="liveScopeRail">
+          <!-- JS 动态渲染 -->
+        </div>
+
+        <!-- 主内容滚区（活跃微卡 + 机架分组 / 网格卡片） -->
+        <div class="flex1 scroll-y" id="liveHostScroll">
+          <div id="liveSessionsStripMount"></div>
+          <div id="liveHostsMount"></div>
+        </div>
+
+        <!-- 模拟 Toast 反馈 -->
+        <div class="phone-toast" id="liveToast">
+          <span class="pulse-dot"></span>
+          <span id="liveToastText">已连接至 prod-web-01</span>
+        </div>
+
+        <!-- 模拟长按浮层菜单（交互触发） -->
+        <div class="scrim-layer" id="liveCtxOverlay" style="display:none;padding-top:164px;align-items:stretch">
+          <div class="lifted-host-card" id="liveLiftedCard"></div>
+          <div style="padding:10px 16px 0">
+            <div class="ctx-menu" id="liveCtxMenu">
+              <div class="ctx-item" data-ctx="ssh"><svg class="ic sm" style="color:var(--teal)"><use href="#i-terminal"/></svg>打开 SSH 终端</div>
+              <div class="ctx-item" data-ctx="sftp"><svg class="ic sm" style="color:var(--coral)"><use href="#i-folder"/></svg>仅打开 SFTP 文件</div>
+              <div class="ctx-div"></div>
+              <div class="ctx-item" data-ctx="move"><svg class="ic sm" style="color:var(--amber)"><use href="#i-folder-move"/></svg>移动至其他分组…</div>
+              <div class="ctx-item" data-ctx="edit"><svg class="ic sm" style="color:var(--sky)"><use href="#i-edit"/></svg>编辑主机配置</div>
+              <div class="ctx-item" data-ctx="dup"><svg class="ic sm" style="color:var(--muted)"><use href="#i-copy"/></svg>复制配置</div>
+              <div class="ctx-div"></div>
+              <div class="ctx-item danger" data-ctx="del"><svg class="ic sm"><use href="#i-trash"/></svg>删除主机</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部悬浮圆角 Dock -->
+        <div class="dock-wrap">
+          <div class="dock-pill">
+            <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+            <button class="dock-tab" id="liveDockSessions"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="tab-cnt" id="liveDockBadge">2</span></button>
+            <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+          </div>
+        </div>
+        <div class="home-bar"></div>
+      </div>
+    </div>
+
+    <!-- 右侧：设计决策拆解 & 场景模拟器 -->
+    <div class="inspector-panel">
+      <div class="sim-box">
+        <div class="sim-box-title">
+          快捷场景模拟
+          <span>点击即时作用于左侧原型</span>
+        </div>
+        <div class="sim-btns">
+          <button class="sim-btn" id="simToggleView"><svg class="ic sm"><use href="#i-grid"/></svg>切换：列表 ↔ 双列网格</button>
+          <button class="sim-btn" id="simToggleActive"><svg class="ic sm"><use href="#i-terminal"/></svg>切换：2 活跃 ↔ 0 活跃</button>
+          <button class="sim-btn" id="simSearchProd"><svg class="ic sm"><use href="#i-search"/></svg>快捷搜索 #prod</button>
+          <button class="sim-btn" id="simOpenCtx"><svg class="ic sm"><use href="#i-more"/></svg>触发主机长按菜单</button>
+          <button class="sim-btn" id="simCollapseAll"><svg class="ic sm"><use href="#i-folder"/></svg>折叠 / 展开全部分组</button>
+        </div>
+      </div>
+
+      <div class="pillar-grid">
+        <div class="pillar-card">
+          <div class="pillar-num">01 · SPATIAL BUDGET</div>
+          <h3>顶栏五层合一，多看 2 台主机</h3>
+          <p>移除冗长的 52px 渐变提示横幅与重复数字胶囊：活跃状态并入标题旁交互胶囊，筛选轨融合「状态 + 分组快跳」，首屏净增 115px 可视列表高度。</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-num">02 · LIVE COMMAND STRIP</div>
+          <h3>活跃会话直跳微卡（含尾输出）</h3>
+          <p>有后台会话时在列表顶部出现 2 列紧凑微卡，直接展示主机名、延迟与 1 行真实终端尾输出，点一下直达目标终端；无活跃会话时零占位彻底隐去。</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-num">03 · RACK ENCLOSURE</div>
+          <h3>一体化可折叠「机架」分组卡</h3>
+          <p>分组头与主机行整合为完整容器（机架围框）：展开态自成模块化分区；折叠后无缝收拢为 44px 摘要条，右侧自动预览组内 OS 微图标与活跃数。</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-num">04 · OS &amp; TELEMETRY</div>
+          <h3>真实 OS 徽标 + 符号化认证 + #标签</h3>
+          <p>复用仓库既有 <code>assets/icons/os/*.svg</code> 与 <code>hosts.tags</code> 字段：一眼区分 Ubuntu / Debian / Alpine / Rocky，密钥/密码改用极简图标释放 32px 地址宽度，非 22 端口蓝青高亮。</p>
+        </div>
+        <div class="pillar-card wide">
+          <div class="pillar-num">05 · DUAL-STYLE CRAFT（经典极简 × 液态玻璃 2×2 真正差异化）</div>
+          <h3>经典黑曜 / 陶瓷强调精密描边，液态玻璃贯彻 iOS 26/27 无描边同心超椭圆</h3>
+          <p>切换顶部「液态玻璃」可实时对比：主机机架卡由 16px 1px 精密描边转为 22px 连续无描边实色超椭圆（杜绝玻璃叠玻璃），搜索栏、页头按钮、浮层菜单与悬浮 Dock 呈现真实磨砂折射高光与环境光晕；iOS 与 Android 维持 100% 跨端同源。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     SECTION 02 · V2 现状 vs V3 重设计 并排直觉对照
+     ========================================================================== -->
+<section id="compare" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">02 / BEFORE &amp; AFTER COMPARISON</div>
+      <h2>V2 现状 vs V3 重设计 · 同屏直观对照</h2>
+      <p>同样 390×820 视口、同样 14 台主机与 2 个活跃会话——右侧 V3 彻底消除视觉冗余与同质化方标，让信息层次、可扫读性与操作密度全面跃升。</p>
+    </div>
+    <span class="sec-badge">同尺寸同数据 · 2×2 主题同步联动</span>
+  </div>
+
+  <div class="compare-grid">
+    <!-- 左：V2 现状 -->
+    <div class="compare-col">
+      <div class="compare-banner">
+        <div>
+          <b>V2 现状（当前实现）</b>
+          <small>5 层顶栏堆叠 + 统一蓝方标 + 文本横幅</small>
+        </div>
+        <span class="metric-tag old">顶栏 ~230px</span>
+      </div>
+
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="v2-chrome-ruler" title="V2 顶栏与过渡层占位"></div>
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v2-head">
+            <div class="v2-h1">主机 <span class="v2-cnt">14</span></div>
+            <div style="display:flex;gap:6px">
+              <div class="v3-icon-btn"><svg class="ic sm"><use href="#i-folder-plus"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v2-search"><svg class="ic sm"><use href="#i-search"/></svg>搜索名称 / 地址 / 用户 / 分组…</div>
+          <div class="v2-chips">
+            <span class="v3-chip on">全部 14</span>
+            <span class="v3-chip"><span class="dot" style="background:var(--magenta)"></span>活跃 2</span>
+            <span class="v3-chip">SSH 11</span>
+            <span class="v3-chip">桌面端 3</span>
+          </div>
+          <div class="v2-banner">
+            <span class="pulse-dot"></span>
+            <span style="flex:1">2 个 SSH 会话正在后台运行</span>
+            <span class="mono" style="font-size:11px;color:var(--teal)">切回 →</span>
+          </div>
+          <div class="flex1 scroll-y" style="padding-bottom:90px">
+            <div class="v2-grp-hdr">
+              <svg class="ic xs" style="color:var(--muted)"><use href="#i-chevron-down"/></svg>
+              <svg class="ic sm" style="color:var(--coral)"><use href="#i-folder"/></svg>
+              <span>生产环境</span>
+              <span class="rack-cnt">4</span>
+              <svg class="ic xs" style="margin-left:auto;color:var(--muted)"><use href="#i-more"/></svg>
+            </div>
+            <div class="v2-card-group">
+              <div class="v2-row">
+                <div class="v2-proto live"><svg class="ic sm"><use href="#i-terminal"/></svg><span class="v2-live-pin"></span></div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">prod-web-01</span><span class="v3-badge live">活跃</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8:22 · 2 分钟前</span><span class="v2-auth-pill">私钥</span></div>
+                </div>
+                <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              </div>
+              <div class="v2-row">
+                <div class="v2-proto live"><svg class="ic sm"><use href="#i-terminal"/></svg><span class="v2-live-pin"></span></div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">staging-db</span><span class="v3-badge live">活跃</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">deploy@stg.winssh.io:22 · 5 分…</span><span class="v2-auth-pill">密码</span></div>
+                </div>
+                <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              </div>
+              <div class="v2-row">
+                <div class="v2-proto"><svg class="ic sm"><use href="#i-terminal"/></svg></div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">edge-hk-gateway</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">ops@47.242.19.88:2222 · 1 小时…</span><span class="v2-auth-pill">私钥</span></div>
+                </div>
+                <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              </div>
+              <div class="v2-row" style="opacity:.65">
+                <div class="v2-proto desk">S3</div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">aliyun-oss-prod</span><span class="v3-badge desk">桌面端专用</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">oss-cn-hangzhou.aliyuncs.com</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="v2-grp-hdr">
+              <svg class="ic xs" style="color:var(--muted)"><use href="#i-chevron-down"/></svg>
+              <svg class="ic sm" style="color:var(--coral)"><use href="#i-folder"/></svg>
+              <span>开发测试</span>
+              <span class="rack-cnt">5</span>
+            </div>
+            <div class="v2-card-group">
+              <div class="v2-row">
+                <div class="v2-proto"><svg class="ic sm"><use href="#i-terminal"/></svg></div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">dev-k8s-master</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">ubuntu@192.168.10.12:22</span><span class="v2-auth-pill">私钥</span></div>
+                </div>
+                <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              </div>
+            </div>
+          </div>
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="tab-cnt">2</span></button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+
+      <div class="delta-notes">
+        <div class="delta-pill neg"><span class="mark">!</span>5 层头部结构占用近 1/3 屏高，首屏主机暴露少</div>
+        <div class="delta-pill neg"><span class="mark">!</span>横幅 / 筛选片 / 洋红点 / 蓝绿标 4 处重复提示活跃</div>
+        <div class="delta-pill neg"><span class="mark">!</span>所有 SSH 同质蓝方标，OS 与 #标签 信息完全缺失</div>
+        <div class="delta-pill neg"><span class="mark">!</span>「私钥」文字块与相对时间挤占 IP 地址导致截断</div>
+      </div>
+    </div>
+
+    <!-- 右：V3 重设计 -->
+    <div class="compare-col">
+      <div class="compare-banner v3">
+        <div>
+          <b>V3 重设计（精密主机工作台）</b>
+          <small>2 层指令栏 + 会话微卡 + 机架分组 + OS 徽标</small>
+        </div>
+        <span class="metric-tag new">顶栏 ~114px · +115px</span>
+      </div>
+
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="v3-chrome-ruler" title="V3 紧凑顶栏占位"></div>
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header">
+            <div class="v3-title-group">
+              <div class="v3-h1">主机</div>
+              <div class="v3-live-pill"><span class="pulse-dot"></span>2 在线<svg class="ic xxs"><use href="#i-arrow-ur"/></svg></div>
+            </div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-grid"/></svg></div>
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-folder-plus"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-search-wrap">
+            <div class="v3-search">
+              <svg class="ic sm"><use href="#i-search"/></svg>
+              <span style="flex:1;font-size:13px;color:var(--faint)">搜索主机、IP、分组或 #标签…</span>
+              <span class="v3-kbd-hint">#tag</span>
+            </div>
+          </div>
+          <div class="v3-scope-rail">
+            <span class="v3-chip on">全部 <span class="cnt">14</span></span>
+            <span class="v3-chip"><span class="dot" style="background:var(--teal)"></span>在线 <span class="cnt">2</span></span>
+            <span class="v3-scope-sep"></span>
+            <span class="v3-chip">生产环境 <span class="cnt">4</span></span>
+            <span class="v3-chip">开发测试 <span class="cnt">5</span></span>
+            <span class="v3-chip">边缘 <span class="cnt">5</span></span>
+          </div>
+
+          <div class="flex1 scroll-y">
+            <!-- 紧凑运行中直跳微卡 -->
+            <div class="live-strip-wrap">
+              <div class="live-strip-head">
+                <div class="live-strip-label"><span class="pulse-dot"></span>运行中会话</div>
+                <span class="live-strip-all">全部会话 →</span>
+              </div>
+              <div class="live-strip">
+                <div class="live-mini-card">
+                  <div class="live-mini-top">
+                    <div class="live-mini-name"><span>prod-web-01</span></div>
+                    <span class="live-mini-ms">12ms</span>
+                  </div>
+                  <div class="live-mini-tail"><b>$</b> nginx: active (running)</div>
+                </div>
+                <div class="live-mini-card">
+                  <div class="live-mini-top">
+                    <div class="live-mini-name"><span>staging-db</span></div>
+                    <span class="live-mini-ms">28ms</span>
+                  </div>
+                  <div class="live-mini-tail"><b>$</b> psql 16.4 · 0 locks</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 机架分组卡片 -->
+            <div class="rack-list">
+              <div class="rack-card">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">生产环境</span>
+                  <span class="rack-cnt">4</span>
+                  <span class="rack-live-tag">2 在线</span>
+                  <button class="rack-more"><svg class="ic xs"><use href="#i-more"/></svg></button>
+                </div>
+                <div class="rack-body">
+                  <div class="v3-host-row live">
+                    <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">prod-web-01</span><span class="v3-badge live">12ms</span><span class="v3-badge tag">prod</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8</span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">2m</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                  <div class="v3-host-row live">
+                    <div class="os-tile debian live"><svg><use href="#os-debian"/></svg><span class="os-live-badge"></span></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">staging-db</span><span class="v3-badge live">28ms</span><span class="v3-badge tag">pg</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">deploy@stg.winssh.io</span><span class="v3-auth-ic"><svg class="ic xxs"><use href="#i-lock"/></svg></span><span class="v3-recency">5m</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                  <div class="v3-host-row">
+                    <div class="os-tile alpine"><svg><use href="#os-alpine"/></svg></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">edge-hk-gateway</span><span class="v3-badge tag">hk</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">ops@47.242.19.88<span class="port-custom">:2222</span></span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">1h</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                  <div class="v3-host-row desktop-only">
+                    <div class="os-tile desktop">S3</div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">aliyun-oss-prod</span><span class="v3-badge desk">仅桌面端</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">oss-cn-hangzhou.aliyuncs.com</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rack-card collapsed">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">开发测试</span>
+                  <span class="rack-cnt">5</span>
+                  <div class="rack-collapsed-dots">
+                    <span class="mini-os-dot" style="background:var(--os-rocky-bg);color:var(--os-rocky)"><svg><use href="#os-rocky"/></svg></span>
+                    <span class="mini-os-dot" style="background:var(--os-arch-bg);color:var(--os-arch)"><svg><use href="#os-arch"/></svg></span>
+                    <span class="mini-os-dot" style="background:var(--os-ubuntu-bg);color:var(--os-ubuntu)"><svg><use href="#os-ubuntu"/></svg></span>
+                  </div>
+                  <button class="rack-more"><svg class="ic xs"><use href="#i-more"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="tab-cnt">2</span></button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+
+      <div class="delta-notes">
+        <div class="delta-pill pos"><span class="mark">✓</span>顶栏压缩至 114px，同屏清晰展示更多分组与主机</div>
+        <div class="delta-pill pos"><span class="mark">✓</span>活跃微卡内嵌终端尾输出，1 次点按直达具体会话</div>
+        <div class="delta-pill pos"><span class="mark">✓</span>真实 OS 徽标 + #标签 + 左侧青绿光轨，一秒扫读</div>
+        <div class="delta-pill pos"><span class="mark">✓</span>默认 22 端口自动省略，非标端口高亮、图标化认证</div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ==========================================================================
+     SECTION 03 · 核心视图形态、手势交互与 Android 同源对照
+     ========================================================================== -->
+<section id="states" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">03 / VIEW MODES, GESTURES &amp; ANDROID PARITY</div>
+      <h2>多视图形态、快捷手势与双端同源</h2>
+      <p>覆盖高频使用场景：双列卡片网格（大屏/高频主机速连）、单行左滑快捷操作、#标签 实时检索高亮，以及 Android 挖孔屏 100% 同源渲染对照。</p>
+    </div>
+    <span class="sec-badge">3 屏 · 视图 / 手势 / Android 对照</span>
+  </div>
+
+  <div class="shots-grid">
+    <!-- 3.1 双列卡片网格态 -->
+    <figure class="shot">
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header">
+            <div class="v3-title-group">
+              <div class="v3-h1">主机</div>
+              <div class="v3-live-pill"><span class="pulse-dot"></span>2 在线<svg class="ic xxs"><use href="#i-arrow-ur"/></svg></div>
+            </div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn active"><svg class="ic sm"><use href="#i-list"/></svg></div>
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-folder-plus"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-search-wrap">
+            <div class="v3-search">
+              <svg class="ic sm"><use href="#i-search"/></svg>
+              <span style="flex:1;font-size:13px;color:var(--faint)">搜索主机、IP、分组或 #标签…</span>
+              <span class="v3-kbd-hint">#tag</span>
+            </div>
+          </div>
+          <div class="v3-scope-rail">
+            <span class="v3-chip on">全部 <span class="cnt">14</span></span>
+            <span class="v3-chip"><span class="dot" style="background:var(--teal)"></span>在线 <span class="cnt">2</span></span>
+            <span class="v3-scope-sep"></span>
+            <span class="v3-chip">生产环境 <span class="cnt">4</span></span>
+            <span class="v3-chip">开发测试 <span class="cnt">5</span></span>
+          </div>
+
+          <div class="flex1 scroll-y">
+            <div class="fleet-grid-wrap">
+              <div>
+                <div class="fleet-sec-head">
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">生产环境</span>
+                  <span class="rack-cnt">4</span>
+                  <span class="rack-live-tag">2 在线</span>
+                </div>
+                <div class="fleet-grid">
+                  <div class="grid-host-card live">
+                    <div class="grid-card-top">
+                      <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+                      <span class="v3-badge live">12ms</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">prod-web-01</div>
+                      <div class="grid-card-ip">root@10.0.0.8</div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <div class="grid-card-meta">
+                        <span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span>
+                        <span class="v3-badge tag">prod</span>
+                      </div>
+                      <span class="grid-mini-sftp"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</span>
+                    </div>
+                  </div>
+                  <div class="grid-host-card live">
+                    <div class="grid-card-top">
+                      <div class="os-tile debian live"><svg><use href="#os-debian"/></svg><span class="os-live-badge"></span></div>
+                      <span class="v3-badge live">28ms</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">staging-db</div>
+                      <div class="grid-card-ip">deploy@stg.winssh.io</div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <div class="grid-card-meta">
+                        <span class="v3-auth-ic"><svg class="ic xxs"><use href="#i-lock"/></svg></span>
+                        <span class="v3-badge tag">pg</span>
+                      </div>
+                      <span class="grid-mini-sftp"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</span>
+                    </div>
+                  </div>
+                  <div class="grid-host-card">
+                    <div class="grid-card-top">
+                      <div class="os-tile alpine"><svg><use href="#os-alpine"/></svg></div>
+                      <span class="v3-recency">1h</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">edge-hk-gateway</div>
+                      <div class="grid-card-ip">ops@47.242.19.88<span class="port-custom">:2222</span></div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <div class="grid-card-meta">
+                        <span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span>
+                        <span class="v3-badge tag">hk</span>
+                      </div>
+                      <span class="grid-mini-sftp"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</span>
+                    </div>
+                  </div>
+                  <div class="grid-host-card" style="opacity:.78">
+                    <div class="grid-card-top">
+                      <div class="os-tile desktop">S3</div>
+                      <span class="v3-badge desk">桌面端</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">aliyun-oss-prod</div>
+                      <div class="grid-card-ip">oss-cn-hangzhou…</div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <span class="v3-badge tag">oss</span>
+                      <span style="font-size:10px;color:var(--faint)">只读同步</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="fleet-sec-head">
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">开发测试</span>
+                  <span class="rack-cnt">5</span>
+                </div>
+                <div class="fleet-grid">
+                  <div class="grid-host-card">
+                    <div class="grid-card-top">
+                      <div class="os-tile rocky"><svg><use href="#os-rocky"/></svg></div>
+                      <span class="v3-recency">3h</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">dev-k8s-master</div>
+                      <div class="grid-card-ip">ubuntu@192.168.10.12</div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <div class="grid-card-meta">
+                        <span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span>
+                        <span class="v3-badge tag">k8s</span>
+                      </div>
+                      <span class="grid-mini-sftp"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</span>
+                    </div>
+                  </div>
+                  <div class="grid-host-card">
+                    <div class="grid-card-top">
+                      <div class="os-tile arch"><svg><use href="#os-arch"/></svg></div>
+                      <span class="v3-recency">昨天</span>
+                    </div>
+                    <div class="grid-card-mid">
+                      <div class="grid-card-name">gpu-train-02</div>
+                      <div class="grid-card-ip">ml@10.20.4.18<span class="port-custom">:2200</span></div>
+                    </div>
+                    <div class="grid-card-foot">
+                      <div class="grid-card-meta">
+                        <span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span>
+                        <span class="v3-badge tag">gpu</span>
+                      </div>
+                      <span class="grid-mini-sftp"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="tab-cnt">2</span></button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">1</span>
+        <div>
+          <b>双列主机网格（Fleet Grid 视图）</b>
+          <small>一键从列表切换为模块化 2 列卡片：顶部青绿灯带标明在线状态，底栏分离认证/#标签与 SFTP 快捷胶囊，同屏直连效率翻倍。</small>
+        </div>
+      </figcaption>
+    </figure>
+
+    <!-- 3.2 行内左滑快捷操作 + 折叠机架摘要 -->
+    <figure class="shot">
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header">
+            <div class="v3-title-group">
+              <div class="v3-h1">主机</div>
+              <span class="v3-count-pill">14</span>
+            </div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-grid"/></svg></div>
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-folder-plus"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-search-wrap">
+            <div class="v3-search">
+              <svg class="ic sm"><use href="#i-search"/></svg>
+              <span style="flex:1;font-size:13px;color:var(--faint)">搜索主机、IP、分组或 #标签…</span>
+              <span class="v3-kbd-hint">#tag</span>
+            </div>
+          </div>
+          <div class="v3-scope-rail">
+            <span class="v3-chip on">全部 <span class="cnt">14</span></span>
+            <span class="v3-scope-sep"></span>
+            <span class="v3-chip">生产环境 <span class="cnt">4</span></span>
+            <span class="v3-chip">开发测试 <span class="cnt">5</span></span>
+            <span class="v3-chip">边缘与存储 <span class="cnt">5</span></span>
+          </div>
+
+          <div class="flex1 scroll-y">
+            <div class="rack-list">
+              <div class="rack-card">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">生产环境</span>
+                  <span class="rack-cnt">4</span>
+                  <button class="rack-more"><svg class="ic xs"><use href="#i-more"/></svg></button>
+                </div>
+                <div class="rack-body">
+                  <div class="v3-host-row">
+                    <div class="os-tile ubuntu"><svg><use href="#os-ubuntu"/></svg></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">prod-web-01</span><span class="v3-badge tag">prod</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8</span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">12m</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+
+                  <!-- 左滑展开态演示行 -->
+                  <div class="swipe-row-wrap">
+                    <div class="swipe-actions-bg">
+                      <div class="swipe-pill sftp"><svg class="ic xs"><use href="#i-folder"/></svg>SFTP</div>
+                      <div class="swipe-pill edit"><svg class="ic xs"><use href="#i-edit"/></svg>编辑</div>
+                      <div class="swipe-pill del"><svg class="ic xs"><use href="#i-trash"/></svg>删除</div>
+                    </div>
+                    <div class="swipe-fg">
+                      <div class="v3-host-row">
+                        <div class="os-tile alpine"><svg><use href="#os-alpine"/></svg></div>
+                        <div class="v3-h-main">
+                          <div class="v3-h-top"><span class="v3-h-name">edge-hk-gateway</span></div>
+                          <div class="v3-h-sub"><span class="v3-endpoint">ops@47.242.19.88<span class="port-custom">:2222</span></span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="v3-host-row">
+                    <div class="os-tile debian"><svg><use href="#os-debian"/></svg></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">staging-db</span><span class="v3-badge tag">pg</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">deploy@stg.winssh.io</span><span class="v3-auth-ic"><svg class="ic xxs"><use href="#i-lock"/></svg></span><span class="v3-recency">3h</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 折叠态机架卡示例 -->
+              <div class="rack-card collapsed">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">开发测试</span>
+                  <span class="rack-cnt">5</span>
+                  <div class="rack-collapsed-dots">
+                    <span class="mini-os-dot" style="background:var(--os-rocky-bg);color:var(--os-rocky)"><svg><use href="#os-rocky"/></svg></span>
+                    <span class="mini-os-dot" style="background:var(--os-arch-bg);color:var(--os-arch)"><svg><use href="#os-arch"/></svg></span>
+                    <span class="mini-os-dot" style="background:var(--os-ubuntu-bg);color:var(--os-ubuntu)"><svg><use href="#os-ubuntu"/></svg></span>
+                  </div>
+                  <button class="rack-more"><svg class="ic xs"><use href="#i-more"/></svg></button>
+                </div>
+              </div>
+
+              <!-- 桌面端只读协议示例 -->
+              <div class="rack-card">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">对象存储与桌面协议</span>
+                  <span class="rack-cnt">3</span>
+                  <button class="rack-more"><svg class="ic xs"><use href="#i-more"/></svg></button>
+                </div>
+                <div class="rack-body">
+                  <div class="v3-host-row desktop-only">
+                    <div class="os-tile desktop">S3</div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">aliyun-oss-prod</span><span class="v3-badge desk">仅桌面端</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">oss-cn-hangzhou.aliyuncs.com</span></div>
+                    </div>
+                  </div>
+                  <div class="v3-host-row desktop-only">
+                    <div class="os-tile desktop">RDP</div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">win-build-box</span><span class="v3-badge desk">仅桌面端</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">admin@192.168.10.45:3389</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">2</span>
+        <div>
+          <b>左滑快捷操作 + 零活跃自动收起态</b>
+          <small>无后台会话时活跃条彻底隐藏，标题旁静默显示总数胶囊；行内左滑露出圆角胶囊动作（SFTP / 编辑 / 删除），折叠分组保留微型 OS 预览。</small>
+        </div>
+      </figcaption>
+    </figure>
+
+    <!-- 3.3 搜索 #tag 高亮 + Android 跨端同源对照 -->
+    <figure class="shot">
+      <div class="phone android">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="punch-hole"></div>
+            <div class="sb-right">
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic ic-fill" style="width:22px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header">
+            <div class="v3-title-group">
+              <div class="v3-h1">主机</div>
+              <div class="v3-live-pill"><span class="pulse-dot"></span>2 在线<svg class="ic xxs"><use href="#i-arrow-ur"/></svg></div>
+            </div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-grid"/></svg></div>
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-folder-plus"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-search-wrap">
+            <div class="v3-search" style="border-color:var(--primary-ring);box-shadow:0 0 0 3px var(--primary-soft)">
+              <svg class="ic sm" style="color:var(--primary-ink)"><use href="#i-search"/></svg>
+              <span class="mono" style="flex:1;font-size:13px;color:var(--fg);font-weight:550">#prod</span>
+              <span class="v3-search-clear show"><svg class="ic xxs"><use href="#i-x"/></svg></span>
+            </div>
+          </div>
+          <div class="v3-scope-rail">
+            <span class="v3-chip on">命中 <span class="cnt">3</span></span>
+            <span class="v3-chip"><span class="dot" style="background:var(--primary)"></span>标签 #prod</span>
+            <span class="v3-chip">仅 SSH <span class="cnt">2</span></span>
+          </div>
+
+          <div class="flex1 scroll-y">
+            <div class="rack-list">
+              <div class="rack-card">
+                <div class="rack-head">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title">生产环境</span>
+                  <span class="rack-cnt">3</span>
+                  <span class="rack-live-tag">1 在线</span>
+                </div>
+                <div class="rack-body">
+                  <div class="v3-host-row live">
+                    <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name"><mark class="hl">prod</mark>-web-01</span><span class="v3-badge live">12ms</span><span class="v3-badge tag hit">#prod</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8</span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">2m</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                  <div class="v3-host-row">
+                    <div class="os-tile alpine"><svg><use href="#os-alpine"/></svg></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">edge-hk-gateway</span><span class="v3-badge tag hit">#prod</span><span class="v3-badge tag">hk</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">ops@47.242.19.88<span class="port-custom">:2222</span></span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">1h</span></div>
+                    </div>
+                    <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+                  </div>
+                  <div class="v3-host-row desktop-only">
+                    <div class="os-tile desktop">S3</div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name">aliyun-oss-<mark class="hl">prod</mark></span><span class="v3-badge tag hit">#prod</span><span class="v3-badge desk">仅桌面端</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint">oss-cn-hangzhou.aliyuncs.com</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话<span class="tab-cnt">2</span></button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">3</span>
+        <div>
+          <b>#标签 即时搜索高亮 · Android 同源对照</b>
+          <small>支持 <code>#tag</code> / <code>tag:</code> 过滤，自动展开命中分组并高亮匹配词与标签胶囊；Android 端 100% 复用同一套 Impeller 自绘组件与悬浮 Dock。</small>
+        </div>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     SECTION 04 · 长按抬升菜单、分组选择弹层与首次空态
+     ========================================================================== -->
+<section id="sheets" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">04 / CONTEXT MENU, GROUP PICKER &amp; EMPTY ONBOARDING</div>
+      <h2>操作浮层、同心分组弹层与空态引导</h2>
+      <p>长按浮层延续原地抬升机制并补齐「移动至分组」高频操作；分组弹层严格对齐液态玻璃同心 22px 超椭圆规范；空态同时暴露添加与 .wspbak 备份恢复入口。</p>
+    </div>
+    <span class="sec-badge">3 屏 · 弹层与边界态</span>
+  </div>
+
+  <div class="shots-grid">
+    <!-- 4.1 长按原地抬升与上下文菜单 -->
+    <figure class="shot">
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header" style="opacity:.32">
+            <div class="v3-title-group"><div class="v3-h1">主机</div></div>
+            <div class="v3-actions"><div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div></div>
+          </div>
+          <div class="v3-search-wrap" style="opacity:.28">
+            <div class="v3-search"><svg class="ic sm"><use href="#i-search"/></svg><span style="font-size:13px;color:var(--faint)">搜索主机…</span></div>
+          </div>
+
+          <div class="scrim-layer" style="padding-top:156px;align-items:stretch">
+            <div class="lifted-host-card">
+              <div class="v3-host-row live" style="background:var(--card)">
+                <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+                <div class="v3-h-main">
+                  <div class="v3-h-top"><span class="v3-h-name">prod-web-01</span><span class="v3-badge live">12ms</span><span class="v3-badge tag">prod</span></div>
+                  <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8</span><span class="v3-auth-ic key"><svg class="ic xxs"><use href="#i-key"/></svg></span><span class="v3-recency">2m</span></div>
+                </div>
+                <div class="v3-sftp-btn"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              </div>
+            </div>
+            <div style="padding:10px 16px 0">
+              <div class="ctx-menu">
+                <div class="ctx-item"><svg class="ic sm" style="color:var(--teal)"><use href="#i-terminal"/></svg>打开 SSH 终端</div>
+                <div class="ctx-item"><svg class="ic sm" style="color:var(--coral)"><use href="#i-folder"/></svg>仅打开 SFTP 文件</div>
+                <div class="ctx-div"></div>
+                <div class="ctx-item"><svg class="ic sm" style="color:var(--amber)"><use href="#i-folder-move"/></svg>移动至其他分组…</div>
+                <div class="ctx-item"><svg class="ic sm" style="color:var(--sky)"><use href="#i-edit"/></svg>编辑主机配置</div>
+                <div class="ctx-item"><svg class="ic sm" style="color:var(--muted)"><use href="#i-copy"/></svg>复制配置</div>
+                <div class="ctx-div"></div>
+                <div class="ctx-item danger"><svg class="ic sm"><use href="#i-trash"/></svg>删除主机</div>
+              </div>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">1</span>
+        <div>
+          <b>长按原地抬升与语义浮层</b>
+          <small>主行原地浮起着主色光环，下方锚定语义图标浮层；新增「移动至其他分组」让多主机归类无需进编辑页。</small>
+        </div>
+      </figcaption>
+    </figure>
+
+    <!-- 4.2 分组选择与管理弹层 -->
+    <figure class="shot">
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header" style="opacity:.45">
+            <div class="v3-title-group">
+              <div class="v3-h1">主机</div>
+              <div class="v3-live-pill"><span class="pulse-dot"></span>2 在线</div>
+            </div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn glass-ctrl"><svg class="ic sm"><use href="#i-grid"/></svg></div>
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-search-wrap" style="opacity:.42">
+            <div class="v3-search"><svg class="ic sm"><use href="#i-search"/></svg><span style="font-size:13px;color:var(--faint)">搜索主机、IP、分组或 #标签…</span></div>
+          </div>
+          <div class="rack-list" style="opacity:.42;padding-bottom:0">
+            <div class="rack-card">
+              <div class="rack-head">
+                <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                <svg class="ic sm rack-folder"><use href="#i-folder"/></svg>
+                <span class="rack-title">生产环境</span>
+                <span class="rack-cnt">4</span>
+              </div>
+              <div class="rack-body">
+                <div class="v3-host-row live">
+                  <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg></div>
+                  <div class="v3-h-main">
+                    <div class="v3-h-top"><span class="v3-h-name">prod-web-01</span><span class="v3-badge live">12ms</span></div>
+                    <div class="v3-h-sub"><span class="v3-endpoint">root@10.0.0.8</span></div>
+                  </div>
+                </div>
+                <div class="v3-host-row live">
+                  <div class="os-tile debian live"><svg><use href="#os-debian"/></svg></div>
+                  <div class="v3-h-main">
+                    <div class="v3-h-top"><span class="v3-h-name">staging-db</span><span class="v3-badge live">28ms</span></div>
+                    <div class="v3-h-sub"><span class="v3-endpoint">deploy@stg.winssh.io</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="scrim-layer">
+            <div class="modal-sheet">
+              <div class="sheet-handle"></div>
+              <div class="sheet-head">
+                <div class="sheet-title"><svg class="ic md" style="color:var(--coral)"><use href="#i-folder"/></svg>选择分组</div>
+                <div class="sheet-close"><svg class="ic xs"><use href="#i-x"/></svg></div>
+              </div>
+              <div class="sheet-card">
+                <div class="sheet-row selected">
+                  <svg class="ic md" style="color:var(--coral)"><use href="#i-folder"/></svg>
+                  <div class="flex1">
+                    <div class="sheet-row-title">生产环境</div>
+                    <div class="sheet-row-sub">4 台主机 · 2 运行中</div>
+                  </div>
+                  <svg class="ic sm" style="color:var(--primary-ink)"><use href="#i-check"/></svg>
+                </div>
+                <div class="sheet-row">
+                  <svg class="ic md" style="color:var(--coral)"><use href="#i-folder"/></svg>
+                  <div class="flex1">
+                    <div class="sheet-row-title">开发测试</div>
+                    <div class="sheet-row-sub">5 台主机</div>
+                  </div>
+                </div>
+                <div class="sheet-row">
+                  <svg class="ic md" style="color:var(--coral)"><use href="#i-folder"/></svg>
+                  <div class="flex1">
+                    <div class="sheet-row-title">边缘与存储</div>
+                    <div class="sheet-row-sub">5 台主机</div>
+                  </div>
+                </div>
+                <div class="sheet-row">
+                  <svg class="ic md" style="color:var(--muted)"><use href="#i-folder"/></svg>
+                  <div class="flex1">
+                    <div class="sheet-row-title">Default</div>
+                    <div class="sheet-row-sub">暂无主机</div>
+                  </div>
+                </div>
+              </div>
+              <button class="sheet-btn"><svg class="ic sm"><use href="#i-folder-plus"/></svg>新建分组</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">2</span>
+        <div>
+          <b>分组选择弹层（同心超椭圆规范）</b>
+          <small>液态玻璃下外层为 34px 折射磨砂弹层、内层 22px 无描边实色分组卡与 44px 药丸底钮；经典体系对应 16px 细描边实色卡。</small>
+        </div>
+      </figcaption>
+    </figure>
+
+    <!-- 4.3 首次启动空态引导 -->
+    <figure class="shot">
+      <div class="phone">
+        <div class="screen app-surface">
+          <div class="statusbar">
+            <span>9:41</span><div class="island"></div>
+            <div class="sb-right">
+              <svg class="ic ic-fill" style="width:15px;height:11px"><use href="#i-cellular"/></svg>
+              <svg class="ic xs"><use href="#i-wifi"/></svg>
+              <svg class="ic ic-fill" style="width:23px;height:11px"><use href="#i-battery"/></svg>
+            </div>
+          </div>
+          <div class="v3-header">
+            <div class="v3-title-group"><div class="v3-h1">主机</div></div>
+            <div class="v3-actions">
+              <div class="v3-icon-btn primary"><svg class="ic md"><use href="#i-plus"/></svg></div>
+            </div>
+          </div>
+          <div class="v3-empty-wrap">
+            <div class="v3-empty-orb">
+              <svg class="ic" style="width:30px;height:30px"><use href="#i-server"/></svg>
+            </div>
+            <h3>还没有主机</h3>
+            <p>添加第一台 SSH 服务器，或直接从桌面端导出的 <code>.wspbak</code> 加密备份一键同步全部分组与凭据。</p>
+            <div class="v3-empty-ctas">
+              <button class="sheet-btn primary"><svg class="ic sm"><use href="#i-plus"/></svg>添加第一台主机</button>
+              <button class="sheet-btn"><svg class="ic sm"><use href="#i-upload"/></svg>从 .wspbak 备份恢复</button>
+            </div>
+          </div>
+          <div class="dock-wrap">
+            <div class="dock-pill">
+              <button class="dock-tab active"><svg class="ic"><use href="#i-server"/></svg>主机</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-terminal"/></svg>会话</button>
+              <button class="dock-tab"><svg class="ic"><use href="#i-settings"/></svg>设置</button>
+            </div>
+          </div>
+          <div class="home-bar"></div>
+        </div>
+      </div>
+      <figcaption>
+        <span class="step-num">3</span>
+        <div>
+          <b>首次启动空态与桌面端迁移引导</b>
+          <small>无主机时自动隐藏搜索与筛选轨，直接给出「新建」与「从 .wspbak 恢复」双操作路径，大幅缩短桌面老用户的冷启动时间。</small>
+        </div>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+<!-- ==========================================================================
+     SECTION 05 · 平板双栏自适应（可折叠侧栏 + 终端工作态 / 舰队总览欢迎态）
+     ========================================================================== -->
+<section id="tablet" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">05 / TABLET ADAPTIVE SPLIT-VIEW</div>
+      <h2>平板双栏 · iPad &amp; Android 平板同源主机侧栏</h2>
+      <p>左侧复用同一套 V3 机架分组卡片与 OS 徽标，支持点击顶部按钮丝滑折叠至 62px 图标轨（保留活跃主机发光微标）；右侧除终端工作态外，新增「舰队总览欢迎态」替代空白欢迎页。</p>
+    </div>
+    <span class="sec-badge">可交互 · 点击左侧折叠按钮或右侧切换视图</span>
+  </div>
+
+  <div class="tablet-wrap">
+    <div class="tablet-frame">
+      <div class="screen app-surface">
+        <div class="tablet-statusbar">
+          <span>9:41 &nbsp; 周四 12月10日</span>
+          <div class="sb-right">
+            <svg class="ic xs"><use href="#i-wifi"/></svg>
+            <svg class="ic ic-fill" style="width:22px;height:11px"><use href="#i-battery"/></svg>
+          </div>
+        </div>
+
+        <div class="tablet-body">
+          <!-- 左侧 V3 侧栏 -->
+          <aside class="t-sidebar" id="tabletSidebar">
+            <div class="t-side-top">
+              <button class="v3-icon-btn glass-ctrl" id="tabletRailBtn" style="width:32px;height:32px;border-radius:9px" title="收起 / 展开侧栏">
+                <svg class="ic sm"><use href="#i-sidebar"/></svg>
+              </button>
+              <span class="rail-hide" style="font-size:15.5px;font-weight:720;letter-spacing:-0.02em;flex:1">主机</span>
+              <span class="v3-live-pill rail-hide" style="height:22px;font-size:10.5px"><span class="pulse-dot"></span>2</span>
+              <button class="v3-icon-btn primary rail-hide" style="width:28px;height:28px;border-radius:8px" title="添加主机">
+                <svg class="ic sm"><use href="#i-plus"/></svg>
+              </button>
+            </div>
+
+            <div class="rail-hide" style="padding:0 10px 8px">
+              <div class="v3-search" style="height:34px;border-radius:10px">
+                <svg class="ic xs"><use href="#i-search"/></svg>
+                <span style="font-size:12px;color:var(--faint)">搜索主机或 #标签…</span>
+              </div>
+            </div>
+
+            <div class="v3-scope-rail rail-hide" style="padding:0 10px 8px">
+              <span class="v3-chip on" style="height:24px;font-size:11px">全部 <span class="cnt">14</span></span>
+              <span class="v3-chip" style="height:24px;font-size:11px"><span class="dot" style="background:var(--teal)"></span>在线 <span class="cnt">2</span></span>
+              <span class="v3-chip" style="height:24px;font-size:11px">生产 <span class="cnt">4</span></span>
+            </div>
+
+            <!-- 展开态列表 -->
+            <div class="flex1 scroll-y rail-hide" style="padding:0 10px 10px;display:flex;flex-direction:column;gap:9px">
+              <div class="rack-card" style="border-radius:14px">
+                <div class="rack-head" style="height:34px;padding:0 8px 0 10px">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic xs rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title" style="font-size:12px">生产环境</span>
+                  <span class="rack-cnt">4</span>
+                  <span class="rack-live-tag" style="margin-left:auto">2</span>
+                </div>
+                <div class="rack-body">
+                  <div class="v3-host-row live" style="padding:8px 9px 8px 11px;background:var(--primary-soft)">
+                    <div class="os-tile ubuntu live" style="width:30px;height:30px;border-radius:8px"><svg style="width:15px;height:15px"><use href="#os-ubuntu"/></svg><span class="os-live-badge" style="width:8px;height:8px"></span></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name" style="font-size:13px">prod-web-01</span><span class="v3-badge live">12ms</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint" style="font-size:10.5px">root@10.0.0.8</span></div>
+                    </div>
+                  </div>
+                  <div class="v3-host-row live" style="padding:8px 9px 8px 11px">
+                    <div class="os-tile debian live" style="width:30px;height:30px;border-radius:8px"><svg style="width:15px;height:15px"><use href="#os-debian"/></svg><span class="os-live-badge" style="width:8px;height:8px"></span></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name" style="font-size:13px">staging-db</span><span class="v3-badge live">28ms</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint" style="font-size:10.5px">deploy@stg.winssh.io</span></div>
+                    </div>
+                  </div>
+                  <div class="v3-host-row" style="padding:8px 9px 8px 11px">
+                    <div class="os-tile alpine" style="width:30px;height:30px;border-radius:8px"><svg style="width:15px;height:15px"><use href="#os-alpine"/></svg></div>
+                    <div class="v3-h-main">
+                      <div class="v3-h-top"><span class="v3-h-name" style="font-size:13px">edge-hk-gateway</span></div>
+                      <div class="v3-h-sub"><span class="v3-endpoint" style="font-size:10.5px">ops@47.242.19.88<span class="port-custom">:2222</span></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rack-card collapsed" style="border-radius:14px">
+                <div class="rack-head" style="height:38px;padding:0 10px">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic xs rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title" style="font-size:12px">开发测试</span>
+                  <span class="rack-cnt" style="margin-left:auto">5</span>
+                </div>
+              </div>
+              <div class="rack-card collapsed" style="border-radius:14px">
+                <div class="rack-head" style="height:38px;padding:0 10px">
+                  <svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>
+                  <svg class="ic xs rack-folder"><use href="#i-folder"/></svg>
+                  <span class="rack-title" style="font-size:12px">边缘与存储</span>
+                  <span class="rack-cnt" style="margin-left:auto">5</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 收起 Rail 态活跃 OS 轨 -->
+            <div class="flex1 rail-only" style="flex-direction:column;align-items:center;padding-top:10px;gap:10px">
+              <div class="os-tile ubuntu live" style="width:36px;height:36px" title="prod-web-01"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+              <div class="os-tile debian live" style="width:36px;height:36px" title="staging-db"><svg><use href="#os-debian"/></svg><span class="os-live-badge"></span></div>
+              <div class="os-tile alpine" style="width:36px;height:36px" title="edge-hk-gateway"><svg><use href="#os-alpine"/></svg></div>
+            </div>
+
+            <div class="t-side-foot">
+              <button class="t-foot-btn on"><svg class="ic sm"><use href="#i-terminal"/></svg><span class="rail-hide">会话</span><span class="rack-cnt rail-hide" style="margin-left:auto;background:var(--magenta-soft);color:var(--magenta)">2</span></button>
+              <button class="t-foot-btn"><svg class="ic sm"><use href="#i-updown"/></svg><span class="rail-hide">传输队列</span><span class="rack-cnt rail-hide" style="margin-left:auto">1</span></button>
+              <button class="t-foot-btn"><svg class="ic sm"><use href="#i-settings"/></svg><span class="rail-hide">设置</span></button>
+            </div>
+          </aside>
+
+          <!-- 右侧主工作区 -->
+          <div class="t-main">
+            <div class="t-main-bar">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                <span class="pulse-dot"></span>
+                <b style="font-size:14px;letter-spacing:-0.015em" id="tabletPaneTitle">prod-web-01</b>
+                <span class="mono" style="font-size:11px;color:var(--muted)" id="tabletPaneSub">root@10.0.0.8 · Ubuntu 24.04</span>
+              </div>
+              <div class="t-mode-tabs" id="tabletModeSwitch">
+                <button class="on" data-tmode="term">终端会话</button>
+                <button data-tmode="welcome">舰队总览（欢迎态）</button>
+              </div>
+            </div>
+
+            <!-- 终端工作态 -->
+            <div class="t-term-pane" id="tabletTermPane">
+              <div class="c-d">Last login: Thu Dec 10 22:38:14 2026 from 10.0.0.2</div>
+              <div><span class="c-g">root@prod-web-01</span>:<span class="c-b">~</span># systemctl status nginx --no-pager</div>
+              <div><span class="c-g">●</span> nginx.service - A high performance web server and a reverse proxy server</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;Loaded: loaded (/lib/systemd/system/nginx.service; enabled)</div>
+              <div>&nbsp;&nbsp;&nbsp;&nbsp;Active: <span class="c-g">active (running)</span> since Tue 2026-11-24 04:12:09 CST; 2 weeks ago</div>
+              <div>&nbsp;&nbsp;Main PID: 1084 (nginx) · Tasks: 5 · Memory: 14.8M · CPU: 18min 42s</div>
+              <div style="margin-top:8px"><span class="c-g">root@prod-web-01</span>:<span class="c-b">~</span># docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"</div>
+              <div class="c-c">NAMES &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; STATUS &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; PORTS</div>
+              <div>api-gateway &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Up 16 days &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 0.0.0.0:443-&gt;8443/tcp</div>
+              <div>redis-cache &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Up 16 days &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 127.0.0.1:6379-&gt;6379/tcp</div>
+              <div>metrics-agent &nbsp;&nbsp;&nbsp; Up 9 days &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 127.0.0.1:9100-&gt;9100/tcp</div>
+              <div style="margin-top:8px"><span class="c-g">root@prod-web-01</span>:<span class="c-b">~</span># <span style="display:inline-block;width:8px;height:15px;background:#43C1A0;vertical-align:middle"></span></div>
+            </div>
+
+            <!-- 舰队总览欢迎态（替代空白 WelcomePage） -->
+            <div class="t-welcome-pane" id="tabletWelcomePane">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                <div>
+                  <div style="font-size:19px;font-weight:750;letter-spacing:-0.025em">最近连接 · 快速进入</div>
+                  <div style="font-size:12.5px;color:var(--muted);margin-top:2px">14 台主机 · 3 个分组 · 2 个 SSH 会话正在运行</div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="sheet-btn" style="width:auto;height:36px;padding:0 14px;font-size:12.5px"><svg class="ic xs"><use href="#i-folder-plus"/></svg>新建分组</button>
+                  <button class="sheet-btn primary" style="width:auto;height:36px;padding:0 14px;font-size:12.5px"><svg class="ic xs"><use href="#i-plus"/></svg>添加主机</button>
+                </div>
+              </div>
+              <div class="t-welcome-grid">
+                <div class="grid-host-card live" style="padding:14px">
+                  <div class="grid-card-top">
+                    <div class="os-tile ubuntu live"><svg><use href="#os-ubuntu"/></svg><span class="os-live-badge"></span></div>
+                    <span class="v3-badge live">12ms · 运行中</span>
+                  </div>
+                  <div class="grid-card-mid">
+                    <div class="grid-card-name" style="font-size:14.5px">prod-web-01</div>
+                    <div class="grid-card-ip" style="font-size:11.5px">root@10.0.0.8 · 生产环境</div>
+                  </div>
+                  <div class="live-mini-tail"><b>$</b> nginx: active (running)</div>
+                </div>
+                <div class="grid-host-card live" style="padding:14px">
+                  <div class="grid-card-top">
+                    <div class="os-tile debian live"><svg><use href="#os-debian"/></svg><span class="os-live-badge"></span></div>
+                    <span class="v3-badge live">28ms · 运行中</span>
+                  </div>
+                  <div class="grid-card-mid">
+                    <div class="grid-card-name" style="font-size:14.5px">staging-db</div>
+                    <div class="grid-card-ip" style="font-size:11.5px">deploy@stg.winssh.io · 生产环境</div>
+                  </div>
+                  <div class="live-mini-tail"><b>$</b> psql 16.4 · 0 locks</div>
+                </div>
+                <div class="grid-host-card" style="padding:14px">
+                  <div class="grid-card-top">
+                    <div class="os-tile alpine"><svg><use href="#os-alpine"/></svg></div>
+                    <span class="v3-recency">1 小时前</span>
+                  </div>
+                  <div class="grid-card-mid">
+                    <div class="grid-card-name" style="font-size:14.5px">edge-hk-gateway</div>
+                    <div class="grid-card-ip" style="font-size:11.5px">ops@47.242.19.88<span class="port-custom">:2222</span> · 生产环境</div>
+                  </div>
+                </div>
+                <div class="grid-host-card" style="padding:14px">
+                  <div class="grid-card-top">
+                    <div class="os-tile rocky"><svg><use href="#os-rocky"/></svg></div>
+                    <span class="v3-recency">3 小时前</span>
+                  </div>
+                  <div class="grid-card-mid">
+                    <div class="grid-card-name" style="font-size:14.5px">dev-k8s-master</div>
+                    <div class="grid-card-ip" style="font-size:11.5px">ubuntu@192.168.10.12 · 开发测试</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==========================================================================
+     SECTION 06 · V3 视觉规范与 Token 契约
+     ========================================================================== -->
+<section id="spec" class="board-section">
+  <div class="sec-head">
+    <div>
+      <div class="sec-eyebrow">06 / VISUAL SPECIFICATION &amp; TOKEN CONTRACT</div>
+      <h2>设计规范、OS 资产映射与空间效率</h2>
+      <p>零数据库 Schema 变动：全部基于既有 <code>hosts.platform</code>、<code>hosts.tags</code>、<code>host_groups</code> 与 <code>assets/icons/os/*.svg</code> 资产实现，严格遵守双体系 Token 单源约束。</p>
+    </div>
+  </div>
+
+  <div class="spec-grid">
+    <!-- 1. OS 矢量资产全集 -->
+    <div class="spec-card">
+      <h3>OS 平台徽标映射 <span>assets/icons/os/</span></h3>
+      <div class="os-showcase app-surface" style="background:transparent">
+        <div class="os-swatch"><div class="os-tile ubuntu" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-ubuntu"/></svg></div><span>ubuntu</span></div>
+        <div class="os-swatch"><div class="os-tile debian" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-debian"/></svg></div><span>debian</span></div>
+        <div class="os-swatch"><div class="os-tile alpine" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-alpine"/></svg></div><span>alpine</span></div>
+        <div class="os-swatch"><div class="os-tile rocky" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-rocky"/></svg></div><span>rocky</span></div>
+        <div class="os-swatch"><div class="os-tile arch" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-arch"/></svg></div><span>arch</span></div>
+        <div class="os-swatch"><div class="os-tile win" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-centos"/></svg></div><span>centos</span></div>
+        <div class="os-swatch"><div class="os-tile debian" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-redhat"/></svg></div><span>redhat</span></div>
+        <div class="os-swatch"><div class="os-tile macos" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-macos"/></svg></div><span>macos</span></div>
+        <div class="os-swatch"><div class="os-tile win" style="width:32px;height:32px;border-radius:9px"><svg style="width:16px;height:16px"><use href="#os-windows"/></svg></div><span>windows</span></div>
+        <div class="os-swatch"><div class="os-tile desktop" style="width:32px;height:32px;border-radius:9px;font-size:9px">RDP</div><span>桌面协议</span></div>
+      </div>
+    </div>
+
+    <!-- 2. 语义色单一职责 -->
+    <div class="spec-card">
+      <h3>语义色单一职责 <span>消除 V2 冲突</span></h3>
+      <div class="token-row">
+        <span>SSH 在线 / 左侧光轨 / 延迟</span>
+        <span class="token-swatch"><span class="swatch-dot" style="background:#43C1A0"></span>Teal #43C1A0</span>
+      </div>
+      <div class="token-row">
+        <span>分组目录 / 快捷 SFTP 入口</span>
+        <span class="token-swatch"><span class="swatch-dot" style="background:#D9886A"></span>Coral #D9886A</span>
+      </div>
+      <div class="token-row">
+        <span>非标端口高亮（如 :2222）/ 编辑</span>
+        <span class="token-swatch"><span class="swatch-dot" style="background:#38BDF8"></span>Sky #38BDF8</span>
+      </div>
+      <div class="token-row">
+        <span>Dock / Rail 全局活跃计数角标</span>
+        <span class="token-swatch"><span class="swatch-dot" style="background:#E42B87"></span>Magenta #E42B87</span>
+      </div>
+      <div class="token-row">
+        <span>经典描边 vs 液态玻璃超椭圆</span>
+        <span class="token-swatch">16px 1px ↔ 22px 0px</span>
+      </div>
+    </div>
+
+    <!-- 3. 垂直视口空间预算对比 -->
+    <div class="spec-card">
+      <h3>首屏空间预算 <span>390×820 视口</span></h3>
+      <div class="budget-bar">
+        <div class="budget-item">
+          <label><span>V2 现状顶栏（5 层堆叠）</span><b class="mono" style="color:#F59E0B">230 px</b></label>
+          <div class="budget-track"><div class="budget-fill" style="width:74%;background:#F59E0B"></div></div>
+        </div>
+        <div class="budget-item">
+          <label><span>V3 指令栏（2 层紧凑结构）</span><b class="mono" style="color:#43C1A0">114 px</b></label>
+          <div class="budget-track"><div class="budget-fill" style="width:37%;background:#43C1A0"></div></div>
+        </div>
+      </div>
+      <p style="margin-top:14px;font-size:12px;color:var(--board-muted);line-height:1.55">
+        净释放 <b style="color:var(--board-fg)">+116 px</b> 列表高度（约多展示 1.8 台主机），同时将原先纯提示性的 52px 活跃横幅升级为可直达具体终端的「运行中微卡」。
+      </p>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ==========================================================================
+     交互驱动脚本（2×2 主题切换 + V3 旗舰原型真实交互 + 平板双栏交互）
+     ========================================================================== -->
+<script>
+(function () {
+  var root = document.documentElement;
+
+  /* ── 1. URL 参数 & 2×2 主题总控 ── */
+  var params = new URLSearchParams(location.search);
+  var initApp = params.get('app');
+  var initStyle = params.get('style');
+  if (initApp === 'light' || initApp === 'dark') root.setAttribute('data-app', initApp);
+  if (initStyle === 'classic' || initStyle === 'glass') root.setAttribute('data-style', initStyle);
+
+  function syncTopControls() {
+    var app = root.getAttribute('data-app');
+    var style = root.getAttribute('data-style');
+    document.querySelectorAll('[data-set-app]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-set-app') === app ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-set-style]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-set-style') === style ? 'true' : 'false');
+    });
+  }
+  document.querySelectorAll('[data-set-app]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      root.setAttribute('data-app', btn.getAttribute('data-set-app'));
+      syncTopControls();
+    });
+  });
+  document.querySelectorAll('[data-set-style]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      root.setAttribute('data-style', btn.getAttribute('data-set-style'));
+      syncTopControls();
+    });
+  });
+  syncTopControls();
+
+  /* ── 2. V3 旗舰原型数据集（镜像真实 SQLite hosts + host_groups） ── */
+  var GROUPS = [
+    { id: 1, name: '生产环境' },
+    { id: 2, name: '开发测试' },
+    { id: 3, name: '边缘与存储' }
+  ];
+
+  var HOSTS = [
+    { id: 'h1', groupId: 1, name: 'prod-web-01', user: 'root', host: '10.0.0.8', port: 22, platform: 'ubuntu', kind: 'ssh', auth: 'key', tags: ['prod', 'nginx'], live: true, ms: '12ms', tail: 'nginx: active (running)', recent: '2m' },
+    { id: 'h2', groupId: 1, name: 'staging-db', user: 'deploy', host: 'stg.winssh.io', port: 22, platform: 'debian', kind: 'ssh', auth: 'password', tags: ['pg', 'db'], live: true, ms: '28ms', tail: 'psql 16.4 · 0 locks', recent: '5m' },
+    { id: 'h3', groupId: 1, name: 'edge-hk-gateway', user: 'ops', host: '47.242.19.88', port: 2222, platform: 'alpine', kind: 'ssh', auth: 'key', tags: ['prod', 'hk'], live: false, recent: '1h' },
+    { id: 'h4', groupId: 1, name: 'aliyun-oss-prod', user: '', host: 'oss-cn-hangzhou.aliyuncs.com', port: 0, platform: '', kind: 's3', auth: '', tags: ['prod', 'oss'], live: false, recent: '' },
+
+    { id: 'h5', groupId: 2, name: 'dev-k8s-master', user: 'ubuntu', host: '192.168.10.12', port: 22, platform: 'rocky', kind: 'ssh', auth: 'key', tags: ['k8s'], live: false, recent: '3h' },
+    { id: 'h6', groupId: 2, name: 'gpu-train-02', user: 'ml', host: '10.20.4.18', port: 2200, platform: 'arch', kind: 'ssh', auth: 'key', tags: ['gpu'], live: false, recent: '昨天' },
+    { id: 'h7', groupId: 2, name: 'ci-runner-mac', user: 'builder', host: '192.168.10.31', port: 22, platform: 'macos', kind: 'ssh', auth: 'key', tags: ['ci'], live: false, recent: '2天' },
+    { id: 'h8', groupId: 2, name: 'qa-api-node', user: 'dev', host: '192.168.10.52', port: 22, platform: 'ubuntu', kind: 'ssh', auth: 'password', tags: ['qa'], live: false, recent: '4天' },
+    { id: 'h9', groupId: 2, name: 'win-build-box', user: 'admin', host: '192.168.10.45', port: 3389, platform: 'windows', kind: 'rdp', auth: 'password', tags: ['win'], live: false, recent: '' },
+
+    { id: 'h10', groupId: 3, name: 'tokyo-relay-01', user: 'root', host: '139.162.88.14', port: 22022, platform: 'alpine', kind: 'ssh', auth: 'key', tags: ['jp', 'relay'], live: false, recent: '6h' },
+    { id: 'h11', groupId: 3, name: 'nas-home-backup', user: 'kali', host: '192.168.1.9', port: 22, platform: 'debian', kind: 'ssh', auth: 'key', tags: ['nas'], live: false, recent: '昨天' },
+    { id: 'h12', groupId: 3, name: 'frankfurt-cdn', user: 'ops', host: '18.194.22.104', port: 22, platform: 'rocky', kind: 'ssh', auth: 'key', tags: ['eu'], live: false, recent: '3天' },
+    { id: 'h13', groupId: 3, name: 'lab-proxmox-01', user: 'root', host: '10.10.0.10', port: 22, platform: 'debian', kind: 'ssh', auth: 'password', tags: ['pve'], live: false, recent: '5天' },
+    { id: 'h14', groupId: 3, name: 'r2-archive-bucket', user: '', host: 'r2.cloudflarestorage.com', port: 0, platform: '', kind: 's3', auth: '', tags: ['backup'], live: false, recent: '' }
+  ];
+
+  var state = {
+    viewMode: 'list', // list | grid
+    scope: 'all',     // all | live | desktop | group:1 | group:2 | group:3
+    query: '',
+    activeEnabled: true,
+    collapsed: { 3: true }, // 默认演示第 3 组收起态
+    ctxHostId: null
+  };
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('liveToast');
+    var txt = document.getElementById('liveToastText');
+    if (!el || !txt) return;
+    txt.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
+  }
+
+  function isConnectable(h) { return h.kind === 'ssh' || h.kind === 'sftp'; }
+  function isLive(h) { return state.activeEnabled && h.live; }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function highlightText(text, q) {
+    var safe = escHtml(text);
+    if (!q) return safe;
+    var clean = q.replace(/^#|^tag:/i, '').trim();
+    if (!clean) return safe;
+    var idx = safe.toLowerCase().indexOf(clean.toLowerCase());
+    if (idx < 0) return safe;
+    return safe.slice(0, idx) + '<mark class="hl">' + safe.slice(idx, idx + clean.length) + '</mark>' + safe.slice(idx + clean.length);
+  }
+
+  function formatEndpoint(h) {
+    if (!isConnectable(h)) {
+      return escHtml(h.user ? h.user + '@' + h.host + (h.port ? ':' + h.port : '') : h.host);
+    }
+    var base = escHtml(h.user + '@' + h.host);
+    if (h.port && h.port !== 22) {
+      return base + '<span class="port-custom">:' + h.port + '</span>';
+    }
+    return base;
+  }
+
+  function osTileHtml(h, sizeClass) {
+    var liveCls = isLive(h) ? ' live' : '';
+    var pin = isLive(h) ? '<span class="os-live-badge"></span>' : '';
+    if (!isConnectable(h)) {
+      return '<div class="os-tile desktop">' + escHtml(h.kind.toUpperCase()) + '</div>';
+    }
+    var p = h.platform || 'ssh';
+    var cls = p === 'windows' ? 'win' : p;
+    var sym = p === 'ssh' ? '#i-terminal' : '#os-' + p;
+    return '<div class="os-tile ' + cls + liveCls + '"><svg><use href="' + sym + '"/></svg>' + pin + '</div>';
+  }
+
+  function matchesQuery(h, groupName, q) {
+    if (!q) return true;
+    var lower = q.trim().toLowerCase();
+    if (!lower) return true;
+    if (lower.startsWith('#') || lower.startsWith('tag:')) {
+      var tq = lower.replace(/^#|^tag:/, '').trim();
+      if (!tq) return h.tags.length > 0;
+      return h.tags.some(function (t) { return t.toLowerCase().includes(tq); });
+    }
+    return h.name.toLowerCase().includes(lower) ||
+      h.host.toLowerCase().includes(lower) ||
+      h.user.toLowerCase().includes(lower) ||
+      groupName.toLowerCase().includes(lower) ||
+      h.tags.some(function (t) { return t.toLowerCase().includes(lower); });
+  }
+
+  function renderScopeRail() {
+    var rail = document.getElementById('liveScopeRail');
+    var liveCount = HOSTS.filter(isLive).length;
+    var deskCount = HOSTS.filter(function (h) { return !isConnectable(h); }).length;
+
+    var pills = [];
+    pills.push({ id: 'all', html: '全部 <span class="cnt">' + HOSTS.length + '</span>' });
+    if (liveCount > 0) {
+      pills.push({ id: 'live', html: '<span class="dot" style="background:var(--teal)"></span>在线 <span class="cnt">' + liveCount + '</span>' });
+    }
+    pills.push({ sep: true });
+    GROUPS.forEach(function (g) {
+      var c = HOSTS.filter(function (h) { return h.groupId === g.id; }).length;
+      pills.push({ id: 'group:' + g.id, html: escHtml(g.name) + ' <span class="cnt">' + c + '</span>' });
+    });
+    if (deskCount > 0) {
+      pills.push({ id: 'desktop', html: '桌面端 <span class="cnt">' + deskCount + '</span>' });
+    }
+
+    rail.innerHTML = pills.map(function (p) {
+      if (p.sep) return '<span class="v3-scope-sep"></span>';
+      var on = state.scope === p.id ? ' on' : '';
+      return '<button class="v3-chip' + on + '" data-scope="' + p.id + '">' + p.html + '</button>';
+    }).join('');
+
+    rail.querySelectorAll('[data-scope]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.scope = btn.getAttribute('data-scope');
+        renderLivePhone();
+      });
+    });
+  }
+
+  function renderLiveHeader() {
+    var liveCount = HOSTS.filter(isLive).length;
+    var pill = document.getElementById('liveHeaderPill');
+    var badge = document.getElementById('liveDockBadge');
+    if (liveCount > 0) {
+      pill.className = 'v3-live-pill';
+      pill.innerHTML = '<span class="pulse-dot"></span><span>' + liveCount + ' 在线</span><svg class="ic xxs"><use href="#i-arrow-ur"/></svg>';
+      badge.style.display = '';
+      badge.textContent = String(liveCount);
+    } else {
+      pill.className = 'v3-count-pill';
+      pill.innerHTML = String(HOSTS.length);
+      badge.style.display = 'none';
+    }
+    var viewBtn = document.getElementById('viewModeBtn');
+    var viewIcon = document.getElementById('viewModeIcon');
+    viewBtn.classList.toggle('active', state.viewMode === 'grid');
+    viewIcon.innerHTML = state.viewMode === 'grid' ? '<use href="#i-list"/>' : '<use href="#i-grid"/>';
+  }
+
+  function renderLiveStrip() {
+    var mount = document.getElementById('liveSessionsStripMount');
+    var liveHosts = HOSTS.filter(isLive);
+    if (liveHosts.length === 0 || state.query.trim() !== '' || state.scope !== 'all') {
+      mount.innerHTML = '';
+      return;
+    }
+    mount.innerHTML =
+      '<div class="live-strip-wrap">' +
+        '<div class="live-strip-head">' +
+          '<div class="live-strip-label"><span class="pulse-dot"></span>运行中会话</div>' +
+          '<button class="live-strip-all" id="jumpAllSessBtn">全部会话 →</button>' +
+        '</div>' +
+        '<div class="live-strip">' +
+          liveHosts.map(function (h) {
+            return '<div class="live-mini-card" data-jump-live="' + h.id + '">' +
+              '<div class="live-mini-top">' +
+                '<div class="live-mini-name"><span>' + escHtml(h.name) + '</span></div>' +
+                '<span class="live-mini-ms">' + escHtml(h.ms) + '</span>' +
+              '</div>' +
+              '<div class="live-mini-tail"><b>$</b> ' + escHtml(h.tail) + '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+
+    mount.querySelectorAll('[data-jump-live]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        var h = HOSTS.find(function (x) { return x.id === card.getAttribute('data-jump-live'); });
+        if (h) showToast('直达终端：' + h.name + ' (' + h.ms + ')');
+      });
+    });
+    var allBtn = document.getElementById('jumpAllSessBtn');
+    if (allBtn) allBtn.addEventListener('click', function () { showToast('切换至「会话」总览页'); });
+  }
+
+  function hostRowHtml(h, q) {
+    var live = isLive(h);
+    var conn = isConnectable(h);
+    var qTag = q.trim().toLowerCase().replace(/^#|^tag:/, '');
+    var tagsHtml = '';
+    if (conn) {
+      var shown = h.tags.slice(0, live ? 1 : 2);
+      tagsHtml = shown.map(function (t) {
+        var hit = qTag && t.toLowerCase().includes(qTag) ? ' hit' : '';
+        return '<span class="v3-badge tag' + hit + '">' + (q.trim().startsWith('#') ? '#' : '') + escHtml(t) + '</span>';
+      }).join('');
+    }
+    var authHtml = conn
+      ? '<span class="v3-auth-ic' + (h.auth === 'key' ? ' key' : '') + '" title="' + (h.auth === 'key' ? '私钥认证' : '密码认证') + '"><svg class="ic xxs"><use href="' + (h.auth === 'key' ? '#i-key' : '#i-lock') + '"/></svg></span>'
+      : '';
+    var recHtml = h.recent ? '<span class="v3-recency">' + escHtml(h.recent) + '</span>' : '';
+    var sftpBtn = conn
+      ? '<button class="v3-sftp-btn" data-sftp="' + h.id + '" title="快捷打开 SFTP"><svg class="ic sm"><use href="#i-folder"/></svg></button>'
+      : '';
+
+    return '<div class="v3-host-row' + (live ? ' live' : '') + (!conn ? ' desktop-only' : '') + '" data-host="' + h.id + '">' +
+      osTileHtml(h) +
+      '<div class="v3-h-main">' +
+        '<div class="v3-h-top">' +
+          '<span class="v3-h-name">' + highlightText(h.name, q) + '</span>' +
+          (live ? '<span class="v3-badge live">' + escHtml(h.ms) + '</span>' : '') +
+          tagsHtml +
+          (!conn ? '<span class="v3-badge desk">仅桌面端</span>' : '') +
+        '</div>' +
+        '<div class="v3-h-sub">' +
+          '<span class="v3-endpoint">' + formatEndpoint(h) + '</span>' +
+          authHtml + recHtml +
+        '</div>' +
+      '</div>' +
+      sftpBtn +
+    '</div>';
+  }
+
+  function hostGridCardHtml(h, q) {
+    var live = isLive(h);
+    var conn = isConnectable(h);
+    var tag = h.tags[0] ? '<span class="v3-badge tag">' + escHtml(h.tags[0]) + '</span>' : '';
+    var authHtml = conn
+      ? '<span class="v3-auth-ic' + (h.auth === 'key' ? ' key' : '') + '"><svg class="ic xxs"><use href="' + (h.auth === 'key' ? '#i-key' : '#i-lock') + '"/></svg></span>'
+      : '';
+    return '<div class="grid-host-card' + (live ? ' live' : '') + '" style="' + (!conn ? 'opacity:.78' : '') + '" data-host="' + h.id + '">' +
+      '<div class="grid-card-top">' +
+        osTileHtml(h) +
+        (live ? '<span class="v3-badge live">' + escHtml(h.ms) + '</span>' : (!conn ? '<span class="v3-badge desk">桌面端</span>' : '<span class="v3-recency">' + escHtml(h.recent || '') + '</span>')) +
+      '</div>' +
+      '<div class="grid-card-mid">' +
+        '<div class="grid-card-name">' + highlightText(h.name, q) + '</div>' +
+        '<div class="grid-card-ip">' + formatEndpoint(h) + '</div>' +
+      '</div>' +
+      '<div class="grid-card-foot">' +
+        '<div class="grid-card-meta">' + authHtml + tag + '</div>' +
+        (conn ? '<button class="grid-mini-sftp" data-sftp="' + h.id + '"><svg class="ic xxs"><use href="#i-folder"/></svg>SFTP</button>' : '<span style="font-size:10px;color:var(--faint)">只读同步</span>') +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderHostsMount() {
+    var mount = document.getElementById('liveHostsMount');
+    var q = state.query;
+    var searching = q.trim() !== '';
+
+    var filteredGroups = GROUPS.map(function (g) {
+      var list = HOSTS.filter(function (h) {
+        if (h.groupId !== g.id) return false;
+        if (state.scope === 'live' && !isLive(h)) return false;
+        if (state.scope === 'desktop' && isConnectable(h)) return false;
+        if (state.scope.startsWith('group:') && Number(state.scope.split(':')[1]) !== g.id) return false;
+        return matchesQuery(h, g.name, q);
+      });
+      return { group: g, hosts: list };
+    }).filter(function (v) { return v.hosts.length > 0; });
+
+    if (filteredGroups.length === 0) {
+      mount.innerHTML =
+        '<div class="v3-empty-wrap" style="padding-top:64px">' +
+          '<div class="v3-empty-orb" style="width:54px;height:54px;border-radius:16px"><svg class="ic lg"><use href="#i-search"/></svg></div>' +
+          '<h3 style="font-size:15px">没有匹配的主机</h3>' +
+          '<p style="margin-bottom:0">尝试更换关键词，或点击清空当前筛选。</p>' +
+        '</div>';
+      return;
+    }
+
+    if (state.viewMode === 'grid') {
+      mount.innerHTML = '<div class="fleet-grid-wrap">' +
+        filteredGroups.map(function (v) {
+          var liveInGroup = v.hosts.filter(isLive).length;
+          return '<div>' +
+            '<div class="fleet-sec-head">' +
+              '<svg class="ic sm rack-folder"><use href="#i-folder"/></svg>' +
+              '<span class="rack-title">' + escHtml(v.group.name) + '</span>' +
+              '<span class="rack-cnt">' + v.hosts.length + '</span>' +
+              (liveInGroup > 0 ? '<span class="rack-live-tag">' + liveInGroup + ' 在线</span>' : '') +
+            '</div>' +
+            '<div class="fleet-grid">' +
+              v.hosts.map(function (h) { return hostGridCardHtml(h, q); }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    } else {
+      mount.innerHTML = '<div class="rack-list">' +
+        filteredGroups.map(function (v) {
+          var collapsed = !searching && state.scope === 'all' && !!state.collapsed[v.group.id];
+          var liveInGroup = v.hosts.filter(isLive).length;
+          var miniDots = v.hosts.filter(isConnectable).slice(0, 3).map(function (h) {
+            var p = h.platform || 'ubuntu';
+            var cls = p === 'windows' ? 'win' : p;
+            return '<span class="mini-os-dot" style="background:var(--os-' + cls + '-bg);color:var(--os-' + cls + ')"><svg><use href="#os-' + p + '"/></svg></span>';
+          }).join('');
+          return '<div class="rack-card' + (collapsed ? ' collapsed' : '') + '">' +
+            '<div class="rack-head" data-toggle-group="' + v.group.id + '">' +
+              '<svg class="ic xs rack-chev"><use href="#i-chevron-down"/></svg>' +
+              '<svg class="ic sm rack-folder"><use href="#i-folder"/></svg>' +
+              '<span class="rack-title">' + escHtml(v.group.name) + '</span>' +
+              '<span class="rack-cnt">' + v.hosts.length + '</span>' +
+              (liveInGroup > 0 ? '<span class="rack-live-tag">' + liveInGroup + ' 在线</span>' : '') +
+              '<div class="rack-collapsed-dots">' + miniDots + '</div>' +
+              '<button class="rack-more" data-group-menu="' + v.group.id + '" title="分组操作"><svg class="ic xs"><use href="#i-more"/></svg></button>' +
+            '</div>' +
+            '<div class="rack-body">' +
+              v.hosts.map(function (h) { return hostRowHtml(h, q); }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    }
+
+    // 绑定分组折叠
+    mount.querySelectorAll('[data-toggle-group]').forEach(function (head) {
+      head.addEventListener('click', function (e) {
+        if (e.target.closest('[data-group-menu]')) return;
+        var gid = Number(head.getAttribute('data-toggle-group'));
+        state.collapsed[gid] = !state.collapsed[gid];
+        renderHostsMount();
+      });
+    });
+    mount.querySelectorAll('[data-group-menu]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var gid = Number(btn.getAttribute('data-group-menu'));
+        var g = GROUPS.find(function (x) { return x.id === gid; });
+        if (g) showToast('分组菜单：重命名 / 删除「' + g.name + '」');
+      });
+    });
+
+    // 绑定主机点击与右键长按菜单
+    mount.querySelectorAll('[data-host]').forEach(function (row) {
+      row.addEventListener('click', function (e) {
+        if (e.target.closest('[data-sftp]')) return;
+        var hid = row.getAttribute('data-host');
+        var h = HOSTS.find(function (x) { return x.id === hid; });
+        if (!h) return;
+        if (!isConnectable(h)) {
+          showToast(h.name + ' 仅支持在 WinSSH 桌面端打开');
+        } else {
+          showToast((isLive(h) ? '切回活跃终端：' : '正在连接 SSH：') + h.name);
+        }
+      });
+      row.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        openCtxMenu(row.getAttribute('data-host'));
+      });
+    });
+    mount.querySelectorAll('[data-sftp]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var hid = btn.getAttribute('data-sftp');
+        var h = HOSTS.find(function (x) { return x.id === hid; });
+        if (h) showToast('一键直达 SFTP：' + h.name);
+      });
+    });
+  }
+
+  function openCtxMenu(hostId) {
+    var h = HOSTS.find(function (x) { return x.id === hostId; }) || HOSTS[0];
+    state.ctxHostId = h.id;
+    var overlay = document.getElementById('liveCtxOverlay');
+    var card = document.getElementById('liveLiftedCard');
+    card.innerHTML = hostRowHtml(h, '');
+    overlay.style.display = 'flex';
+  }
+  function closeCtxMenu() {
+    document.getElementById('liveCtxOverlay').style.display = 'none';
+    state.ctxHostId = null;
+  }
+
+  function renderLivePhone() {
+    renderLiveHeader();
+    renderScopeRail();
+    renderLiveStrip();
+    renderHostsMount();
+    document.getElementById('simToggleView').classList.toggle('on', state.viewMode === 'grid');
+    document.getElementById('simToggleActive').classList.toggle('on', !state.activeEnabled);
+    document.getElementById('simSearchProd').classList.toggle('on', state.query === '#prod');
+  }
+
+  // 搜索联动
+  var searchInput = document.getElementById('liveSearchInput');
+  var searchClear = document.getElementById('liveSearchClear');
+  var searchTagHint = document.getElementById('liveSearchTagHint');
+  function setSearch(val) {
+    state.query = val;
+    searchInput.value = val;
+    searchClear.classList.toggle('show', val.length > 0);
+    searchTagHint.style.display = val.length > 0 ? 'none' : '';
+    renderLivePhone();
+  }
+  searchInput.addEventListener('input', function () { setSearch(searchInput.value); });
+  searchClear.addEventListener('click', function () { setSearch(''); searchInput.focus(); });
+
+  // 头部与模拟器按钮
+  document.getElementById('viewModeBtn').addEventListener('click', function () {
+    state.viewMode = state.viewMode === 'list' ? 'grid' : 'list';
+    renderLivePhone();
+  });
+  document.getElementById('liveHeaderPill').addEventListener('click', function () {
+    if (HOSTS.filter(isLive).length > 0) {
+      state.scope = state.scope === 'live' ? 'all' : 'live';
+      renderLivePhone();
+    }
+  });
+  document.getElementById('liveNewGroupBtn').addEventListener('click', function () { showToast('打开「新建分组」弹层'); });
+  document.getElementById('liveNewHostBtn').addEventListener('click', function () { showToast('进入「新建主机」配置页'); });
+  document.getElementById('liveDockSessions').addEventListener('click', function () { showToast('切换至「会话」Tab'); });
+
+  document.getElementById('simToggleView').addEventListener('click', function () {
+    state.viewMode = state.viewMode === 'list' ? 'grid' : 'list';
+    renderLivePhone();
+  });
+  document.getElementById('simToggleActive').addEventListener('click', function () {
+    state.activeEnabled = !state.activeEnabled;
+    if (!state.activeEnabled && state.scope === 'live') state.scope = 'all';
+    renderLivePhone();
+  });
+  document.getElementById('simSearchProd').addEventListener('click', function () {
+    setSearch(state.query === '#prod' ? '' : '#prod');
+  });
+  document.getElementById('simOpenCtx').addEventListener('click', function () {
+    openCtxMenu('h1');
+  });
+  document.getElementById('simCollapseAll').addEventListener('click', function () {
+    state.viewMode = 'list';
+    state.scope = 'all';
+    var anyOpen = GROUPS.some(function (g) { return !state.collapsed[g.id]; });
+    GROUPS.forEach(function (g) { state.collapsed[g.id] = anyOpen; });
+    renderLivePhone();
+  });
+
+  // 浮层菜单关闭与点击
+  document.getElementById('liveCtxOverlay').addEventListener('click', function (e) {
+    if (e.target.id === 'liveCtxOverlay') closeCtxMenu();
+  });
+  document.getElementById('liveCtxMenu').querySelectorAll('[data-ctx]').forEach(function (item) {
+    item.addEventListener('click', function () {
+      var act = item.textContent.trim();
+      closeCtxMenu();
+      showToast('已触发：' + act);
+    });
+  });
+
+  /* ── 3. 平板双栏交互（侧栏折叠 & 终端/欢迎总览切换） ── */
+  var tabletSidebar = document.getElementById('tabletSidebar');
+  var tabletRailBtn = document.getElementById('tabletRailBtn');
+  if (tabletRailBtn && tabletSidebar) {
+    tabletRailBtn.addEventListener('click', function () {
+      tabletSidebar.classList.toggle('rail');
+    });
+  }
+  var tTabs = document.querySelectorAll('#tabletModeSwitch button');
+  var tTerm = document.getElementById('tabletTermPane');
+  var tWelcome = document.getElementById('tabletWelcomePane');
+  var tTitle = document.getElementById('tabletPaneTitle');
+  var tSub = document.getElementById('tabletPaneSub');
+  tTabs.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var mode = btn.getAttribute('data-tmode');
+      tTabs.forEach(function (b) { b.classList.toggle('on', b === btn); });
+      if (mode === 'welcome') {
+        tTerm.style.display = 'none';
+        tWelcome.classList.add('show');
+        tTitle.textContent = '舰队总览';
+        tSub.textContent = '选择主机开始，或直接切回活跃会话';
+      } else {
+        tWelcome.classList.remove('show');
+        tTerm.style.display = 'flex';
+        tTitle.textContent = 'prod-web-01';
+        tSub.textContent = 'root@10.0.0.8 · Ubuntu 24.04';
+      }
+    });
+  });
+
+  renderLivePhone();
+})();
+</script>
+</body>
+</html>

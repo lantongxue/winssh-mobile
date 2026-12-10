@@ -130,7 +130,8 @@ void main() {
 
     expect(find.byType(FloatingDock), findsNothing);
     expect(find.text('Sessions'), findsOneWidget);
-    expect(find.text('Demo'), findsOneWidget);
+    // 常规壳左侧主机栏与右侧舰队总览均展示主机。
+    expect(find.text('Demo'), findsAtLeastNWidgets(1));
     expect(Get.find<ShellController>().regular, isTrue);
   });
 

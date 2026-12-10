@@ -76,6 +76,9 @@ abstract final class AppIcons {
   static const String keyboard = 'keyboard';
   static const String sliders = 'sliders-horizontal';
   static const String grid = 'grid-2x2';
+  static const String list = 'list';
+  static const String folderMove = 'folder-move';
+  static const String arrowUpRight = 'arrow-up-right';
   static const String laptop = 'laptop';
   static const String history = 'history';
   static const String layers = 'layers';

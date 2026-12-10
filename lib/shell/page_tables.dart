@@ -17,13 +17,15 @@ import '../routes.dart';
 import '../ui/gallery.dart';
 import 'welcome_page.dart';
 
-/// 主机 tab 栈：hosts → host-edit / session → sftp → transfers。
+/// 主机 tab 栈：hosts → host-edit / session → sftp → transfers / backup（空态恢复）。
 List<GetPage> hostTabPages() => [
   GetPage(name: Routes.hosts, page: () => const HostsPage()),
   _hostEditPage(),
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
+  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
 ];
 
 /// 会话 tab 栈：sessions → session → sftp → transfers。

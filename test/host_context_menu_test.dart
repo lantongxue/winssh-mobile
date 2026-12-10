@@ -62,10 +62,11 @@ void main() {
 
     await openMenu(tester);
 
-    // 抬升预览与菜单条目同在 scrim 之上。
+    // 抬升预览与菜单条目同在 scrim 之上（含 V3 新增「移动至其他分组」）。
     expect(find.byType(HostCardPreview), findsOneWidget);
     expect(find.text('Open SSH Terminal'), findsOneWidget);
     expect(find.text('Open SFTP Files Only'), findsOneWidget);
+    expect(find.text('Move to group…'), findsOneWidget);
     expect(find.text('Edit Host Config'), findsOneWidget);
     expect(find.text('Duplicate Config'), findsOneWidget);
     expect(find.text('Delete Host'), findsOneWidget);

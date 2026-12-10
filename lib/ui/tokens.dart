@@ -397,9 +397,50 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get topGlow =>
       isDark ? const Color(0x0BFFFFFF) : const Color(0xE6FFFFFF);
   Color get tealSoft => teal.withValues(alpha: isDark ? 0.14 : 0.12);
+  Color get tealRing => teal.withValues(alpha: isDark ? 0.38 : 0.32);
   Color get coralSoft => coral.withValues(alpha: isDark ? 0.16 : 0.14);
   Color get skySoft => sky.withValues(alpha: isDark ? 0.15 : 0.13);
   Color get magentaSoft => magenta.withValues(alpha: isDark ? 0.16 : 0.13);
+
+  /// V3 主机机架分组卡圆角：液态玻璃 22pt 同心超椭圆 / 经典 16pt 精密卡片。
+  double get hostCardRadius => isGlass ? 22.0 : AppRadius.lg;
+
+  /// V3 一体化机架分组顶栏底色：比正文卡面微抬/微暖一档，界定模块边界。
+  Color get cardHeader => isGlass
+      ? (isDark ? const Color(0xFF232327) : const Color(0xFFFAFAFC))
+      : (isDark ? const Color(0xFF16161F) : const Color(0xFFF8F9FC));
+
+  /// V3 活跃会话微卡内嵌终端尾输出槽底色。
+  Color get termMiniBg => isGlass
+      ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
+      : (isDark ? const Color(0xFF0A0B0E) : const Color(0xFFF1F4F9));
+
+  /// V3 低存在感元信息前景色（相对时间 / 密码图标 / 折叠箭头）。
+  Color get faintForeground => isGlass
+      ? mutedForeground.withValues(alpha: 0.72)
+      : (isDark ? const Color(0xFF555767) : const Color(0xFF94A3B8));
+
+  /// V3 克制 OS 平台徽标配色（深/浅双档独立校准，全部集中于 token 单源）。
+  ({Color fg, Color bg}) osStyle(String platform) {
+    final p = platform.trim().toLowerCase();
+    final Color fg;
+    if (p.contains('ubuntu')) {
+      fg = isDark ? const Color(0xFFF97316) : const Color(0xFFEA580C);
+    } else if (p.contains('debian') || p.contains('redhat') || p.contains('rhel')) {
+      fg = isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48);
+    } else if (p.contains('alpine')) {
+      fg = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    } else if (p.contains('rocky')) {
+      fg = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+    } else if (p.contains('arch')) {
+      fg = isDark ? const Color(0xFF22D3EE) : const Color(0xFF0891B2);
+    } else if (p.contains('win') || p.contains('centos')) {
+      fg = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    } else {
+      fg = primary;
+    }
+    return (fg: fg, bg: fg.withValues(alpha: isDark ? 0.14 : 0.10));
+  }
 
   @override
   AppTokens copyWith({

@@ -23,6 +23,7 @@ class SettingsController extends GetxController {
   static const String kKeepaliveSecs = 'app.keepalive_secs';
   static const String kPromptHosts = 'app.prompt_hosts';
   static const String kSidebarCollapsed = 'app.sidebar_collapsed';
+  static const String kHostsViewMode = 'app.hosts_view_mode';
 
   final themeMode = ThemeMode.system.obs;
   final terminalScheme = ''.obs;
@@ -31,6 +32,7 @@ class SettingsController extends GetxController {
   final bellHaptics = true.obs;
   final keepaliveSecs = 30.obs;
   final sidebarCollapsed = false.obs;
+  final hostsGridView = false.obs;
   final loaded = false.obs;
 
   SettingsApi get _api => Engine.instance.settings;
@@ -65,6 +67,7 @@ class SettingsController extends GetxController {
     keepaliveSecs.value =
         int.tryParse(await _api.get(kKeepaliveSecs) ?? '') ?? 30;
     sidebarCollapsed.value = (await _api.get(kSidebarCollapsed)) == '1';
+    hostsGridView.value = (await _api.get(kHostsViewMode)) == 'grid';
     loaded.value = true;
     Get.changeThemeMode(themeMode.value);
   }
@@ -112,5 +115,11 @@ class SettingsController extends GetxController {
   void setSidebarCollapsed(bool value) {
     sidebarCollapsed.value = value;
     _api.set(kSidebarCollapsed, value ? '1' : '0');
+  }
+
+  /// V3 主机面板视图形态（分组列表 ↔ 双列卡片网格）：即时 + 持久化。
+  void setHostsGridView(bool grid) {
+    hostsGridView.value = grid;
+    _api.set(kHostsViewMode, grid ? 'grid' : 'list');
   }
 }

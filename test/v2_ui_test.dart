@@ -105,13 +105,14 @@ void main() {
       final entry = sessions.entries.first;
       expect(sessions.hasActiveSessionForHost(entry.host.id), isTrue);
 
-      // 返回主机页：顶部浮现后台活跃会话回切条，点按直达会话页。
+      // 返回主机页：标题旁出现交互式在线胶囊 + 顶部运行中会话直跳微卡条，点「全部会话 →」直达会话页。
       Get.back(id: NavIds.hosts);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('1 active SSH session(s) running'), findsOneWidget);
+      expect(find.text('1 live'), findsAtLeastNWidgets(1));
+      expect(find.text('Live sessions'), findsOneWidget);
 
-      await tester.tap(find.text('1 active SSH session(s) running'));
+      await tester.tap(find.text('All sessions →'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
