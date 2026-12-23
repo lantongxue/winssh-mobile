@@ -2,13 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       build_mode:
@@ -110,8 +105,6 @@ jobs:
             SPLIT_PER_ABI="false"
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             SPLIT_PER_ABI="${INPUT_SPLIT_PER_ABI:-true}"
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
-            SPLIT_PER_ABI="false"
           else
             SPLIT_PER_ABI="true"
           fi
