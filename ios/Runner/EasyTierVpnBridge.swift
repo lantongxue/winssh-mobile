@@ -151,7 +151,7 @@ final class EasyTierVpnBridge: NSObject {
           }
 
           do {
-            try manager.connection.startVPNTunnel(options: payload as [String: NSObject])
+            try manager.connection.startVPNTunnel(options: payload as? [String: NSObject])
             self.activeInstanceId = instanceId
             result([
               "started": true,

@@ -23,6 +23,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     options: [String: NSObject]?,
     completionHandler: @escaping (Error?) -> Void
   ) {
+    #if targetEnvironment(simulator)
+    completionHandler(tunnelError("iOS 模拟器不支持 NetworkExtension TUN 虚拟网卡"))
+    return
+    #else
     let protoConfig = (protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
     let sharedConfig = UserDefaults(suiteName: Self.appGroupId)?
       .dictionary(forKey: Self.configDefaultsKey)
@@ -106,6 +110,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         completionHandler(nil)
       }
     }
+    #endif
   }
 
   override func stopTunnel(
@@ -230,6 +235,9 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
   /// 扫描当前扩展进程内由系统创建的 `utun` socket fd（优先使用标准 POSIX `getsockopt` 校验 `UTUN_OPT_IFNAME`）。
   private func findUtunFileDescriptor() -> Int32? {
+    #if targetEnvironment(simulator)
+    return nil
+    #else
     var buf = [CChar](repeating: 0, count: Int(IFNAMSIZ))
     for fd in Int32(0)..<Int32(1024) {
       var len = socklen_t(buf.count)
@@ -246,28 +254,38 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
       return fd
     }
     return nil
+    #endif
   }
 
   // MARK: - Rust FFI Helpers
 
   private func stopRustInstance() {
+    #if !targetEnvironment(simulator)
     if let id = activeInstanceId {
       id.withCString { _ = et_stop_instance($0) }
     } else {
       _ = et_retain_instances(nil)
     }
+    #endif
     activeInstanceId = nil
   }
 
   private func callBuildToml(configJson: String) -> String? {
+    #if targetEnvironment(simulator)
+    return nil
+    #else
     configJson.withCString { jsonPtr in
       guard let resPtr = et_build_config_toml(jsonPtr) else { return nil }
       defer { et_free_string(resPtr) }
       return String(cString: resPtr)
     }
+    #endif
   }
 
   private func collectInfosJson(instanceId: String?) -> String? {
+    #if targetEnvironment(simulator)
+    return nil
+    #else
     if let id = instanceId, !id.isEmpty {
       return id.withCString { ptr in
         guard let resPtr = et_collect_network_infos(ptr) else { return nil }
@@ -278,13 +296,18 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     guard let resPtr = et_collect_network_infos(nil) else { return nil }
     defer { et_free_string(resPtr) }
     return String(cString: resPtr)
+    #endif
   }
 
   private func takeLastError(fallback: String) -> String {
+    #if targetEnvironment(simulator)
+    return fallback
+    #else
     guard let ptr = et_last_error() else { return fallback }
     defer { et_free_string(ptr) }
     let s = String(cString: ptr)
     return s.isEmpty ? fallback : s
+    #endif
   }
 
   private func tunnelError(_ message: String) -> NSError {
