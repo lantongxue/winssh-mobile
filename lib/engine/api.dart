@@ -5,13 +5,17 @@
 /// winssh-db 逐字一致（§6.2）。
 library;
 
+import 'dart:typed_data';
+
 import '../domain/enums.dart';
 import '../domain/models.dart';
 import '../db/host_record.dart';
 import '../db/rows.dart' as db;
 import 'easytier/easytier_models.dart';
+import 's3/s3_models.dart';
 
 export 'easytier/easytier_models.dart';
+export 's3/s3_models.dart';
 
 // ── 数据模型 ──────────────────────────────────────────────────
 
@@ -37,6 +41,7 @@ class HostRow {
     this.terminalScheme = '',
     this.proxy = const HostProxy(),
     this.easytierSettings = const EasyTierSettings(),
+    this.s3Settings = const S3Settings(),
     this.passthrough = const {},
   });
 
@@ -73,6 +78,9 @@ class HostRow {
   /// EasyTier 组网配置（hosts.easytier_settings，kind == 'easytier' 时生效）。
   final EasyTierSettings easytierSettings;
 
+  /// S3 对象存储配置（hosts.s3_settings，kind == 's3' 时生效）。
+  final S3Settings s3Settings;
+
   /// forwards/各 *_settings 等未解析列，原样保留。
   final Map<String, String> passthrough;
 
@@ -80,8 +88,10 @@ class HostRow {
 
   bool get isEasyTier => kind == 'easytier';
 
-  /// 当前移动端支持打开/交互的类型（SSH / SFTP / EasyTier）。
-  bool get isSupported => connectable || isEasyTier;
+  bool get isS3 => kind == 's3';
+
+  /// 当前移动端支持打开/交互的类型（SSH / SFTP / S3 / EasyTier）。
+  bool get isSupported => connectable || isEasyTier || isS3;
 
   String get displayName => name.isEmpty ? hostname : name;
 
@@ -107,6 +117,7 @@ class HostRow {
     String? terminalScheme,
     HostProxy? proxy,
     EasyTierSettings? easytierSettings,
+    S3Settings? s3Settings,
     Map<String, String>? passthrough,
   }) {
     return HostRow(
@@ -129,6 +140,7 @@ class HostRow {
       terminalScheme: terminalScheme ?? this.terminalScheme,
       proxy: proxy ?? this.proxy,
       easytierSettings: easytierSettings ?? this.easytierSettings,
+      s3Settings: s3Settings ?? this.s3Settings,
       passthrough: passthrough ?? this.passthrough,
     );
   }
@@ -154,6 +166,7 @@ class HostRow {
       tags: tags,
       proxy: proxy,
       easytierSettings: easytierSettings,
+      s3Settings: s3Settings,
       favorites: decodeFavorites(favorites),
       terminalScheme: terminalScheme,
       passthrough: passthrough,
@@ -181,6 +194,7 @@ class HostRow {
       terminalScheme: r.terminalScheme,
       proxy: r.proxy,
       easytierSettings: r.easytierSettings,
+      s3Settings: r.s3Settings,
       passthrough: r.passthrough,
     );
   }
@@ -452,6 +466,8 @@ class SftpError implements Exception {
 
 enum TransferDirection { up, down }
 
+enum TransferProtocol { sftp, s3 }
+
 enum TransferState { queued, running, done, failed, cancelled }
 
 class TransferProgress {
@@ -465,6 +481,9 @@ class TransferProgress {
     required this.total,
     required this.bytesPerSec,
     required this.state,
+    this.protocol = TransferProtocol.sftp,
+    this.partIndex,
+    this.partTotal,
     this.error,
     this.hostLabel = '',
     this.createdAt,
@@ -472,6 +491,7 @@ class TransferProgress {
 
   final String id;
   final TransferDirection direction;
+  final TransferProtocol protocol;
   final String sessionId;
   final String remotePath;
   final String localPath;
@@ -479,32 +499,45 @@ class TransferProgress {
   final int total;
   final int bytesPerSec;
   final TransferState state;
+  final int? partIndex;
+  final int? partTotal;
   final String? error;
 
   /// 展示用主机名（UI 元数据）。
   final String hostLabel;
   final DateTime? createdAt;
 
-  String get fileName => remotePath.split('/').where((s) => s.isNotEmpty).last;
+  bool get isS3 => protocol == TransferProtocol.s3;
+
+  String get fileName {
+    final parts = remotePath.split('/').where((s) => s.isNotEmpty).toList();
+    return parts.isEmpty ? remotePath : parts.last;
+  }
 
   double get fraction => total == 0 ? 0 : (done / total).clamp(0, 1);
 
   TransferProgress copyWith({
     int? done,
+    int? total,
     int? bytesPerSec,
     TransferState? state,
+    int? partIndex,
+    int? partTotal,
     String? error,
   }) {
     return TransferProgress(
       id: id,
       direction: direction,
+      protocol: protocol,
       sessionId: sessionId,
       remotePath: remotePath,
       localPath: localPath,
       done: done ?? this.done,
-      total: total,
+      total: total ?? this.total,
       bytesPerSec: bytesPerSec ?? this.bytesPerSec,
       state: state ?? this.state,
+      partIndex: partIndex ?? this.partIndex,
+      partTotal: partTotal ?? this.partTotal,
       error: error ?? this.error,
       hostLabel: hostLabel,
       createdAt: createdAt,
@@ -529,6 +562,22 @@ abstract interface class TransfersApi {
   Future<void> uploadChunk(String stageId, String dataBase64);
   Future<String> uploadCommit(String stageId);
   void uploadAbort(String stageId);
+
+  /// S3 流式下载到本地路径并进入统一传输队列。
+  Future<String> s3Download(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  });
+
+  /// S3 流式上传（大文件自动 8 MiB 分片上传）并进入统一传输队列。
+  Future<String> s3Upload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  );
 
   void cancel(String transferId);
   Future<String> retry(String transferId);
@@ -794,6 +843,35 @@ abstract interface class EasyTierApi {
   void dispose();
 }
 
+// ── S3 对象存储引擎（无状态 HTTP / SigV4，纯 Dart）─────────────
+
+abstract interface class S3Api {
+  /// 测试连通性：根模式验证 ListBuckets，固定桶验证桶可访问。
+  Future<S3TestResult> testConnection(HostRow host);
+
+  /// 列目录：根模式 `/` 返回全部存储桶，桶内返回直接子目录前缀与对象。
+  Future<List<S3Entry>> list(HostRow host, String panelPath);
+
+  /// 读取单个对象的完整 HEAD 元数据（大小、ETag、Content-Type、修改时间等）。
+  Future<S3ObjectDetail> stat(HostRow host, String panelPath);
+
+  /// 新建虚拟目录（写入 `key/` 零字节占位对象；根模式 `/` 只读拒绝）。
+  Future<void> createDir(HostRow host, String panelPath);
+
+  /// 重命名文件或目录前缀（服务端 CopyObject + DeleteObject；不覆盖已有目标）。
+  Future<void> rename(HostRow host, String fromPanelPath, String toPanelPath);
+
+  /// 删除文件或目录前缀（目录递归删除前缀下全部对象；不支持删除存储桶）。
+  Future<void> remove(HostRow host, S3Entry entry);
+
+  /// 生成 SigV4 预签名 GET 临时访问链接（1 秒 ~ 7 天）。
+  Future<String> presignGetUrl(
+    HostRow host,
+    String panelPath, {
+    required Duration expires,
+  });
+}
+
 // ── 聚合入口 ──────────────────────────────────────────────────
 
 abstract interface class EngineApi {
@@ -803,6 +881,7 @@ abstract interface class EngineApi {
   SettingsApi get settings;
   SshApi get ssh;
   SftpApi get sftp;
+  S3Api get s3;
   TransfersApi get transfers;
   BackupApi get backup;
   BackupSyncApi get backupSync;

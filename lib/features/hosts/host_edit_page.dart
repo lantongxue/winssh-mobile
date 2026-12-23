@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 
 import '../../domain/enums.dart';
 import '../../domain/models.dart';
+import '../../domain/s3.dart';
 import '../../engine/api.dart';
 import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
@@ -56,7 +57,18 @@ class HostEditController extends GetxController {
   final etLatencyFirst = false.obs;
   final etEncryption = true.obs;
 
-  /// 当前编辑类型：'ssh' | 'sftp' | 'easytier'。
+  // ── S3 对象存储专属字段 ──
+  final s3Preset = 'custom'.obs;
+  final s3BucketCtrl = TextEditingController();
+  final s3RegionCtrl = TextEditingController();
+  final s3Addressing = S3Addressing.auto.obs;
+  final s3EndpointText = ''.obs;
+  final s3RegionText = ''.obs;
+  final testingS3 = false.obs;
+  final s3TestOk = RxnBool();
+  final s3TestMessage = RxnString();
+
+  /// 当前编辑类型：'ssh' | 'sftp' | 's3' | 'easytier'。
   final kind = 'ssh'.obs;
   final authMethod = 'password'.obs; // password | key
   final selectedKeyId = RxnString();
@@ -71,6 +83,9 @@ class HostEditController extends GetxController {
   HostRow? original;
 
   bool get isEasyTier => kind.value == 'easytier';
+  bool get isS3 => kind.value == 's3';
+
+  String? get inferredS3Region => inferS3Region(s3EndpointText.value);
 
   CredentialsApi get _credsApi => Engine.instance.credentials;
 
@@ -123,6 +138,13 @@ class HostEditController extends GetxController {
       etListenPortCtrl.text = '${et.listenPort}';
       etLatencyFirst.value = et.latencyFirst;
       etEncryption.value = et.encryption;
+
+      // S3 配置字段
+      final s3 = o.s3Settings;
+      s3Preset.value = s3.preset;
+      s3BucketCtrl.text = s3.bucket;
+      s3RegionCtrl.text = s3.region;
+      s3Addressing.value = s3.addressing;
     } else {
       final groups = Get.find<HostsController>().groups;
       selectedGroupId.value = groups.isEmpty ? 1 : groups.first.id;
@@ -143,7 +165,32 @@ class HostEditController extends GetxController {
         }
       }
     }
+    s3EndpointText.value = hostCtrl.text;
+    s3RegionText.value = s3RegionCtrl.text;
+    hostCtrl.addListener(_onHostTextChanged);
+    s3RegionCtrl.addListener(_onS3RegionChanged);
     loadCredentials();
+  }
+
+  void _onHostTextChanged() {
+    s3EndpointText.value = hostCtrl.text;
+  }
+
+  void _onS3RegionChanged() {
+    s3RegionText.value = s3RegionCtrl.text;
+  }
+
+  void applyS3Preset(String presetId) {
+    final p = S3HostPreset.byId(presetId);
+    s3Preset.value = p.id;
+    if (p.defaultEndpoint.isNotEmpty) {
+      hostCtrl.text = p.defaultEndpoint;
+    }
+    s3RegionCtrl.text = p.defaultRegion;
+    s3Addressing.value = p.addressing;
+    errors.remove('host');
+    s3TestOk.value = null;
+    s3TestMessage.value = null;
   }
 
   Future<void> loadCredentials() async {
@@ -164,6 +211,8 @@ class HostEditController extends GetxController {
 
   @override
   void onClose() {
+    hostCtrl.removeListener(_onHostTextChanged);
+    s3RegionCtrl.removeListener(_onS3RegionChanged);
     nameCtrl.dispose();
     hostCtrl.dispose();
     portCtrl.dispose();
@@ -180,6 +229,8 @@ class HostEditController extends GetxController {
     etPeersCtrl.dispose();
     etProxyNetworksCtrl.dispose();
     etListenPortCtrl.dispose();
+    s3BucketCtrl.dispose();
+    s3RegionCtrl.dispose();
     super.onClose();
   }
 
@@ -214,6 +265,31 @@ class HostEditController extends GetxController {
 
   bool validate() {
     errors.clear();
+    if (isS3) {
+      final rawEndpoint = hostCtrl.text.trim();
+      if (rawEndpoint.isEmpty) {
+        errors['host'] = 's3.endpointRequired'.tr;
+      } else {
+        try {
+          parseS3Endpoint(rawEndpoint, region: s3RegionCtrl.text.trim());
+        } on FormatException {
+          errors['host'] = 's3.endpointInvalid'.tr;
+        }
+      }
+      final bucket = s3BucketCtrl.text.trim();
+      if (bucket.isNotEmpty) {
+        final valid =
+            bucket.length >= 3 &&
+            bucket.length <= 63 &&
+            !bucket.contains('..') &&
+            RegExp(r'^[a-z0-9][a-z0-9.-]+[a-z0-9]$').hasMatch(bucket);
+        if (!valid) {
+          errors['s3Bucket'] = 's3.bucketInvalid'.tr;
+        }
+      }
+      return errors.isEmpty;
+    }
+
     if (isEasyTier) {
       if (hostCtrl.text.trim().isEmpty) {
         errors['host'] = 'easytier.networkNameRequired'.tr;
@@ -327,13 +403,76 @@ class HostEditController extends GetxController {
     );
   }
 
+  S3Settings _buildS3Settings() {
+    return S3Settings(
+      preset: s3Preset.value,
+      bucket: s3BucketCtrl.text.trim(),
+      region: s3RegionCtrl.text.trim(),
+      addressing: s3Addressing.value,
+    );
+  }
+
+  HostRow _buildS3Row() {
+    return HostRow(
+      id: original?.id ?? '',
+      groupId: selectedGroupId.value ?? original?.groupId ?? 1,
+      name: nameCtrl.text.trim(),
+      user: userCtrl.text.trim(),
+      hostname: hostCtrl.text.trim(),
+      port: 0,
+      platform: original?.platform ?? '',
+      kind: 's3',
+      authMethod: 'password',
+      promptEveryTime: false,
+      password: passwordCtrl.text,
+      tags: original?.tags ?? const [],
+      sortOrder: original?.sortOrder ?? 0,
+      favorites: original?.favorites ?? '',
+      terminalScheme: original?.terminalScheme ?? '',
+      s3Settings: _buildS3Settings(),
+      passthrough: original?.passthrough ?? const {},
+    );
+  }
+
+  Future<void> testS3Connection() async {
+    if (!validate()) return;
+    testingS3.value = true;
+    s3TestOk.value = null;
+    s3TestMessage.value = null;
+    try {
+      final res = await Engine.instance.s3.testConnection(_buildS3Row());
+      s3TestOk.value = true;
+      if (res.bucket != null && res.bucket!.isNotEmpty) {
+        s3TestMessage.value = 's3.testOkBucket'.trParams({
+          'bucket': res.bucket!,
+          'ms': '${res.latencyMs}',
+        });
+      } else {
+        s3TestMessage.value = 's3.testOkBuckets'.trParams({
+          'n': '${res.bucketCount ?? 0}',
+          'ms': '${res.latencyMs}',
+        });
+      }
+    } on EngineException catch (e) {
+      s3TestOk.value = false;
+      s3TestMessage.value = e.message;
+    } catch (e) {
+      s3TestOk.value = false;
+      s3TestMessage.value = '$e';
+    } finally {
+      testingS3.value = false;
+    }
+  }
+
   Future<void> save(BuildContext context) async {
     if (!validate()) return;
     final nav = Navigator.maybeOf(context);
     saving.value = true;
     try {
       final HostRow row;
-      if (isEasyTier) {
+      if (isS3) {
+        row = _buildS3Row();
+      } else if (isEasyTier) {
         row = HostRow(
           id: original?.id ?? '',
           groupId: selectedGroupId.value ?? original?.groupId ?? 1,
@@ -351,6 +490,7 @@ class HostEditController extends GetxController {
           favorites: original?.favorites ?? '',
           terminalScheme: original?.terminalScheme ?? '',
           easytierSettings: _buildEasyTierSettings(),
+          s3Settings: original?.s3Settings ?? const S3Settings(),
           passthrough: original?.passthrough ?? const {},
         );
       } else {
@@ -380,6 +520,7 @@ class HostEditController extends GetxController {
           proxy: _buildHostProxy(),
           easytierSettings:
               original?.easytierSettings ?? const EasyTierSettings(),
+          s3Settings: original?.s3Settings ?? const S3Settings(),
           passthrough: original?.passthrough ?? const {},
         );
       }
@@ -676,6 +817,320 @@ class HostEditPage extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     );
+  }
+
+  List<Widget> _buildS3Sections(BuildContext context, HostEditController c) {
+    final t = context.tokens;
+    return [
+      _sectionLabel(context, 's3.sectionConnection'.tr),
+      _formCard(context, [
+        _formRow(
+          Obx(() {
+            final currentPreset = c.s3Preset.value;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      's3.preset'.tr,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: t.mutedForeground,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      currentPreset,
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.warning,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = 6.0;
+                    final pillWidth = (constraints.maxWidth - spacing * 2) / 3;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: [
+                        for (final preset in S3HostPreset.all)
+                          _S3PresetPill(
+                            width: pillWidth,
+                            label: 's3.preset.${preset.id}'.tr,
+                            selected: currentPreset == preset.id,
+                            onTap: () => c.applyS3Preset(preset.id),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            );
+          }),
+        ),
+        _formRow(
+          Obx(
+            () => AppTextField(
+              controller: c.hostCtrl,
+              label: 's3.endpoint'.tr,
+              required: true,
+              hint: 's3.endpointHint'.tr,
+              error: c.errors['host'],
+              keyboardType: TextInputType.url,
+              borderless: true,
+              monospace: true,
+            ),
+          ),
+        ),
+        _formRow(
+          Obx(
+            () => AppTextField(
+              controller: c.s3BucketCtrl,
+              label: 's3.bucket'.tr,
+              hint: 's3.bucketHint'.tr,
+              error: c.errors['s3Bucket'],
+              borderless: true,
+              monospace: true,
+            ),
+          ),
+        ),
+        _formRow(
+          Obx(() {
+            final inferred = c.inferredS3Region;
+            final manualRegion = c.s3RegionText.value.trim();
+            final String badgeText;
+            final Color badgeFg;
+            final Color badgeBg;
+            if (manualRegion.isNotEmpty) {
+              badgeText = 's3.regionOverride'.trParams({'r': manualRegion});
+              badgeFg = t.primary;
+              badgeBg = t.primaryContainer;
+            } else if (inferred != null) {
+              badgeText = 's3.regionInferred'.trParams({'r': inferred});
+              badgeFg = t.teal;
+              badgeBg = t.tealSoft;
+            } else {
+              badgeText = 's3.regionDefault'.tr;
+              badgeFg = t.mutedForeground;
+              badgeBg = t.well;
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      's3.region'.tr,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: t.mutedForeground,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6.5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeBg,
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                          ),
+                          child: Text(
+                            badgeText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'JetBrains Mono',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: badgeFg,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                AppTextField(
+                  controller: c.s3RegionCtrl,
+                  hint: 's3.regionHint'.tr,
+                  borderless: true,
+                  monospace: true,
+                ),
+              ],
+            );
+          }),
+        ),
+        _formRow(
+          Obx(() {
+            final addr = c.s3Addressing.value;
+            final helper = switch (addr) {
+              S3Addressing.virtualHost => 's3.addressingVhostHint'.tr,
+              S3Addressing.path => 's3.addressingPathHint'.tr,
+              S3Addressing.auto => 's3.addressingAutoHint'.tr,
+            };
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  's3.addressing'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: t.mutedForeground,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: AppSegmentedControl<S3Addressing>(
+                    value: addr,
+                    segments: [
+                      AppSegment(
+                        value: S3Addressing.auto,
+                        label: 's3.addressingAuto'.tr,
+                      ),
+                      AppSegment(
+                        value: S3Addressing.path,
+                        label: 's3.addressingPath'.tr,
+                      ),
+                      AppSegment(
+                        value: S3Addressing.virtualHost,
+                        label: 's3.addressingVhost'.tr,
+                      ),
+                    ],
+                    onChanged: (v) => c.s3Addressing.value = v,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  helper,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      _sectionLabel(context, 's3.sectionAuth'.tr),
+      _formCard(context, [
+        _formRow(
+          AppTextField(
+            controller: c.userCtrl,
+            label: 's3.accessKey'.tr,
+            hint: 's3.accessKeyHint'.tr,
+            borderless: true,
+            monospace: true,
+          ),
+        ),
+        _formRow(
+          AppTextField(
+            controller: c.passwordCtrl,
+            label: 's3.secretKey'.tr,
+            hint: 's3.secretKeyHint'.tr,
+            secure: true,
+            borderless: true,
+            monospace: true,
+          ),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      Obx(
+        () => AppButton(
+          label: 's3.testConnection'.tr,
+          icon: AppIcons.zap,
+          variant: AppButtonVariant.secondary,
+          expanded: true,
+          loading: c.testingS3.value,
+          onPressed: c.testS3Connection,
+        ),
+      ),
+      Obx(() {
+        final msg = c.s3TestMessage.value;
+        final ok = c.s3TestOk.value;
+        if (msg == null || ok == null) return const SizedBox.shrink();
+        final fg = ok ? t.teal : t.destructive;
+        final bg = ok ? t.tealSoft : t.destructiveContainer;
+        final border = ok ? t.tealRing : t.destructive.withValues(alpha: 0.35);
+        return Container(
+          margin: const EdgeInsets.only(top: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: AppIcon(
+                  ok ? AppIcons.circleCheck : AppIcons.circleAlert,
+                  size: 15,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+      const SizedBox(height: AppSpacing.md),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: AppIcon(AppIcons.lock, size: 13, color: t.primary),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                's3.interopHint'.tr,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: t.mutedForeground,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   List<Widget> _buildEasyTierSections(
@@ -1370,9 +1825,12 @@ class HostEditPage extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   child: AppSegmentedControl<String>(
-                    value: c.isEasyTier ? 'easytier' : 'ssh',
+                    value: c.isS3
+                        ? 's3'
+                        : (c.isEasyTier ? 'easytier' : 'ssh'),
                     segments: [
                       AppSegment(value: 'ssh', label: 'edit.kindSsh'.tr),
+                      AppSegment(value: 's3', label: 'edit.kindS3'.tr),
                       AppSegment(
                         value: 'easytier',
                         label: 'edit.kindEasyTier'.tr,
@@ -1380,6 +1838,8 @@ class HostEditPage extends StatelessWidget {
                     ],
                     onChanged: (v) {
                       c.errors.clear();
+                      c.s3TestOk.value = null;
+                      c.s3TestMessage.value = null;
                       c.kind.value = v;
                     },
                   ),
@@ -1490,7 +1950,9 @@ class HostEditPage extends StatelessWidget {
           Obx(
             () => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: c.isEasyTier
+              children: c.isS3
+                  ? _buildS3Sections(context, c)
+                  : c.isEasyTier
                   ? _buildEasyTierSections(context, c)
                   : _buildSshSections(context, c),
             ),
@@ -1506,6 +1968,56 @@ class HostEditPage extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _S3PresetPill extends StatelessWidget {
+  const _S3PresetPill({
+    required this.width,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final double width;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: selected ? t.warningSoft : t.recessed,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: selected ? t.warningRing : t.cardBorder,
+            width: selected ? 1.2 : 1.0,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? t.warning : t.foreground,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

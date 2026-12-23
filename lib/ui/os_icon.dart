@@ -29,7 +29,9 @@ String? normalizeOsPlatform(String raw) {
 /// V3 主机 OS / 协议徽标瓦片：
 /// - SSH/SFTP 且有已知平台：渲染 `assets/icons/os/*.svg` + 克制 OS 语义底色；
 /// - SSH/SFTP 无平台信息：渲染精密终端图标（在线着 teal / 空闲着 primary）；
-/// - 桌面端只读协议（S3 / RDP / VNC 等）：渲染等宽缩写铭牌；
+/// - S3 对象存储：渲染琥珀色立方体（固定桶）/ 层叠（根模式全部桶）图标；
+/// - EasyTier 组网：渲染天蓝/青绿地球图标；
+/// - 桌面端只读协议（RDP / VNC 等）：渲染等宽缩写铭牌；
 /// - 存在活跃会话时叠加柔和 teal 光环与右下角在线圆点。
 class OsPlatformTile extends StatelessWidget {
   const OsPlatformTile({
@@ -38,6 +40,7 @@ class OsPlatformTile extends StatelessWidget {
     required this.platform,
     required this.connectable,
     required this.live,
+    this.s3RootMode = false,
     this.size = 38,
     this.radius = 11,
   });
@@ -46,13 +49,16 @@ class OsPlatformTile extends StatelessWidget {
   final String platform;
   final bool connectable;
   final bool live;
+  final bool s3RootMode;
   final double size;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final isEasyTier = HostKind.fromStrOrDefault(kind) == HostKind.easyTier;
+    final parsedKind = HostKind.fromStrOrDefault(kind);
+    final isEasyTier = parsedKind == HostKind.easyTier;
+    final isS3 = parsedKind == HostKind.s3;
     final osKey = connectable ? normalizeOsPlatform(platform) : null;
     final iconSize = (size * 0.48).clamp(13.0, 20.0);
 
@@ -70,6 +76,19 @@ class OsPlatformTile extends StatelessWidget {
         ),
       );
       inner = AppIcon(AppIcons.globe, size: iconSize, color: accent);
+    } else if (isS3) {
+      deco = BoxDecoration(
+        color: t.warningSoft,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: t.warning.withValues(alpha: t.isDark ? 0.30 : 0.26),
+        ),
+      );
+      inner = AppIcon(
+        s3RootMode ? AppIcons.layers : AppIcons.hardDrive,
+        size: iconSize,
+        color: t.warning,
+      );
     } else if (!connectable) {
       deco = BoxDecoration(
         color: t.well,
@@ -166,20 +185,47 @@ class OsPlatformTile extends StatelessWidget {
   }
 }
 
-/// 折叠态机架摘要栏右侧的微型 OS 预览图标（18×18）。
+/// 折叠态机架摘要栏右侧的微型 OS / 协议预览图标（18×18）。
 class OsPlatformMiniDot extends StatelessWidget {
   const OsPlatformMiniDot({
     super.key,
     required this.platform,
     required this.connectable,
+    this.kind = 'ssh',
   });
 
   final String platform;
   final bool connectable;
+  final String kind;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final parsedKind = HostKind.fromStrOrDefault(kind);
+    if (parsedKind == HostKind.s3) {
+      return Container(
+        width: 18,
+        height: 18,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: t.warningSoft,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: AppIcon(AppIcons.hardDrive, size: 10, color: t.warning),
+      );
+    }
+    if (parsedKind == HostKind.easyTier) {
+      return Container(
+        width: 18,
+        height: 18,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: t.skySoft,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: AppIcon(AppIcons.globe, size: 10, color: t.sky),
+      );
+    }
     final osKey = connectable ? normalizeOsPlatform(platform) : null;
     if (osKey != null) {
       final palette = t.osStyle(osKey);

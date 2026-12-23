@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../domain/enums.dart';
+import '../../domain/s3.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/easytier_controller.dart';
@@ -294,6 +295,7 @@ class _ScopeRail extends StatelessWidget {
           AppFilterChip(
             label: kind.label,
             count: c != null && c > 0 ? '$c' : null,
+            dotColor: kind == HostKind.s3 ? t.warning : null,
             compact: dense,
             selected: !activeOnly && currentKind == kind,
             onTap: () => hosts.setKindFilter(kind),
@@ -665,7 +667,7 @@ class _RackGroupSectionState extends State<_RackGroupSection>
             hPad: hPad,
             background: widget.dense ? t.recessed : t.background,
             previewPlatforms: previewHosts
-                .map((h) => (h.platform, h.connectable))
+                .map((h) => (h.platform, h.connectable, h.kind))
                 .toList(growable: false),
             onTap: _handleToggle,
             onMenu: view.group.id == -1 ? null : _handleMenu,
@@ -784,7 +786,7 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double radius;
   final double hPad;
   final Color background;
-  final List<(String, bool)> previewPlatforms;
+  final List<(String, bool, String)> previewPlatforms;
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
@@ -894,7 +896,7 @@ class _RackHeaderContent extends StatelessWidget {
   final bool expanded;
   final bool openBottom;
   final bool dense;
-  final List<(String, bool)> previewPlatforms;
+  final List<(String, bool, String)> previewPlatforms;
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
@@ -1023,6 +1025,7 @@ class _RackHeaderContent extends StatelessWidget {
                   OsPlatformMiniDot(
                     platform: previewPlatforms[i].$1,
                     connectable: previewPlatforms[i].$2,
+                    kind: previewPlatforms[i].$3,
                   ),
                 ],
                 const SizedBox(width: 4),
@@ -1329,6 +1332,9 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 platform: host.platform,
                                 connectable: host.connectable,
                                 live: isLive,
+                                s3RootMode:
+                                    host.isS3 &&
+                                    host.s3Settings.bucket.trim().isEmpty,
                                 size: 34,
                                 radius: 10,
                               ),
@@ -1346,6 +1352,14 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   fg: t.faintForeground,
                                   bg: t.well,
                                   border: t.cardBorder,
+                                )
+                              else if (host.isS3)
+                                _MicroBadge(
+                                  label: host.s3Settings.bucket.trim().isEmpty
+                                      ? 's3.allBucketsShort'.tr
+                                      : 'S3',
+                                  fg: t.warning,
+                                  bg: t.warningSoft,
                                 )
                               else if (host.isEasyTier)
                                 _MicroBadge(
@@ -1407,6 +1421,26 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                       ),
                                     ),
                                   ],
+                                ] else if (host.isS3) ...[
+                                  Flexible(
+                                    child: host.s3Settings.bucket
+                                            .trim()
+                                            .isNotEmpty
+                                        ? _TagMicroPill(
+                                            tag: host.s3Settings.bucket.trim(),
+                                            query: widget.query,
+                                          )
+                                        : Text(
+                                            's3.preset.${host.s3Settings.preset}'
+                                                .tr,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: t.faintForeground,
+                                            ),
+                                          ),
+                                  ),
                                 ] else if (host.tags.isNotEmpty)
                                   Flexible(
                                     child: _TagMicroPill(
@@ -1448,6 +1482,56 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: t.coral,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else if (host.isS3)
+                                  Material(
+                                    color: t.warningSoft,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(7),
+                                      side: BorderSide(
+                                        color: t.warning.withValues(
+                                          alpha: 0.28,
+                                        ),
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => shell.openS3(host.id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6.5,
+                                          vertical: 4,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              host.s3Settings.bucket
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? AppIcons.layers
+                                                  : AppIcons.folder,
+                                              size: 11,
+                                              color: t.warning,
+                                            ),
+                                            const SizedBox(width: 3.5),
+                                            Text(
+                                              host.s3Settings.bucket
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? 's3.buckets'.tr
+                                                  : 's3.browse'.tr,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: t.warning,
                                                 height: 1.0,
                                               ),
                                             ),
@@ -1728,6 +1812,18 @@ class _HostRowState extends State<_HostRow>
                                     },
                                   ),
                                   const SizedBox(width: 6),
+                                ] else if (widget.host.isS3) ...[
+                                  _SwipeActionPill(
+                                    icon: AppIcons.hardDrive,
+                                    label: 'S3',
+                                    fg: t.warning,
+                                    bg: t.warningSoft,
+                                    onTap: () {
+                                      _closeSwipe();
+                                      shell.openS3(widget.host.id);
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
                                 ] else if (widget.host.isEasyTier) ...[
                                   _SwipeActionPill(
                                     icon: AppIcons.power,
@@ -1925,6 +2021,9 @@ Widget _hostTileBody(
       : t.mutedForeground.withValues(alpha: 0.78);
   final shownTags = host.tags.take(isLive ? 1 : 2).toList(growable: false);
 
+  final s3Bucket = host.s3Settings.bucket.trim();
+  final s3RootMode = host.isS3 && s3Bucket.isEmpty;
+
   final content = Padding(
     padding: EdgeInsets.fromLTRB(
       dense ? 11 : 13,
@@ -1939,6 +2038,7 @@ Widget _hostTileBody(
           platform: host.platform,
           connectable: host.connectable,
           live: isLive,
+          s3RootMode: s3RootMode,
           size: dense ? 30.0 : 38.0,
           radius: dense ? 8.5 : 11.0,
         ),
@@ -1985,6 +2085,29 @@ Widget _hostTileBody(
                       bg: t.well,
                       border: t.cardBorder,
                     ),
+                  ] else if (host.isS3 && !dense) ...[
+                    const SizedBox(width: 5.5),
+                    _MicroBadge(
+                      label: 'S3',
+                      fg: t.warning,
+                      bg: t.warningSoft,
+                      monospace: true,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 112),
+                        child: _MicroBadge(
+                          label: s3Bucket.isNotEmpty
+                              ? s3Bucket
+                              : 's3.allBuckets'.tr,
+                          fg: t.mutedForeground,
+                          bg: t.well,
+                          monospace: s3Bucket.isNotEmpty,
+                        ),
+                      ),
+                    ),
                   ] else if (host.isEasyTier && !dense) ...[
                     const SizedBox(width: 5.5),
                     _MicroBadge(
@@ -2002,11 +2125,22 @@ Widget _hostTileBody(
               Row(
                 children: [
                   Flexible(
-                    child: _EndpointText(
-                      host: host,
-                      fontSize: dense ? 10.5 : 11.5,
-                      color: subColor,
-                    ),
+                    child: host.isS3 && dense
+                        ? Text(
+                            '${s3Bucket.isNotEmpty ? s3Bucket : 's3.allBuckets'.tr} · ${displayS3Endpoint(host.hostname)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'JetBrains Mono',
+                              fontSize: 10.5,
+                              color: subColor,
+                            ),
+                          )
+                        : _EndpointText(
+                            host: host,
+                            fontSize: dense ? 10.5 : 11.5,
+                            color: subColor,
+                          ),
                   ),
                   if (host.connectable && !dense) ...[
                     const SizedBox(width: 6),
@@ -2023,6 +2157,17 @@ Widget _hostTileBody(
                         ),
                       ),
                     ],
+                  ] else if (host.isS3 && !dense && lastMs != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      _compactRecency(lastMs),
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        color: t.faintForeground,
+                      ),
+                    ),
                   ] else if (host.isEasyTier &&
                       isLive &&
                       etInfo != null &&
@@ -2044,6 +2189,17 @@ Widget _hostTileBody(
             ],
           ),
         ),
+        if (host.isS3 && !dense) ...[
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: AppIcon(
+              AppIcons.chevronRight,
+              size: 15,
+              color: t.faintForeground,
+            ),
+          ),
+        ],
         if (host.connectable && !dense) ...[
           const SizedBox(width: 8),
           if (interactive)
@@ -2170,12 +2326,14 @@ class _MicroBadge extends StatelessWidget {
     required this.fg,
     required this.bg,
     this.border,
+    this.monospace = false,
   });
 
   final String label;
   final Color fg;
   final Color bg;
   final Color? border;
+  final bool monospace;
 
   @override
   Widget build(BuildContext context) {
@@ -2189,8 +2347,10 @@ class _MicroBadge extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         softWrap: false,
         style: TextStyle(
+          fontFamily: monospace ? 'JetBrains Mono' : null,
           fontSize: 9.5,
           fontWeight: FontWeight.w600,
           color: fg,
@@ -2386,10 +2546,8 @@ class _HighlightedText extends StatelessWidget {
 /// 列表副标题里的地址：S3 / WebDAV / 串口 / EasyTier 不拼 `user@host:port`。
 String _displayEndpoint(HostRow host) {
   return switch (HostKind.fromStrOrDefault(host.kind)) {
-    HostKind.s3 ||
-    HostKind.webdav ||
-    HostKind.serial ||
-    HostKind.easyTier => host.hostname,
+    HostKind.s3 => displayS3Endpoint(host.hostname),
+    HostKind.webdav || HostKind.serial || HostKind.easyTier => host.hostname,
     _ => host.endpoint,
   };
 }

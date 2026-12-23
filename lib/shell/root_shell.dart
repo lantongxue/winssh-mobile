@@ -23,7 +23,9 @@ class RootBinding extends Bindings {
     Get.put(EasyTierController(), permanent: true);
     Get.put(SessionsController(), permanent: true);
     Get.put(TransfersController(), permanent: true);
-    Get.put(DownloadsController(), permanent: true);
+    if (!Get.isRegistered<DownloadsController>()) {
+      Get.put(DownloadsController(), permanent: true);
+    }
     Get.put(BackupSyncController(), permanent: true);
     Get.put(ShellController(), permanent: true);
   }

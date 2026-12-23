@@ -274,9 +274,12 @@ class Bucket {
   );
 
   factory Bucket.fromXml(XmlElement xml) {
+    final createdRaw = getProp(xml, 'CreationDate')?.text;
     return Bucket(
-      DateTime.parse(getProp(xml, 'CreationDate')!.text),
-      getProp(xml, 'Name')!.text,
+      createdRaw == null || createdRaw.isEmpty
+          ? null
+          : DateTime.tryParse(createdRaw),
+      getProp(xml, 'Name')?.text ?? '',
     );
   }
 
@@ -515,7 +518,10 @@ class CopyObjectResult {
 
   CopyObjectResult.fromXml(XmlElement xml) {
     eTag = getProp(xml, 'ETag')?.text;
-    lastModified = DateTime.parse(getProp(xml, 'LastModified')!.text);
+    final modifiedRaw = getProp(xml, 'LastModified')?.text;
+    lastModified = modifiedRaw == null || modifiedRaw.isEmpty
+        ? null
+        : DateTime.tryParse(modifiedRaw);
   }
 
   XmlNode toXml() {
@@ -2248,9 +2254,12 @@ class Object {
   Object.fromXml(XmlElement xml) {
     eTag = getProp(xml, 'ETag')?.text;
     key = getProp(xml, 'Key')?.text;
-    lastModified = DateTime.parse(getProp(xml, 'LastModified')!.text);
+    final modifiedRaw = getProp(xml, 'LastModified')?.text;
+    lastModified = modifiedRaw == null || modifiedRaw.isEmpty
+        ? null
+        : DateTime.tryParse(modifiedRaw);
     owner = Owner.fromXml(getProp(xml, 'Owner'));
-    size = int.tryParse(getProp(xml, 'Size')!.text);
+    size = int.tryParse(getProp(xml, 'Size')?.text ?? '');
     storageClass = getProp(xml, 'StorageClass')?.text;
   }
 

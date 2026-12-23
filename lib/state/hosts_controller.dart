@@ -177,7 +177,7 @@ class HostsController extends GetxController {
     final sessions = Get.isRegistered<SessionsController>()
         ? Get.find<SessionsController>()
         : null;
-    final list = hosts.where((h) => h.connectable).toList();
+    final list = hosts.where((h) => h.isSupported).toList();
     list.sort((a, b) {
       final aLive = sessions?.hasActiveSessionForHost(a.id) ?? false;
       final bLive = sessions?.hasActiveSessionForHost(b.id) ?? false;
@@ -319,6 +319,8 @@ class HostsController extends GetxController {
         h.endpoint.toLowerCase().contains(q) ||
         h.user.toLowerCase().contains(q) ||
         h.hostname.toLowerCase().contains(q) ||
+        h.s3Settings.bucket.toLowerCase().contains(q) ||
+        h.s3Settings.preset.toLowerCase().contains(q) ||
         groupName.toLowerCase().contains(q) ||
         h.tags.any((t) => t.toLowerCase().contains(q));
   }

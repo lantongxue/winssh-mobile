@@ -222,22 +222,36 @@ class _TransferCard extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            p.state == TransferState.failed
-                                ? '${'transfers.failed'.tr} · ${p.error ?? ''}'
-                                : p.hostLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: p.state == TransferState.failed
-                                  ? null
-                                  : 'JetBrains Mono',
-                              fontSize: 11.5,
-                              color: p.state == TransferState.failed
-                                  ? t.destructive
-                                  : t.mutedForeground,
-                            ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              AppBadge(
+                                label: p.isS3 ? 'S3' : 'SFTP',
+                                tone: p.isS3
+                                    ? AppBadgeTone.warning
+                                    : AppBadgeTone.muted,
+                                monospace: true,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  p.state == TransferState.failed
+                                      ? '${'transfers.failed'.tr} · ${p.error ?? ''}'
+                                      : p.hostLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: p.state == TransferState.failed
+                                        ? null
+                                        : 'JetBrains Mono',
+                                    fontSize: 11.5,
+                                    color: p.state == TransferState.failed
+                                        ? t.destructive
+                                        : t.mutedForeground,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -250,7 +264,9 @@ class _TransferCard extends StatelessWidget {
                           fontFamily: 'JetBrains Mono',
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: t.primary,
+                          color: p.direction == TransferDirection.up
+                              ? t.warning
+                              : t.primary,
                         ),
                       ),
                       TransferState.queued => AppBadge(
@@ -311,7 +327,10 @@ class _TransferCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${Fmt.bytes(p.done)} / ${Fmt.bytes(p.total)} · ${Fmt.bytes(p.bytesPerSec)}/s${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
+                          '${Fmt.bytes(p.done)} / ${Fmt.bytes(p.total)}'
+                          '${p.partTotal != null && p.partTotal! > 1 ? ' · ${'transfers.partProgress'.trParams({'cur': '${p.partIndex ?? 0}', 'total': '${p.partTotal}'})}' : ''}'
+                          ' · ${Fmt.bytes(p.bytesPerSec)}/s'
+                          '${eta.isEmpty ? '' : ' · ${'transfers.eta'.trParams({'t': eta})}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

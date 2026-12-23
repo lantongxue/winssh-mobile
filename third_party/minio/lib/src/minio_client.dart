@@ -9,6 +9,24 @@ import 'package:minio/src/minio_s3.dart';
 import 'package:minio/src/minio_sign.dart';
 import 'package:minio/src/utils.dart';
 
+/// Cancelable HTTP transport handle for long-running S3 transfers.
+class MinioTransferClient {
+  MinioTransferClient() : _client = Client();
+
+  final Client _client;
+  bool _closed = false;
+
+  bool get isClosed => _closed;
+
+  Client get raw => _client;
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _client.close();
+  }
+}
+
 class MinioRequest extends StreamedRequest {
   MinioRequest(super.method, super.url, {this.onProgress});
 
@@ -116,7 +134,7 @@ class MinioResponse extends BaseResponse {
 
 class MinioClient {
   MinioClient(this.minio) {
-    anonymous = minio.accessKey.isEmpty && minio.secretKey.isEmpty;
+    anonymous = minio.accessKey.isEmpty || minio.secretKey.isEmpty;
     enableSHA256 = !anonymous && !minio.useSSL;
     port = minio.port;
   }
@@ -138,6 +156,7 @@ class MinioClient {
     Map<String, dynamic>? queries,
     Map<String, String>? headers,
     void Function(int)? onProgress,
+    Client? httpClient,
   }) async {
     if (bucket != null) {
       region ??= await minio.getBucketRegion(bucket);
@@ -157,22 +176,27 @@ class MinioClient {
     );
     request.body = payload;
 
-    final date = DateTime.now().toUtc();
-    final sha256sum = enableSHA256 ? sha256Hex(payload) : 'UNSIGNED-PAYLOAD';
-    request.headers.addAll({
-      'user-agent': userAgent,
-      'x-amz-date': makeDateLong(date),
-      'x-amz-content-sha256': sha256sum,
-    });
+    request.headers['user-agent'] = userAgent;
 
-    if (minio.sessionToken != null) {
-      request.headers['x-amz-security-token'] = minio.sessionToken!;
+    if (!anonymous) {
+      final date = DateTime.now().toUtc();
+      final sha256sum = enableSHA256 ? sha256Hex(payload) : 'UNSIGNED-PAYLOAD';
+      request.headers.addAll({
+        'x-amz-date': makeDateLong(date),
+        'x-amz-content-sha256': sha256sum,
+      });
+
+      if (minio.sessionToken != null) {
+        request.headers['x-amz-security-token'] = minio.sessionToken!;
+      }
+
+      final authorization = signV4(minio, request, date, region);
+      request.headers['authorization'] = authorization;
     }
 
-    final authorization = signV4(minio, request, date, region);
-    request.headers['authorization'] = authorization;
     logRequest(request);
-    final response = await request.send();
+    final response =
+        httpClient != null ? await httpClient.send(request) : await request.send();
     return response;
   }
 
@@ -186,6 +210,7 @@ class MinioClient {
     Map<String, dynamic>? queries,
     Map<String, String>? headers,
     void Function(int)? onProgress,
+    Client? httpClient,
   }) async {
     final stream = await _request(
       method: method,
@@ -197,6 +222,7 @@ class MinioClient {
       queries: queries,
       headers: headers,
       onProgress: onProgress,
+      httpClient: httpClient,
     );
 
     final response = await MinioResponse.fromStream(stream);
@@ -214,6 +240,7 @@ class MinioClient {
     dynamic payload = '',
     Map<String, dynamic>? queries,
     Map<String, String>? headers,
+    Client? httpClient,
   }) async {
     final response = await _request(
       method: method,
@@ -224,6 +251,7 @@ class MinioClient {
       resource: resource,
       queries: queries,
       headers: headers,
+      httpClient: httpClient,
     );
 
     logResponse(response);
@@ -258,37 +286,47 @@ class MinioClient {
     Map<String, dynamic>? queries,
   ) {
     var host = minio.endPoint.toLowerCase();
-    var path = '/';
 
     bool pathStyle = minio.pathStyle ?? true;
-    if (isAmazonEndpoint(host)) {
-      host = getS3Endpoint(minio.region!);
-      pathStyle = !isVirtualHostStyle(host, minio.useSSL, bucket);
+    if (isAmazonEndpoint(host) && bucket != null) {
+      final r = minio.region;
+      if (r != null && r.isNotEmpty) {
+        host = getS3Endpoint(r);
+      }
+      if (minio.pathStyle == null) {
+        pathStyle = !isVirtualHostStyle(host, minio.useSSL, bucket);
+      }
     }
 
+    final segments = <String>[];
     if (!pathStyle) {
       if (bucket != null) host = '$bucket.$host';
-      if (object != null) path = '/$object';
+      if (object != null && object.isNotEmpty) {
+        segments.addAll(object.split('/'));
+      }
     } else {
-      if (bucket != null) path = '/$bucket';
-      if (object != null) path = '/$bucket/$object';
+      if (bucket != null) segments.add(bucket);
+      if (object != null && object.isNotEmpty) {
+        segments.addAll(object.split('/'));
+      }
     }
 
     final query = StringBuffer();
     if (resource != null) {
       query.write(resource);
     }
-    if (queries != null) {
+    if (queries != null && queries.isNotEmpty) {
       if (query.isNotEmpty) query.write('&');
       query.write(encodeQueries(queries));
     }
 
+    final queryStr = query.toString();
     return Uri(
       scheme: minio.useSSL ? 'https' : 'http',
       host: host,
       port: minio.port,
-      pathSegments: path.split('/'),
-      query: query.toString(),
+      pathSegments: segments.isEmpty ? const [''] : segments,
+      query: queryStr.isEmpty ? null : queryStr,
     );
   }
 

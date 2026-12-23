@@ -20,6 +20,7 @@ import 'backup_api.dart';
 import 'backup_sync_api.dart';
 import 'easytier/native_easytier_api.dart';
 import 'file_store_base.dart';
+import 's3/dart_s3_api.dart';
 import 'sftp/dart_sftp_api.dart';
 import 'ssh/dart_ssh_api.dart';
 import 'stub_engine.dart';
@@ -40,6 +41,7 @@ class DartEngineApi implements EngineApi {
     required String dbPath,
     required SshApi sshApi,
     required SftpApi sftpApi,
+    required S3Api s3Api,
     required TransfersApi transfersApi,
     required EasyTierApi easytierApi,
   }) : _dbService = dbService,
@@ -50,6 +52,7 @@ class DartEngineApi implements EngineApi {
     settings = _DartSettingsApi(_dbService);
     ssh = sshApi;
     sftp = sftpApi;
+    s3 = s3Api;
     transfers = transfersApi;
     backup = DartBackupApi(_dbService, _dbPath);
     backupSync = DartBackupSyncApi(_dbService, _dbPath);
@@ -77,6 +80,7 @@ class DartEngineApi implements EngineApi {
       dbPath: dbService.persistent ? dbPath : '',
       sshApi: sshApi,
       sftpApi: DartSftpApi(sshApi),
+      s3Api: const DartS3Api(),
       transfersApi: DartTransfersApi(sshApi),
       easytierApi: NativeEasyTierApi(),
     );
@@ -97,6 +101,8 @@ class DartEngineApi implements EngineApi {
   late final SshApi ssh;
   @override
   late final SftpApi sftp;
+  @override
+  late final S3Api s3;
   @override
   late final TransfersApi transfers;
   @override
@@ -120,6 +126,7 @@ class DartEngineApi implements EngineApi {
       dbPath: dbPath,
       sshApi: stub.ssh,
       sftpApi: stub.sftp,
+      s3Api: stub.s3,
       transfersApi: stub.transfers,
       easytierApi: stub.easytier,
     );
@@ -175,6 +182,7 @@ class _DartHostsApi implements HostsApi {
       tags: record.tags,
       proxy: record.proxy,
       easytierSettings: record.easytierSettings,
+      s3Settings: record.s3Settings,
       favorites: record.favorites,
       terminalScheme: record.terminalScheme,
       passthrough: {...existing.passthrough, ...record.passthrough},

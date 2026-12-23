@@ -284,6 +284,8 @@ class _DiskStagingEngine implements EngineApi {
   @override
   SftpApi get sftp => _inner.sftp;
   @override
+  S3Api get s3 => _inner.s3;
+  @override
   BackupApi get backup => _inner.backup;
   @override
   BackupSyncApi get backupSync => _inner.backupSync;

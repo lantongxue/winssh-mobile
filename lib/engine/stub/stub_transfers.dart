@@ -4,12 +4,19 @@ import 'dart:typed_data';
 
 import '../api.dart';
 import '../file_store_base.dart';
+import '../s3/dart_s3_api.dart';
+import 'stub_s3.dart';
 import 'stub_sftp.dart';
 
 /// 占位传输引擎：进度节流 ≤4 次/秒/任务（§3.5），
 /// 同一连接最多 2 个并行传输、其余排队（§5.6 设计常量）。
 class StubTransfersApi implements TransfersApi {
-  StubTransfersApi(this._files, this._fsResolver, this._hostLabelResolver);
+  StubTransfersApi(
+    this._files,
+    this._fsResolver,
+    this._hostLabelResolver, {
+    this.s3,
+  });
 
   static const int maxParallelPerSession = 2;
   static const Duration tick = Duration(milliseconds: 250);
@@ -17,10 +24,13 @@ class StubTransfersApi implements TransfersApi {
   final FileStore _files;
   final StubFs? Function(String sessionId) _fsResolver;
   final String Function(String sessionId) _hostLabelResolver;
+  final StubS3Api? s3;
 
   final Map<String, TransferProgress> _tasks = {};
   final Map<String, Timer> _timers = {};
   final Map<String, _Stage> _stages = {};
+  final Map<String, HostRow> _s3Hosts = {};
+  final Map<String, Uint8List> _s3Payloads = {};
   final _progress = StreamController<TransferProgress>.broadcast();
   int _seq = 0;
 
@@ -49,6 +59,10 @@ class StubTransfersApi implements TransfersApi {
   void _start(String id) {
     final t = _tasks[id];
     if (t == null) return;
+    if (t.isS3) {
+      _startS3(t);
+      return;
+    }
     final fs = _fsResolver(t.sessionId);
     if (fs == null) {
       _emit(t.copyWith(state: TransferState.failed, error: '连接中断'));
@@ -67,6 +81,55 @@ class StubTransfersApi implements TransfersApi {
         timer.cancel();
         _timers.remove(id);
         _finish(current, fs);
+      } else {
+        _emit(
+          current.copyWith(
+            done: done,
+            bytesPerSec: step * (1000 ~/ tick.inMilliseconds),
+          ),
+        );
+      }
+    });
+  }
+
+  void _startS3(TransferProgress t) {
+    final s3Api = s3;
+    final host = _s3Hosts[t.id];
+    if (s3Api == null || host == null) {
+      _emit(t.copyWith(state: TransferState.failed, error: 'S3 引擎未初始化'));
+      return;
+    }
+    _emit(t.copyWith(state: TransferState.running));
+    final step = (t.total / 4).ceil().clamp(1, 1 << 30);
+    _timers[t.id] = Timer.periodic(tick, (timer) {
+      final current = _tasks[t.id];
+      if (current == null || current.state != TransferState.running) {
+        timer.cancel();
+        return;
+      }
+      final done = (current.done + step).clamp(0, current.total);
+      if (done >= current.total) {
+        timer.cancel();
+        _timers.remove(t.id);
+        try {
+          if (current.direction == TransferDirection.down) {
+            final bytes = s3Api.readBytes(host, current.remotePath);
+            _files.writeBytes(current.localPath, bytes);
+          } else {
+            final payload = _s3Payloads.remove(current.id) ?? Uint8List(0);
+            s3Api.writeBytes(host, current.remotePath, payload);
+          }
+          _emit(
+            current.copyWith(
+              done: current.total,
+              state: TransferState.done,
+              bytesPerSec: 0,
+            ),
+          );
+        } catch (e) {
+          _emit(current.copyWith(state: TransferState.failed, error: '$e'));
+        }
+        _pump();
       } else {
         _emit(
           current.copyWith(
@@ -177,6 +240,78 @@ class StubTransfersApi implements TransfersApi {
   }
 
   @override
+  Future<String> s3Download(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final loc = DartS3Api.locateObject(host, panelPath);
+    final id = 't${++_seq}';
+    var total = totalSize;
+    if (total == 0 && s3 != null) {
+      try {
+        total = s3!.readBytes(host, panelPath).length;
+      } catch (_) {}
+    }
+    _s3Hosts[id] = host;
+    _emit(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.down,
+        protocol: TransferProtocol.s3,
+        sessionId: 's3:${host.id}',
+        remotePath: panelPath,
+        localPath: localPath,
+        done: 0,
+        total: total,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: '${host.displayName} · ${loc.bucket}',
+        createdAt: DateTime.now(),
+      ),
+    );
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> s3Upload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final loc = DartS3Api.locateObject(host, panelPath);
+    final builder = BytesBuilder();
+    await for (final chunk in data) {
+      builder.add(chunk);
+    }
+    final bytes = builder.takeBytes();
+    final id = 't${++_seq}';
+    _s3Hosts[id] = host;
+    _s3Payloads[id] = bytes;
+    _emit(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.up,
+        protocol: TransferProtocol.s3,
+        sessionId: 's3:${host.id}',
+        remotePath: panelPath,
+        localPath: '',
+        done: 0,
+        total: bytes.isNotEmpty ? bytes.length : totalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: '${host.displayName} · ${loc.bucket}',
+        createdAt: DateTime.now(),
+      ),
+    );
+    _pump();
+    return id;
+  }
+
+  @override
   void cancel(String transferId) {
     final t = _tasks[transferId];
     if (t == null) return;
@@ -184,6 +319,7 @@ class StubTransfersApi implements TransfersApi {
       return;
     }
     _timers.remove(transferId)?.cancel();
+    _s3Payloads.remove(transferId);
     _emit(t.copyWith(state: TransferState.cancelled, bytesPerSec: 0));
     _pump();
   }
@@ -216,12 +352,20 @@ class StubTransfersApi implements TransfersApi {
 
   @override
   void clearFinished() {
-    _tasks.removeWhere(
-      (_, t) =>
-          t.state == TransferState.done ||
-          t.state == TransferState.failed ||
-          t.state == TransferState.cancelled,
-    );
+    final removedIds = _tasks.entries
+        .where(
+          (e) =>
+              e.value.state == TransferState.done ||
+              e.value.state == TransferState.failed ||
+              e.value.state == TransferState.cancelled,
+        )
+        .map((e) => e.key)
+        .toList();
+    for (final id in removedIds) {
+      _tasks.remove(id);
+      _s3Hosts.remove(id);
+      _s3Payloads.remove(id);
+    }
   }
 
   @override
@@ -234,6 +378,8 @@ class StubTransfersApi implements TransfersApi {
       return;
     }
     _tasks.remove(transferId);
+    _s3Hosts.remove(transferId);
+    _s3Payloads.remove(transferId);
   }
 
   void dispose() {

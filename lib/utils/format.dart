@@ -25,28 +25,32 @@ abstract final class Fmt {
 
   /// 相对时间（列表行弱文本）。
   static String relativeTime(DateTime time) {
+    final local = time.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(time);
+    final diff = now.difference(local);
     if (diff.inSeconds < 60) return 'time.justNow'.tr;
     if (diff.inMinutes < 60) {
       return 'time.minutesAgo'.trParams({'n': '${diff.inMinutes}'});
     }
-    if (diff.inHours < 24 && now.day == time.day) {
+    if (diff.inHours < 24 && now.day == local.day) {
       return 'time.hoursAgo'.trParams({'n': '${diff.inHours}'});
     }
     final yesterday = now.subtract(const Duration(days: 1));
-    if (yesterday.day == time.day &&
-        yesterday.month == time.month &&
-        yesterday.year == time.year) {
-      return 'time.yesterdayAt'.trParams({'t': _hm(time)});
+    if (yesterday.day == local.day &&
+        yesterday.month == local.month &&
+        yesterday.year == local.year) {
+      return 'time.yesterdayAt'.trParams({'t': _hm(local)});
     }
     if (diff.inDays < 7) {
       return 'time.daysAgo'.trParams({'n': '${diff.inDays}'});
     }
-    return _date(time);
+    return _date(local);
   }
 
-  static String dateTime(DateTime time) => '${_date(time)} ${_hm(time)}';
+  static String dateTime(DateTime time) {
+    final local = time.toLocal();
+    return '${_date(local)} ${_hm(local)}';
+  }
 
   static final Map<String, DateFormat> _hmCache = {};
   static final Map<String, DateFormat> _dateCache = {};

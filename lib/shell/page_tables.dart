@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../features/easytier/easytier_console_page.dart';
 import '../features/hosts/host_edit_page.dart';
 import '../features/hosts/hosts_page.dart';
+import '../features/s3/s3_page.dart';
 import '../features/sessions/sessions_page.dart';
 import '../features/settings/about_page.dart';
 import '../features/settings/backup_page.dart';
@@ -23,6 +24,7 @@ List<GetPage> hostTabPages() => [
   GetPage(name: Routes.hosts, page: () => const HostsPage()),
   _hostEditPage(),
   GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
+  GetPage(name: Routes.s3, page: () => const S3Page()),
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
@@ -54,6 +56,7 @@ List<GetPage> settingsTabPages() => [
 List<GetPage> contentPages() => [
   GetPage(name: Routes.welcome, page: () => const WelcomePage()),
   GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
+  GetPage(name: Routes.s3, page: () => const S3Page()),
   _sessionPage(),
   _sftpPage(),
   _hostEditPage(),

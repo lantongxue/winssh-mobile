@@ -311,15 +311,17 @@ void main() {
       expect(encodeS3Settings(S3Settings.defaultValue), '');
     });
 
-    test('S3Settings 往返', () {
+    test('S3Settings 往返（snake_case 与桌面端 serde 对齐）', () {
       const s = S3Settings(
         preset: 'aws',
         bucket: 'my-bucket',
         region: 'us-east-1',
         addressing: S3Addressing.virtualHost,
       );
+      expect(S3Addressing.virtualHost.asStr, 'virtual_host');
       final encoded = encodeS3Settings(s);
       expect(encoded, isNotEmpty);
+      expect(encoded, contains('"addressing":"virtual_host"'));
       final decoded = decodeS3Settings(encoded);
       expect(decoded.preset, 'aws');
       expect(decoded.bucket, 'my-bucket');

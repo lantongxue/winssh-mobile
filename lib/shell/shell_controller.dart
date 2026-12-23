@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import '../engine/api.dart';
 import '../routes.dart';
+import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
 import '../ui/toast.dart';
 
@@ -70,8 +71,12 @@ class ShellController extends GetxController {
     return false;
   }
 
-  /// 点按主机行 → SSH/SFTP 创建会话打开终端；EasyTier 打开组网控制台（§4.3）。
+  /// 点按主机行 → SSH/SFTP 创建会话打开终端；S3 打开对象浏览器；EasyTier 打开组网控制台（§4.3）。
   Future<void> connectHost(HostRow host) async {
+    if (host.isS3) {
+      openS3(host.id);
+      return;
+    }
     if (host.isEasyTier) {
       openEasyTier(host.id);
       return;
@@ -110,6 +115,14 @@ class ShellController extends GetxController {
 
   void openEasyTier(String hostId) {
     Get.toNamed(Routes.easytier, id: _currentNavId, arguments: hostId);
+  }
+
+  /// 打开 S3 对象浏览器（无状态，不占用会话 Tab 计数）。
+  void openS3(String hostId) {
+    if (Get.isRegistered<HostsController>()) {
+      Get.find<HostsController>().recordConnect(hostId);
+    }
+    Get.toNamed(Routes.s3, id: _currentNavId, arguments: hostId);
   }
 
   void openSession(String sessionId) {

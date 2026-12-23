@@ -41,8 +41,10 @@ class TransfersController extends GetxController {
       )
       .length;
 
-  String? sessionHostId(String sessionId) =>
-      Get.find<SessionsController>().hostIdOfSession(sessionId);
+  String? sessionHostId(String sessionId) {
+    if (sessionId.startsWith('s3:')) return sessionId.substring(3);
+    return Get.find<SessionsController>().hostIdOfSession(sessionId);
+  }
 
   /// 展示排序：进行中（running/queued）置顶，其余按时间倒序。
   List<TransferProgress> get sorted {

@@ -292,6 +292,9 @@ class _Sidebar extends StatelessWidget {
                                   platform: host.platform,
                                   connectable: host.connectable,
                                   live: live,
+                                  s3RootMode:
+                                      host.isS3 &&
+                                      host.s3Settings.bucket.trim().isEmpty,
                                   size: 32,
                                   radius: 9,
                                 ),

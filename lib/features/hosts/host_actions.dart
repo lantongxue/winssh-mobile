@@ -42,6 +42,22 @@ Future<void> showHostMenu(
   await showAppMenu(
     context,
     [
+      if (h.isS3)
+        AppMenuEntry(
+          id: 's3_open',
+          label: 's3.openBrowser'.tr,
+          icon: AppIcons.hardDrive,
+          iconColor: t.warning,
+          onTap: () => shell.openS3(h.id),
+        ),
+      if (h.isS3)
+        AppMenuEntry(
+          id: 's3_test',
+          label: 's3.testConnection'.tr,
+          icon: AppIcons.zap,
+          iconColor: t.teal,
+          onTap: () => testS3Host(h),
+        ),
       if (h.isEasyTier)
         AppMenuEntry(
           id: 'easytier_console',
@@ -121,6 +137,32 @@ Future<void> showHostMenu(
     liftPreview: liftPreview,
     liftCorners: liftCorners,
   );
+}
+
+/// 测试一台 S3 主机连通性并弹出结果提示。
+Future<void> testS3Host(HostRow h) async {
+  try {
+    final res = await Engine.instance.s3.testConnection(h);
+    if (res.bucket != null && res.bucket!.isNotEmpty) {
+      AppToast.success(
+        's3.testOkBucket'.trParams({
+          'bucket': res.bucket!,
+          'ms': '${res.latencyMs}',
+        }),
+      );
+    } else {
+      AppToast.success(
+        's3.testOkBuckets'.trParams({
+          'n': '${res.bucketCount ?? 0}',
+          'ms': '${res.latencyMs}',
+        }),
+      );
+    }
+  } on EngineException catch (e) {
+    AppToast.error(e.message);
+  } catch (e) {
+    AppToast.error('$e');
+  }
 }
 
 /// V3 长按快捷「移动至其他分组」：弹出同心分组选择器并即时归类。

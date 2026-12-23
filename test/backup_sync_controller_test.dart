@@ -125,6 +125,9 @@ class _FakeNative implements EngineApi {
   SftpApi get sftp => _inner.sftp;
 
   @override
+  S3Api get s3 => _inner.s3;
+
+  @override
   TransfersApi get transfers => _inner.transfers;
 
   @override

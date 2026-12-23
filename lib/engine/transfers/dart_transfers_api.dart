@@ -12,9 +12,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart' as ssh2;
+import 'package:minio/minio.dart';
+import 'package:minio/models.dart' show CompletedPart;
 import 'package:path_provider/path_provider.dart';
 
 import '../api.dart';
+import '../s3/dart_s3_api.dart';
 import '../ssh/dart_ssh_api.dart';
 import '../ssh/dart_ssh_session.dart';
 
@@ -26,6 +29,11 @@ class DartTransfersApi implements TransfersApi {
 
   static const int maxParallelPerSession = 2;
   static const Duration _progressInterval = Duration(milliseconds: 250);
+
+  /// S3 分片上传出厂片大小（8 MiB，与桌面端 `winssh-service/src/s3_service.rs` 同档）。
+  static const int s3DefaultPartSize = 8 * 1024 * 1024;
+  static const int s3MaxParts = 10000;
+  static const Duration _s3AbortTimeout = Duration(seconds: 30);
 
   final DartSshApi _ssh;
   final Future<Directory> Function()? _stagingDirProvider;
@@ -162,6 +170,94 @@ class DartTransfersApi implements TransfersApi {
     return id;
   }
 
+  @override
+  Future<String> s3Download(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final loc = DartS3Api.locateObject(host, panelPath);
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.down,
+        protocol: TransferProtocol.s3,
+        sessionId: 's3:${host.id}',
+        remotePath: panelPath,
+        localPath: localPath,
+        done: 0,
+        total: totalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: '${host.displayName} · ${loc.bucket}',
+        createdAt: DateTime.now(),
+      ),
+    )..s3Host = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> s3Upload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final loc = DartS3Api.locateObject(host, panelPath);
+    final dir = await _stagingDir();
+    final seq = ++_seq;
+    final stagingPath = '${dir.path}/s3_$seq.part';
+    final raf = await File(stagingPath).open(mode: FileMode.write);
+    var actualSize = 0;
+    try {
+      await for (final chunk in data) {
+        if (chunk.isEmpty) continue;
+        await raf.writeFrom(chunk);
+        actualSize += chunk.length;
+      }
+      await raf.flush();
+    } catch (_) {
+      try {
+        await raf.close();
+      } catch (_) {}
+      try {
+        await File(stagingPath).delete();
+      } catch (_) {}
+      rethrow;
+    }
+    await raf.close();
+
+    final finalSize = actualSize > 0 ? actualSize : totalSize;
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.up,
+        protocol: TransferProtocol.s3,
+        sessionId: 's3:${host.id}',
+        remotePath: panelPath,
+        localPath: '',
+        done: 0,
+        total: finalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: '${host.displayName} · ${loc.bucket}',
+        createdAt: DateTime.now(),
+      ),
+    )
+      ..stagingPath = stagingPath
+      ..s3Host = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
   int _runningCount(String sessionId) => _tasks.values
       .where(
         (t) =>
@@ -184,10 +280,228 @@ class DartTransfersApi implements TransfersApi {
     _setState(task, TransferState.running);
     task.lastTickMs = DateTime.now().millisecondsSinceEpoch;
     task.lastBytes = 0;
-    final run = task.progress.direction == TransferDirection.up
-        ? _runUpload(task)
-        : _runDownload(task);
+    final Future<void> run;
+    if (task.progress.isS3) {
+      run = task.progress.direction == TransferDirection.up
+          ? _runS3Upload(task)
+          : _runS3Download(task);
+    } else {
+      run = task.progress.direction == TransferDirection.up
+          ? _runUpload(task)
+          : _runDownload(task);
+    }
     unawaited(run.whenComplete(_pump));
+  }
+
+  static int _s3PartSizeFor(int fileSize) {
+    var part = s3DefaultPartSize;
+    while (part * s3MaxParts < fileSize) {
+      part *= 2;
+    }
+    return part;
+  }
+
+  Future<void> _runS3Download(_Task task) async {
+    final host = task.s3Host;
+    if (host == null) {
+      _fail(task, '缺少 S3 主机配置');
+      return;
+    }
+    final transferClient = MinioTransferClient();
+    IOSink? sink;
+    try {
+      final minio = DartS3Api.clientFor(host);
+      final loc = DartS3Api.locateObject(host, task.progress.remotePath);
+      if (task.cancelled) {
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final local = File(task.progress.localPath);
+      await local.parent.create(recursive: true);
+      final target = sink = local.openWrite();
+      task.abort = () async {
+        transferClient.close();
+        try {
+          await target.close();
+        } catch (_) {}
+      };
+
+      final stream = await minio.getObject(
+        loc.bucket,
+        loc.key,
+        transferClient: transferClient,
+      );
+      if (stream.contentLength != null && stream.contentLength! > 0) {
+        _setTotal(task, stream.contentLength!);
+      }
+      var downloaded = 0;
+      await for (final chunk in stream) {
+        if (task.cancelled) break;
+        target.add(chunk);
+        downloaded += chunk.length;
+        _progress(task, downloaded);
+      }
+      await target.flush();
+      await target.close();
+      sink = null;
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      if (task.progress.total == 0 && downloaded > 0) {
+        _setTotal(task, downloaded);
+      }
+      _progress(task, downloaded, force: true);
+      _setState(task, TransferState.done);
+    } catch (e) {
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+      } else {
+        await _deleteLocal(task.progress.localPath);
+        _fail(
+          task,
+          e is FileSystemException ? '写盘失败' : DartS3Api.describeError(e),
+        );
+      }
+    } finally {
+      task.abort = null;
+      transferClient.close();
+      try {
+        await sink?.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _runS3Upload(_Task task) async {
+    final host = task.s3Host;
+    if (host == null) {
+      _fail(task, '缺少 S3 主机配置');
+      return;
+    }
+    final stagingPath = task.stagingPath;
+    if (stagingPath == null || !await File(stagingPath).exists()) {
+      _fail(task, '暂存文件已丢失');
+      return;
+    }
+
+    final transferClient = MinioTransferClient();
+    RandomAccessFile? raf;
+    Minio? minio;
+    S3Location? loc;
+    String? uploadId;
+
+    try {
+      minio = DartS3Api.clientFor(host);
+      loc = DartS3Api.locateObject(host, task.progress.remotePath);
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+
+      final file = File(stagingPath);
+      final fileSize = await file.length();
+      _setTotal(task, fileSize);
+      task.abort = () async {
+        transferClient.close();
+      };
+
+      final partSize = _s3PartSizeFor(fileSize);
+      if (fileSize <= partSize) {
+        final bytes = await file.readAsBytes();
+        await minio.putObjectBytes(
+          loc.bucket,
+          loc.key,
+          bytes,
+          metadata: const {'content-type': 'application/octet-stream'},
+          onProgress: (sent) => _progress(task, sent),
+          transferClient: transferClient,
+        );
+      } else {
+        final partTotal = (fileSize + partSize - 1) ~/ partSize;
+        _setParts(task, 0, partTotal);
+        uploadId = await minio.initiateNewMultipartUpload(
+          loc.bucket,
+          loc.key,
+          const {'content-type': 'application/octet-stream'},
+        );
+        if (task.cancelled) {
+          throw const EngineException('已取消');
+        }
+        raf = await file.open(mode: FileMode.read);
+        final completedParts = <CompletedPart>[];
+        var uploadedBefore = 0;
+
+        for (var partNum = 1; partNum <= partTotal; partNum++) {
+          if (task.cancelled) {
+            throw const EngineException('已取消');
+          }
+          final remaining = fileSize - uploadedBefore;
+          final len = remaining < partSize ? remaining : partSize;
+          final chunk = await raf.read(len);
+          _setParts(task, partNum, partTotal);
+          final etag = await minio.uploadPart(
+            loc.bucket,
+            loc.key,
+            uploadId,
+            partNum,
+            chunk,
+            onProgress: (sent) => _progress(task, uploadedBefore + sent),
+            transferClient: transferClient,
+          );
+          completedParts.add(CompletedPart(etag, partNum));
+          uploadedBefore += chunk.length;
+          _progress(task, uploadedBefore, force: true);
+        }
+        await raf.close();
+        raf = null;
+
+        if (task.cancelled) {
+          throw const EngineException('已取消');
+        }
+        await minio.completeMultipartUpload(
+          loc.bucket,
+          loc.key,
+          uploadId,
+          completedParts,
+        );
+        uploadId = null;
+      }
+
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      _progress(task, fileSize, force: true);
+      _setState(task, TransferState.done);
+      await _deleteStaging(task);
+    } catch (e) {
+      if (uploadId != null && minio != null && loc != null) {
+        try {
+          await minio
+              .abortMultipartUpload(loc.bucket, loc.key, uploadId)
+              .timeout(_s3AbortTimeout);
+        } catch (_) {}
+      }
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+      } else {
+        _fail(
+          task,
+          e is FileSystemException ? '读盘失败' : DartS3Api.describeError(e),
+        );
+      }
+    } finally {
+      task.abort = null;
+      transferClient.close();
+      try {
+        await raf?.close();
+      } catch (_) {}
+    }
   }
 
   Future<void> _runDownload(_Task task) async {
@@ -453,6 +767,15 @@ class DartTransfersApi implements TransfersApi {
     _publish(task);
   }
 
+  void _setParts(_Task task, int partIndex, int partTotal) {
+    task.progress = _rebuild(
+      task.progress,
+      partIndex: partIndex,
+      partTotal: partTotal,
+    );
+    _publish(task);
+  }
+
   void _setState(
     _Task task,
     TransferState state, {
@@ -487,11 +810,14 @@ class DartTransfersApi implements TransfersApi {
     int? done,
     int? bytesPerSec,
     TransferState? state,
+    int? partIndex,
+    int? partTotal,
     String? error,
   }) {
     return TransferProgress(
       id: p.id,
       direction: p.direction,
+      protocol: p.protocol,
       sessionId: p.sessionId,
       remotePath: p.remotePath,
       localPath: p.localPath,
@@ -499,6 +825,8 @@ class DartTransfersApi implements TransfersApi {
       total: total ?? p.total,
       bytesPerSec: bytesPerSec ?? p.bytesPerSec,
       state: state ?? p.state,
+      partIndex: partIndex ?? p.partIndex,
+      partTotal: partTotal ?? p.partTotal,
       error: error ?? p.error,
       hostLabel: p.hostLabel,
       createdAt: p.createdAt,
@@ -572,6 +900,7 @@ class _Task {
   bool cancelled = false;
   Future<void> Function()? abort;
   String? stagingPath;
+  HostRow? s3Host;
   int lastTickMs = 0;
   int lastBytes = 0;
 }

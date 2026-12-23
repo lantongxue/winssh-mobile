@@ -7,6 +7,7 @@ abstract final class Routes {
   static const String hosts = '/hosts';
   static const String hostEdit = '/hosts/edit';
   static const String easytier = '/easytier';
+  static const String s3 = '/s3';
 
   static const String sessions = '/sessions';
   static const String session = '/session';

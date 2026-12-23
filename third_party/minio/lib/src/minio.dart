@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:minio/src/minio_client.dart';
 import 'package:minio/src/minio_errors.dart';
 import 'package:minio/src/minio_helpers.dart';
@@ -210,8 +211,15 @@ class Minio {
     validate(resp);
 
     final node = xml.XmlDocument.parse(resp.body);
+    final errorNodes = node.findAllElements('Error');
+    if (errorNodes.isNotEmpty) {
+      final error = Error.fromXml(errorNodes.first);
+      throw MinioS3Error(error.message, error, resp);
+    }
     final result = CopyObjectResult.fromXml(node.rootElement);
-    result.eTag = trimDoubleQuote(result.eTag!);
+    if (result.eTag != null) {
+      result.eTag = trimDoubleQuote(result.eTag!);
+    }
     return result;
   }
 
@@ -316,8 +324,18 @@ class Minio {
   }
 
   /// get a readable stream of the object content.
-  Future<MinioByteStream> getObject(String bucket, String object) {
-    return getPartialObject(bucket, object, null, null);
+  Future<MinioByteStream> getObject(
+    String bucket,
+    String object, {
+    MinioTransferClient? transferClient,
+  }) {
+    return getPartialObject(
+      bucket,
+      object,
+      null,
+      null,
+      transferClient,
+    );
   }
 
   /// get a readable stream of the partial object content.
@@ -326,6 +344,7 @@ class Minio {
     String object, [
     int? offset,
     int? length,
+    MinioTransferClient? transferClient,
   ]) async {
     assert(offset == null || offset >= 0);
     assert(length == null || length > 0);
@@ -354,6 +373,7 @@ class Minio {
       bucket: bucket,
       object: object,
       headers: headers,
+      httpClient: transferClient?.raw,
     );
 
     await validateStreamed(resp, expect: expectedStatus);
@@ -362,6 +382,94 @@ class Minio {
       stream: resp.stream,
       contentLength: resp.contentLength,
     );
+  }
+
+  /// Put a single-shot object payload (supports 0-byte objects and cancelable [transferClient]).
+  Future<String> putObjectBytes(
+    String bucket,
+    String object,
+    Uint8List data, {
+    Map<String, String>? metadata,
+    void Function(int)? onProgress,
+    MinioTransferClient? transferClient,
+  }) async {
+    MinioInvalidBucketNameError.check(bucket);
+    MinioInvalidObjectNameError.check(object);
+
+    final headers = prependXAMZMeta(metadata ?? <String, String>{});
+    headers['Content-Length'] = data.length.toString();
+    if (!_client.enableSHA256) {
+      headers['Content-MD5'] = base64.encode(md5.convert(data).bytes);
+    }
+
+    final resp = await _client.request(
+      method: 'PUT',
+      bucket: bucket,
+      object: object,
+      headers: headers,
+      payload: data,
+      onProgress: onProgress,
+      httpClient: transferClient?.raw,
+    );
+    validate(resp);
+    final etag = resp.headers['etag'];
+    return etag != null ? trimDoubleQuote(etag) : '';
+  }
+
+  /// Upload a single multipart chunk (partNumber 1..10000) and return its ETag.
+  Future<String> uploadPart(
+    String bucket,
+    String object,
+    String uploadId,
+    int partNumber,
+    Uint8List chunk, {
+    void Function(int)? onProgress,
+    MinioTransferClient? transferClient,
+  }) async {
+    MinioInvalidBucketNameError.check(bucket);
+    MinioInvalidObjectNameError.check(object);
+
+    final headers = <String, String>{
+      'Content-Length': chunk.length.toString(),
+    };
+    if (!_client.enableSHA256) {
+      headers['Content-MD5'] = base64.encode(md5.convert(chunk).bytes);
+    }
+
+    final resp = await _client.request(
+      method: 'PUT',
+      bucket: bucket,
+      object: object,
+      headers: headers,
+      queries: {
+        'partNumber': '$partNumber',
+        'uploadId': uploadId,
+      },
+      payload: chunk,
+      onProgress: onProgress,
+      httpClient: transferClient?.raw,
+    );
+    validate(resp);
+    final etag = resp.headers['etag'];
+    return etag != null ? trimDoubleQuote(etag) : '';
+  }
+
+  /// Abort an in-flight multipart upload by [uploadId].
+  Future<void> abortMultipartUpload(
+    String bucket,
+    String object,
+    String uploadId,
+  ) async {
+    MinioInvalidBucketNameError.check(bucket);
+    MinioInvalidObjectNameError.check(object);
+
+    final resp = await _client.request(
+      method: 'DELETE',
+      bucket: bucket,
+      object: object,
+      queries: {'uploadId': uploadId},
+    );
+    validate(resp, expect: 204);
   }
 
   /// Initiate a new multipart upload.
@@ -485,10 +593,13 @@ class Minio {
       region: region ?? 'us-east-1',
     );
     validate(resp);
-    final bucketsNode =
-        xml.XmlDocument.parse(resp.body).findAllElements('Buckets').first;
-    return bucketsNode.children
-        .map((n) => Bucket.fromXml(n as XmlElement))
+    final doc = xml.XmlDocument.parse(resp.body);
+    final bucketsNodes = doc.findAllElements('Buckets');
+    if (bucketsNodes.isEmpty) return <Bucket>[];
+    return bucketsNodes.first
+        .findElements('Bucket')
+        .map(Bucket.fromXml)
+        .where((b) => b.name.isNotEmpty)
         .toList();
   }
 
@@ -634,7 +745,7 @@ class Minio {
     String prefix = '',
     bool recursive = false,
   }) async {
-    final chunks = listObjects(bucket, prefix: prefix, recursive: recursive);
+    final chunks = listObjectsV2(bucket, prefix: prefix, recursive: recursive);
     final objects = <Object>[];
     final prefixes = <String>[];
     await for (final chunk in chunks) {
@@ -660,8 +771,12 @@ class Minio {
     MinioInvalidPrefixError.check(prefix);
 
     final queries = <String, dynamic>{};
-    queries['prefix'] = prefix;
-    queries['delimiter'] = delimiter;
+    if (prefix.isNotEmpty) {
+      queries['prefix'] = prefix;
+    }
+    if (delimiter.isNotEmpty) {
+      queries['delimiter'] = delimiter;
+    }
     queries['list-type'] = '2';
 
     if (continuationToken != null) {
@@ -686,7 +801,8 @@ class Minio {
     validate(resp);
 
     final node = xml.XmlDocument.parse(resp.body);
-    final isTruncated = getNodeProp(node.rootElement, 'IsTruncated')!.text;
+    final isTruncated =
+        getNodeProp(node.rootElement, 'IsTruncated')?.text ?? 'false';
     final nextContinuationToken =
         getNodeProp(node.rootElement, 'NextContinuationToken')?.text;
     final objs = node.findAllElements('Contents').map((c) => Object.fromXml(c));
@@ -1131,11 +1247,21 @@ class Minio {
       etag = trimDoubleQuote(etag);
     }
 
+    DateTime? lastModified;
+    final rawLastModified = resp.headers['last-modified'];
+    if (rawLastModified != null && rawLastModified.isNotEmpty) {
+      try {
+        lastModified = parseRfc7231Time(rawLastModified);
+      } catch (_) {
+        lastModified = DateTime.tryParse(rawLastModified);
+      }
+    }
+
     return StatObjectResult(
       etag: etag,
-      size: int.parse(resp.headers['content-length']!),
+      size: int.tryParse(resp.headers['content-length'] ?? '') ?? 0,
       metaData: extractMetadata(resp.headers),
-      lastModified: parseRfc7231Time(resp.headers['last-modified']!),
+      lastModified: lastModified,
       acl: retrieveAcls ? await getObjectACL(bucket, object) : null,
     );
   }

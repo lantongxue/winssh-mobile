@@ -13,3 +13,14 @@ Future<void> shareFile(String path, {String? text}) async {
     AppToast.error('share.unsupported'.tr);
   }
 }
+
+/// 通过系统分享面板分享文本/链接（如 S3 预签名外链）。
+Future<void> shareText(String text, {String? subject}) async {
+  try {
+    await SharePlus.instance.share(
+      ShareParams(text: text, subject: subject),
+    );
+  } catch (_) {
+    AppToast.error('share.unsupported'.tr);
+  }
+}

@@ -336,7 +336,11 @@ enum S3Addressing {
 
   static const List<S3Addressing> all = [auto, path, virtualHost];
 
-  String get asStr => name;
+  String get asStr => switch (this) {
+    auto => 'auto',
+    path => 'path',
+    virtualHost => 'virtual_host',
+  };
 
   static S3Addressing fromStrOrDefault(String raw) {
     final s = raw.trim().toLowerCase();

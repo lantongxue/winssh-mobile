@@ -50,6 +50,7 @@ class AppIcon extends StatelessWidget {
     AppIcons.file: CupertinoIcons.doc,
     AppIcons.fileText: CupertinoIcons.doc_text,
     AppIcons.filePlus: CupertinoIcons.doc_fill,
+    AppIcons.image: CupertinoIcons.photo,
     AppIcons.link: CupertinoIcons.link,
     AppIcons.hardDrive: CupertinoIcons.cube_box,
     AppIcons.archive: CupertinoIcons.archivebox,

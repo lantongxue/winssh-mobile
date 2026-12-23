@@ -107,6 +107,11 @@ String presignSignatureV4(
   DateTime requestDate,
   int expires,
 ) {
+  if (minio.accessKey.isEmpty || minio.secretKey.isEmpty) {
+    throw MinioAnonymousRequestError(
+      'Presigned URL cannot be generated for anonymous requests',
+    );
+  }
   if (expires < 1) {
     throw MinioExpiresParamError('expires param cannot be less than 1 seconds');
   }

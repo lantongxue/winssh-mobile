@@ -202,10 +202,10 @@ void main() {
     await native.hosts.create(
       const HostRow(
         id: '',
-        name: 'OSS',
-        user: 'u',
-        hostname: 'oss.example.com',
-        kind: 's3',
+        name: 'WinBox',
+        user: 'admin',
+        hostname: 'rdp.example.com',
+        kind: 'rdp',
       ),
     );
     useCompact(tester);
@@ -213,16 +213,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
-    // 非 ssh/sftp 主机仍展示（分类浏览），但标「桌面端专用」。
+    // 非移动端支持的桌面协议仍展示（分类浏览），但标「桌面端专用」。
     expect(find.text('All 2'), findsOneWidget);
-    expect(find.text('OSS'), findsOneWidget);
+    expect(find.text('WinBox'), findsOneWidget);
     expect(find.text('Desktop only'), findsOneWidget);
 
-    // 点 S3 筛选片：只剩 S3 主机；切回全部恢复。
-    await tester.tap(find.text('S3').first);
+    // 点 RDP 筛选片：只剩 RDP 主机；切回全部恢复。
+    await tester.tap(find.text('RDP').first);
     await tester.pump();
     expect(find.text('Demo'), findsNothing);
-    expect(find.text('OSS'), findsOneWidget);
+    expect(find.text('WinBox'), findsOneWidget);
     // “全部”计数只看搜索词，切协议时保持 2。
     await tester.tap(find.text('All 2'));
     await tester.pump();

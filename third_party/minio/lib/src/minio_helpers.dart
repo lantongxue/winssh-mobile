@@ -202,8 +202,20 @@ Future<void> validateStreamed(
 }) async {
   if (streamedResponse.statusCode >= 400) {
     final response = await MinioResponse.fromStream(streamedResponse);
-    final body = xml.XmlDocument.parse(response.body);
-    final error = Error.fromXml(body.rootElement);
+    Error? error;
+    final trimmed = response.body.trimLeft();
+    if (trimmed.startsWith('<')) {
+      try {
+        final body = xml.XmlDocument.parse(trimmed);
+        error = Error.fromXml(body.rootElement);
+      } catch (_) {}
+    }
+    error ??= Error(
+      response.reasonPhrase,
+      null,
+      trimmed.isEmpty ? response.reasonPhrase : trimmed,
+      null,
+    );
     throw MinioS3Error(error.message, error, response);
   }
 
@@ -219,23 +231,24 @@ Future<void> validateStreamed(
 
 void validate(MinioResponse response, {int? expect}) {
   if (response.statusCode >= 400) {
-    dynamic error;
+    Error? error;
+    final trimmed = response.body.trimLeft();
 
-    // Parse HTTP response body as XML only when not empty
-    if (response.body.isEmpty) {
+    // Parse HTTP response body as XML only when it looks like XML
+    if (trimmed.isEmpty) {
       error = Error(response.reasonPhrase, null, response.reasonPhrase, null);
-    } else {
-      // check valid xml
-      if (response.body.startsWith('<?xml')) {
-        final body = xml.XmlDocument.parse(response.body);
+    } else if (trimmed.startsWith('<')) {
+      try {
+        final body = xml.XmlDocument.parse(trimmed);
         error = Error.fromXml(body.rootElement);
-      } else {
-        // not valid xml
-        error = Error(response.reasonPhrase, null, response.reasonPhrase, null);
+      } catch (_) {
+        error = Error(response.reasonPhrase, null, trimmed, null);
       }
+    } else {
+      error = Error(response.reasonPhrase, null, trimmed, null);
     }
 
-    throw MinioS3Error(error?.message, error, response);
+    throw MinioS3Error(error.message, error, response);
   }
 
   if (expect != null && response.statusCode != expect) {
@@ -279,8 +292,8 @@ String encodePath(Uri uri) {
       continue;
     }
 
-    // Special handling for space and plus sign
-    if (char == ' '.codeUnitAt(0) || char == '+'.codeUnitAt(0)) {
+    // Space in path encodes as %20; '+' must encode as %2B (never %20).
+    if (char == ' '.codeUnitAt(0)) {
       result.write('%20');
       continue;
     }

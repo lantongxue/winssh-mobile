@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
+import '../domain/s3.dart';
 import '../engine/api.dart';
 import '../features/hosts/host_actions.dart';
 import '../state/hosts_controller.dart';
@@ -140,9 +141,14 @@ class _FleetOverviewCard extends StatelessWidget {
       final liveSession = sessions.activeSessionForHost(host.id);
       final isLive = liveSession != null;
       final groupLabel = groupName.isEmpty ? 'hosts.ungrouped'.tr : groupName;
-      final endpoint = host.port == 22 || host.port <= 0
-          ? '${host.user}@${host.hostname}'
-          : host.endpoint;
+      final s3Bucket = host.s3Settings.bucket.trim();
+      final endpoint = host.isS3
+          ? '${s3Bucket.isNotEmpty ? s3Bucket : 's3.allBuckets'.tr} · ${displayS3Endpoint(host.hostname)}'
+          : host.isEasyTier
+          ? host.hostname
+          : (host.port == 22 || host.port <= 0
+                ? '${host.user}@${host.hostname}'
+                : host.endpoint);
       final borderSide = isLive
           ? BorderSide(color: t.tealRing)
           : (classic ? BorderSide(color: t.cardBorder) : BorderSide.none);
@@ -182,6 +188,7 @@ class _FleetOverviewCard extends StatelessWidget {
                           platform: host.platform,
                           connectable: host.connectable,
                           live: isLive,
+                          s3RootMode: host.isS3 && s3Bucket.isEmpty,
                           size: 36,
                           radius: 10,
                         ),
@@ -204,6 +211,29 @@ class _FleetOverviewCard extends StatelessWidget {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: t.teal,
+                                height: 1.05,
+                              ),
+                            ),
+                          )
+                        else if (host.isS3)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.warningSoft,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
+                            ),
+                            child: Text(
+                              'S3',
+                              style: TextStyle(
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: t.warning,
                                 height: 1.05,
                               ),
                             ),

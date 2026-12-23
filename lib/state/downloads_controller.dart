@@ -6,11 +6,13 @@ import '../utils/share.dart';
 /// 已下载文件管理（§5.8 存储组）：文件本体在 dataDir/downloads/，
 /// 分享走系统面板（OS 层），删除只删文件。
 class DownloadsController extends GetxController {
+  DownloadsController({FileStore? store}) : _store = store ?? createFileStore();
+
   final files = <StoredFile>[].obs;
   final totalSize = 0.obs;
   final loading = false.obs;
 
-  final FileStore _store = createFileStore();
+  final FileStore _store;
 
   /// 下载落盘共用同一存储实例（SFTP 下载目标路径计算）。
   FileStore get store => _store;

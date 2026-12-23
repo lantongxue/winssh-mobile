@@ -401,6 +401,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get coralSoft => coral.withValues(alpha: isDark ? 0.16 : 0.14);
   Color get skySoft => sky.withValues(alpha: isDark ? 0.15 : 0.13);
   Color get magentaSoft => magenta.withValues(alpha: isDark ? 0.16 : 0.13);
+  Color get warningSoft => warning.withValues(alpha: isDark ? 0.16 : 0.14);
+  Color get warningRing => warning.withValues(alpha: isDark ? 0.38 : 0.30);
 
   /// V3 主机机架分组卡圆角：液态玻璃 22pt 同心超椭圆 / 经典 16pt 精密卡片。
   double get hostCardRadius => isGlass ? 22.0 : AppRadius.lg;

@@ -12,7 +12,8 @@ library;
 import 'dart:typed_data';
 
 import 'package:minio/minio.dart';
-import 'package:minio/models.dart';
+
+import '../domain/s3.dart';
 
 /// S3 兼容协议远端存储客户端。
 class S3Store {
@@ -63,15 +64,14 @@ class S3Store {
     required String secretKey,
     required bool pathStyle,
   }) {
-    final uri = Uri.parse(endpoint);
-    // endPoint 只需要 host[:port]，不含 scheme。
-    final host = uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+    final parsed = parseS3Endpoint(endpoint, region: region);
     return Minio(
-      endPoint: host,
+      endPoint: parsed.host,
+      port: parsed.port,
       accessKey: accessKey,
       secretKey: secretKey,
-      useSSL: uri.scheme == 'https',
-      region: region,
+      useSSL: parsed.useSSL,
+      region: resolveS3Region(region, endpoint),
       pathStyle: pathStyle,
     );
   }
@@ -82,14 +82,17 @@ class S3Store {
     if (r.isEmpty) return '';
     // 去掉首尾 `/` 后加尾 `/`
     var trimmed = r;
-    while (trimmed.startsWith('/')) trimmed = trimmed.substring(1);
-    while (trimmed.endsWith('/'))
+    while (trimmed.startsWith('/')) {
+      trimmed = trimmed.substring(1);
+    }
+    while (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
     return '$trimmed/';
   }
 
   /// 完整对象 key：`{root}/{name}`。
-  String _objectKey(String name) => '${_rootPrefix}$name';
+  String _objectKey(String name) => '$_rootPrefix$name';
 
   /// 列出 root 下直接的那一层文件：`(文件名, 大小)`。
   Future<List<S3Object>> list() async {

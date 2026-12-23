@@ -40,6 +40,7 @@ abstract final class AppIcons {
   static const String file = 'file';
   static const String fileText = 'file-text';
   static const String filePlus = 'file-plus';
+  static const String image = 'image';
   static const String link = 'link';
   static const String hardDrive = 'hard-drive';
   static const String archive = 'archive';
