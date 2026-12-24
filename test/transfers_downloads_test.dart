@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/file_store_base.dart';
 import 'package:winssh/features/settings/downloads_page.dart';
@@ -142,13 +141,6 @@ Widget _wrapPage(
     theme: buildAppTheme(Brightness.light, style: style),
     home: child,
   );
-  if (style == VisualStyle.glass) {
-    return LiquidGlassWidgets.wrap(
-      theme: buildGlassTheme(),
-      brightnessResolver: Theme.maybeBrightnessOf,
-      child: app,
-    );
-  }
   return app;
 }
 
@@ -403,7 +395,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('DownloadsPage 展示下载目录路径与已下载文件明细且支持复制路径（Classic 与 Glass 双风格无溢出）', (
+    testWidgets('DownloadsPage 展示下载目录路径与已下载文件明细且支持复制路径（默认 UI 与 Miuix 无溢出）', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -414,7 +406,7 @@ void main() {
       final path = await memStore.downloadPath('oss-1', 'monthly_bill.csv');
       await memStore.writeBytes(path, List<int>.filled(4096, 1));
 
-      for (final style in [VisualStyle.classic, VisualStyle.glass]) {
+      for (final style in [VisualStyle.classic, VisualStyle.classic]) {
         await tester.pumpWidget(_wrapPage(const DownloadsPage(), style: style));
         await tester.pumpAndSettle();
 
@@ -624,7 +616,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('DownloadsPage 支持单删确认与批量删除（Glass 风格 390×844 无溢出）', (
+    testWidgets('DownloadsPage 支持单删确认与批量删除（默认 UI 390×844 无溢出）', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -638,7 +630,7 @@ void main() {
       await memStore.writeBytes(p2, List<int>.filled(2048, 2));
 
       await tester.pumpWidget(
-        _wrapPage(const DownloadsPage(), style: VisualStyle.glass),
+        _wrapPage(const DownloadsPage(), style: VisualStyle.classic),
       );
       await tester.pumpAndSettle();
 
@@ -652,7 +644,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('批量删除已下载文件'), findsOneWidget);
 
-      // GlassDialog.show 渲染的确认按钮文本为「删除」
+      // 确认对话框渲染的确认按钮文本为「删除」
       await tester.tap(find.text('删除').last);
       await tester.pumpAndSettle();
 

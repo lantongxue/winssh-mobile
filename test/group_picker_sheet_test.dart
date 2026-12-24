@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
@@ -11,6 +10,8 @@ import 'package:winssh/features/hosts/group_picker_sheet.dart';
 import 'package:winssh/l10n/translations.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/ui/field.dart';
+import 'package:winssh/ui/button.dart';
+import 'package:winssh/ui/list_item.dart';
 import 'package:winssh/ui/style.dart';
 import 'package:winssh/ui/theme.dart';
 
@@ -56,10 +57,7 @@ void main() {
     EdgeInsets padding = const EdgeInsets.only(top: 59, bottom: 34),
     EdgeInsets viewInsets = EdgeInsets.zero,
   }) {
-    return LiquidGlassWidgets.wrap(
-      theme: buildGlassTheme(),
-      brightnessResolver: Theme.maybeBrightnessOf,
-      child: MediaQuery(
+    return MediaQuery(
         data: MediaQueryData(
           size: size,
           padding: padding,
@@ -79,12 +77,11 @@ void main() {
               },
             ),
           ),
-        ),
       ),
     );
   }
 
-  testWidgets('Glass 弹层在灵动岛顶部安全区下无多余大段留白，且展示主机数量与选中态', (
+  testWidgets('默认弹层在灵动岛顶部安全区下无多余大段留白，且展示主机数量与选中态', (
     tester,
   ) async {
     setPhoneViewport(tester);
@@ -111,7 +108,7 @@ void main() {
 
     late BuildContext rootCtx;
     await tester.pumpWidget(
-      buildHarness(style: VisualStyle.glass, onContext: (c) => rootCtx = c),
+      buildHarness(style: VisualStyle.classic, onContext: (c) => rootCtx = c),
     );
 
     int? picked;
@@ -124,11 +121,9 @@ void main() {
     final firstItemTop = tester.getTopLeft(find.text('Default')).dy;
     expect(firstItemTop - titleBottom, lessThan(42));
 
-    // 液态玻璃体系走原生实色超椭圆卡 + GlassListTile + GlassDivider + 药丸 GlassButton。
-    expect(find.byType(GlassContainer), findsOneWidget);
-    expect(find.byType(GlassListTile), findsNWidgets(2));
-    expect(find.byType(GlassDivider), findsOneWidget);
-    expect(find.widgetWithText(GlassButton, '新建分组'), findsOneWidget);
+    // 默认 UI 使用实色分组卡、列表行与按钮。
+    expect(find.byType(AppListItem), findsNWidgets(2));
+    expect(find.widgetWithText(AppButton, '新建分组'), findsOneWidget);
 
     // 显示各组主机数；少于 6 个分组时不显示搜索框。
     expect(find.text('2 台主机'), findsOneWidget);
@@ -145,7 +140,7 @@ void main() {
     setPhoneViewport(tester);
     late BuildContext rootCtx;
     await tester.pumpWidget(
-      buildHarness(style: VisualStyle.glass, onContext: (c) => rootCtx = c),
+      buildHarness(style: VisualStyle.classic, onContext: (c) => rootCtx = c),
     );
 
     int? picked;
@@ -218,7 +213,7 @@ void main() {
     expect(picked, created.id);
   });
 
-  testWidgets('软键盘弹起叠加内联新建表单在紧凑屏无溢出（Glass & Classic）', (
+  testWidgets('软键盘弹起叠加内联新建表单在紧凑屏无溢出（默认 UI）', (
     tester,
   ) async {
     setPhoneViewport(tester, size: const Size(375, 667));
@@ -227,7 +222,7 @@ void main() {
     }
     await Get.find<HostsController>().load();
 
-    for (final style in [VisualStyle.glass, VisualStyle.classic]) {
+    for (final style in [VisualStyle.classic, VisualStyle.classic]) {
       late BuildContext rootCtx;
       await tester.pumpWidget(
         buildHarness(

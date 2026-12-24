@@ -4,11 +4,11 @@ import 'package:winssh/ui/theme.dart';
 import 'package:winssh/ui/tokens.dart';
 
 /// 设计 token 精确值回归：颜色只允许出现在 token，此处钉死 hex，防止实现漂移。
-/// 全 App 采用 liquid glass 原生默认 → token 为 iOS 系统默认色（systemBlue /
+/// 默认 UI 使用 classic token（
 /// systemGroupedBackground / label / separator / systemRed·Green·Orange）。
 void main() {
   test('light tokens are the iOS system palette', () {
-    const t = AppTokens.light;
+    const t = AppTokens.classicLight;
     expect(t.background, const Color(0xFFF2F2F7)); // systemGroupedBackground
     expect(t.foreground, const Color(0xFF000000)); // label
     expect(t.card, const Color(0xFFFFFFFF)); // secondarySystemGroupedBackground
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('dark tokens are the iOS system palette', () {
-    const t = AppTokens.dark;
+    const t = AppTokens.classicDark;
     expect(t.background, const Color(0xFF000000)); // systemGroupedBackground
     expect(t.foreground, const Color(0xFFFFFFFF)); // label
     expect(t.card, const Color(0xFF1C1C1E)); // secondarySystemGroupedBackground
@@ -49,10 +49,10 @@ void main() {
   });
 
   test('terminal surface is always dark in both appearances (§7.4)', () {
-    expect(AppTokens.light.terminalBg, AppTokens.dark.terminalBg);
-    expect(AppTokens.light.terminalFg, AppTokens.dark.terminalFg);
-    expect(AppTokens.light.terminalBg, const Color(0xFF000000));
-    expect(AppTokens.light.terminalFg, const Color(0xFFE5E5E5));
+    expect(AppTokens.classicLight.terminalBg, AppTokens.classicDark.terminalBg);
+    expect(AppTokens.classicLight.terminalFg, AppTokens.classicDark.terminalFg);
+    expect(AppTokens.classicLight.terminalBg, const Color(0xFF000000));
+    expect(AppTokens.classicLight.terminalFg, const Color(0xFFE5E5E5));
   });
 
   test('ANSI 16 colors are the VS Code palette (CLAUDE.md hard rule)', () {
@@ -117,12 +117,12 @@ void main() {
 
   test('AppTokens lerp endpoints are identity', () {
     expect(
-      AppTokens.light.lerp(AppTokens.dark, 0).background,
-      AppTokens.light.background,
+      AppTokens.classicLight.lerp(AppTokens.classicDark, 0).background,
+      AppTokens.classicLight.background,
     );
     expect(
-      AppTokens.light.lerp(AppTokens.dark, 1).background,
-      AppTokens.dark.background,
+      AppTokens.classicLight.lerp(AppTokens.classicDark, 1).background,
+      AppTokens.classicDark.background,
     );
   });
 }

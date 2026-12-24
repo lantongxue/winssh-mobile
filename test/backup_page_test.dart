@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
 import 'package:winssh/features/settings/backup_page.dart';
@@ -48,10 +47,7 @@ void main() {
   // pumpAndSettle 不会收敛）。
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      LiquidGlassWidgets.wrap(
-        theme: buildGlassTheme(),
-        brightnessResolver: Theme.maybeBrightnessOf,
-        child: GetMaterialApp(
+      GetMaterialApp(
           translations: AppTranslations(),
           locale: const Locale('zh'),
           fallbackLocale: const Locale('en'),
@@ -59,7 +55,6 @@ void main() {
           home: BackupPage(
             pickFile: () async => _TestFile('/tmp/backup.wspbak'),
           ),
-        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 300));

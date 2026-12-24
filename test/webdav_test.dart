@@ -7,7 +7,7 @@
 ///    - 跨域 302 下载直链（Alist / Seafile 语义）自动剥离凭据跟随；
 ///    - 匿名访问与常见 HTTP 错误码文案；
 /// 3. SQLite 持久化、`HostEditPage` 表单创建与测试连接、`SessionsController` 持久会话、
-///    以及 `WebdavPage` 手机/平板（经典 / 液态玻璃 / HyperOS）端到端 UI 验证。
+///    以及 `WebdavPage` 手机/平板（经典 / Miuix / HyperOS）端到端 UI 验证。
 library;
 
 import 'dart:async';
@@ -20,7 +20,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/app.dart';
 import 'package:winssh/domain/enums.dart';
@@ -1038,7 +1037,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('WebdavPage renders cleanly on tablet across Classic, Glass, and MIUIX', (
+    testWidgets('WebdavPage renders cleanly on tablet across Classic and MIUIX', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1264, 681);
@@ -1061,13 +1060,11 @@ void main() {
 
       for (final style in [
         VisualStyle.classic,
-        VisualStyle.glass,
+        VisualStyle.classic,
         VisualStyle.miuix,
       ]) {
         await tester.pumpWidget(
-          LiquidGlassWidgets.wrap(
-            theme: buildGlassTheme(),
-            child: GetMaterialApp(
+          GetMaterialApp(
               key: ValueKey('app-${style.name}'),
               translations: AppTranslations(),
               locale: const Locale('zh', 'CN'),
@@ -1083,7 +1080,6 @@ void main() {
                 ),
                 page: () => const WebdavPage(),
               ),
-            ),
           ),
         );
         await tester.pumpAndSettle();

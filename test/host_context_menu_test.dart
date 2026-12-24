@@ -87,7 +87,7 @@ void main() {
 
     await openMenu(tester);
 
-    // Navigator.push 会取消按住的原指针（SDK 行为，与玻璃库同源）；
+    // Navigator.push 会取消按住的原指针（SDK 行为，与菜单实现同源）；
     // glide 语义覆盖「从菜单条目起拖」的新指针：滑过条目高亮、释放选中。
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('Open SSH Terminal')),

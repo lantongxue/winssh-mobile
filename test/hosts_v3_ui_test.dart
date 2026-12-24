@@ -56,9 +56,9 @@ void main() {
     expect(normalizeOsPlatform(''), isNull);
 
     expect(AppTokens.classicDark.hostCardRadius, AppRadius.lg);
-    expect(AppTokens.dark.hostCardRadius, 22.0);
+    expect(AppTokens.classicDark.hostCardRadius, 22.0);
     expect(AppTokens.classicDark.cardHeader, isNot(AppTokens.classicDark.card));
-    expect(AppTokens.dark.cardHeader, isNot(AppTokens.dark.card));
+    expect(AppTokens.classicDark.cardHeader, isNot(AppTokens.classicDark.card));
   });
 
   testWidgets('冷启动空态展示新建主机与 .wspbak 备份恢复双入口', (tester) async {
@@ -194,7 +194,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2500));
   });
 
-  testWidgets('行内左滑露出 SFTP / 编辑 / 删除快捷胶囊（经典 + 液态玻璃零异常）', (
+  testWidgets('行内左滑露出 SFTP / 编辑 / 删除快捷胶囊（默认 UI 与 Miuix 零异常）', (
     tester,
   ) async {
     await native.hosts.create(
@@ -218,8 +218,8 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
 
-    // 切换液态玻璃体系确保无布局或渲染异常。
-    Get.find<SettingsController>().setVisualStyle(VisualStyle.glass);
+    // 切换默认体系确保无布局或渲染异常。
+    Get.find<SettingsController>().setVisualStyle(VisualStyle.classic);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

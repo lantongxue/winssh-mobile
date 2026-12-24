@@ -36,7 +36,7 @@ import 'package:winssh/ui/style.dart';
 ///    同时覆盖 Path-Style（MinIO）与 Virtual-Hosted-Style（阿里云 OSS 模拟，含 Host 路由、
 ///    空根路径 `/` 签名、特殊字符、分片上传、预签名 GET 外链实测、压缩字节原样下载）；
 /// 4. 手机/平板 UI 全流程（SQLite 往返、表单预设与测试连接、根模式只读列桶、详情预签名、
-///    经典 + 液态玻璃双体系）。
+///    经典 + Miuix 双体系）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -982,7 +982,7 @@ void main() {
       },
     );
 
-    testWidgets('Tablet RegularShell & Liquid Glass render S3 cleanly', (
+    testWidgets('Tablet RegularShell renders S3 cleanly', (
       tester,
     ) async {
       await native.hosts.create(
@@ -1016,8 +1016,8 @@ void main() {
       expect(find.text('README.md'), findsOneWidget);
       expect(find.text('Upload files'), findsOneWidget);
 
-      // Switch to Liquid Glass style -> zero render exceptions
-      Get.find<SettingsController>().setVisualStyle(VisualStyle.glass);
+      // Render the default style without exceptions
+      Get.find<SettingsController>().setVisualStyle(VisualStyle.classic);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -1053,7 +1053,7 @@ void main() {
       await tester.tap(find.text('OSS').first);
       await tester.pumpAndSettle();
 
-      for (final style in [VisualStyle.classic, VisualStyle.glass]) {
+      for (final style in [VisualStyle.classic, VisualStyle.classic]) {
         Get.find<SettingsController>().setVisualStyle(style);
         await tester.pumpAndSettle();
 

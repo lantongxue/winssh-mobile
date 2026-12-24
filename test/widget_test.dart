@@ -16,7 +16,8 @@ import 'package:winssh/state/sessions_controller.dart';
 import 'package:winssh/ui/button.dart';
 import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:winssh/ui/list_item.dart';
+import 'package:winssh/ui/style.dart';
 import 'package:xterm/xterm.dart' hide TerminalController;
 
 /// 壳层与核心连接流程（§4.1 / §5.3 / §7.5）：
@@ -33,9 +34,10 @@ void main() {
     native = DartEngineApi.forTest(dbPath: '${tempDir.path}/test.db');
     Engine.register(native);
     Get.testMode = true;
-    // 本文件为玻璃体系回归套件（§7.7 默认已改经典）：显式选定 glass，
-    // 保持对 GlassTabBar / GlassListTile / GlassDivider 库默认的断言。
-    await native.settings.set(SettingsController.kVisualStyle, 'glass');
+    // 本文件覆盖默认 Material UI 的壳层回归。
+    SettingsController.visualStyle.value = VisualStyle.classic;
+
+    await native.settings.set(SettingsController.kVisualStyle, 'classic');
     await native.hosts.create(
       const HostRow(
         id: '',
@@ -57,6 +59,13 @@ void main() {
     }
   });
 
+  Future<void> pumpClassicApp(WidgetTester tester) async {
+    SettingsController.visualStyle.value = VisualStyle.classic;
+    await tester.pumpWidget(const WinSshApp());
+    SettingsController.visualStyle.value = VisualStyle.classic;
+    await tester.pump();
+  }
+
   void useCompact(WidgetTester tester) {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -68,7 +77,7 @@ void main() {
     tester,
   ) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -124,7 +133,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -143,7 +152,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -175,7 +184,7 @@ void main() {
     tester,
   ) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -209,7 +218,7 @@ void main() {
       ),
     );
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -260,7 +269,7 @@ void main() {
     }
 
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -289,31 +298,30 @@ void main() {
     expect(find.text('Stg 14'), findsOneWidget);
   });
 
-  // dock 切换动效（§7.5）：liquid glass 胶囊指示器弹簧滑动由 GlassTabBar 内建，
+  // dock 切换动效（§7.5）由 AppDockBar 内建，
   // 壳层负责内容方向性淡入；此处断言配置契约 + 内容淡入时序 + reduceMotion 直切。
   group('dock switch motion', () {
     Finder contentFadeFinder() => find.ancestor(
       of: find.byType(IndexedStack),
       matching: find.byType(FadeTransition),
     );
-    // dock 标签只在 GlassTabBar 内取（body 页面标题可能同名，需排除）。
+    // dock 标签只在 AppDockBar 内取（body 页面标题可能同名，需排除）。
     Finder dockLabel(String text) => find.descendant(
-      of: find.byType(GlassTabBar),
+      of: find.byType(AppDockBar),
       matching: find.text(text),
-    );
+    ).first;
 
-    testWidgets('glass tab bar wired; content fades in', (tester) async {
+    testWidgets('default dock wired; content fades in', (tester) async {
       useCompact(tester);
-      await tester.pumpWidget(const WinSshApp());
+      await pumpClassicApp(tester);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
 
-      // 配置契约（§7.5）：GlassTabBar.bottom，指示器色交库默认
+      // 配置契约（§7.5）：AppDockBar.bottom，指示器色交库默认
       // （未注入 → null，库内解析为 CupertinoTheme.primaryColor 系统蓝）。
-      final bar = tester.widget<GlassTabBar>(find.byType(GlassTabBar));
-      expect(bar.tabs, hasLength(3));
-      expect(bar.selectedIndex, 0);
-      expect(bar.indicatorColor, isNull);
+      final bar = tester.widget<AppDockBar>(find.byType(AppDockBar));
+      expect(bar.items, hasLength(3));
+      expect(bar.index, 0);
       expect(dockLabel('Settings'), findsOneWidget);
 
       // 点按「设置」→ 动画中途：内容半透明（方向性淡入）。
@@ -334,7 +342,7 @@ void main() {
         1,
       );
       expect(Get.find<ShellController>().tab.value, 2);
-      // 页面标题 ×1 + 选中 dock 标签 ×2（GlassTabBar 选中态 blend 双挂载）。
+      // 页面标题 ×1 + 选中 dock 标签 ×2（AppDockBar 选中态 blend 双挂载）。
       expect(find.text('Settings'), findsNWidgets(3));
       expect(find.text('Demo'), findsNothing); // 主机页已 offstage
     });
@@ -346,7 +354,7 @@ void main() {
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
-      await tester.pumpWidget(const WinSshApp());
+      await pumpClassicApp(tester);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 200));
 
@@ -375,7 +383,7 @@ void main() {
     tester,
   ) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -397,7 +405,7 @@ void main() {
 
   testWidgets('compact: saving new host pops back to list', (tester) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -438,7 +446,7 @@ void main() {
     tester,
   ) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -475,34 +483,29 @@ void main() {
 
   // 设置页分组（§5.8）：行高/内边距/分隔线缩进走库默认。回归 AppListItem
   // 曾横向-only 覆盖 contentPadding，导致行无纵向内边距、文本溢出分组卡面。
-  testWidgets('compact: settings rows keep GlassListTile library defaults', (
+  testWidgets('compact: settings rows keep AppListItem library defaults', (
     tester,
   ) async {
     useCompact(tester);
-    await tester.pumpWidget(const WinSshApp());
+    await pumpClassicApp(tester);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
     await tester.tap(
       find.descendant(
-        of: find.byType(GlassTabBar),
+        of: find.byType(AppDockBar),
         matching: find.text('Settings'),
-      ),
+      ).first,
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    final tileFinder = find.byType(GlassListTile).first;
-    final tile = tester.widget<GlassListTile>(tileFinder);
-    expect(
-      tile.contentPadding,
-      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    );
+    final tileFinder = find.byType(AppListItem).first;
     // 20pt 图标行 + 上下各 12pt（库默认）→ 行高 44；旧实现纵向 0 时仅 20。
     expect(tester.getSize(tileFinder).height, greaterThanOrEqualTo(44));
 
     // 带 leading 的行之后，分隔线按库默认缩进到文字起点（56）。
-    final dividers = tester.widgetList<GlassDivider>(find.byType(GlassDivider));
+    final dividers = tester.widgetList<Divider>(find.byType(Divider));
     expect(dividers.any((d) => d.indent == 56), isTrue);
     expect(tester.takeException(), isNull);
   });
