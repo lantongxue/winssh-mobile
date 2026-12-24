@@ -51,15 +51,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('默认使用 Miuix UI', (tester) async {
+  testWidgets('默认使用 Miuix UI，dock 与经典体系共用样式', (tester) async {
     useCompact(tester);
     await tester.pumpWidget(const WinSshApp());
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(SettingsController.visualStyle.value, VisualStyle.miuix);
     expect(find.byType(FloatingDock), findsOneWidget);
-    expect(find.byType(MiuixFloatingNavigationBar), findsOneWidget);
-    expect(find.byType(AppDockBar), findsNothing);
+    expect(find.byType(AppDockBar), findsOneWidget);
+    expect(find.byType(MiuixFloatingNavigationBar), findsNothing);
   });
 
   testWidgets('经典组件使用 Material 内核', (tester) async {

@@ -97,9 +97,10 @@ class DockInsetScope extends InheritedWidget {
 ///   resting 净空经 [DockInsetScope] 交给页面滚动 padding。
 /// - 几何：bar 高 62、左右内缩 21、底缘 max(21, 安全区)、顶部阴影余量 8；
 ///   <5 项时居中且限宽（项数×86+16），≥5 项限宽 440-42（最宽 iPhone 行）。
-/// - 经典 platter：[AppDockBar] 自绘——实色面 + **满格 lens**（覆盖图标与标签，
+/// - 两套视觉体系都使用 [AppDockBar] 自绘——实色面 + **满格 lens**（覆盖图标与标签，
 ///   弹簧位移 + jelly 拉伸），与 FlClash 默认模式同观感。
-/// - Miuix 使用原生悬浮导航栏，默认 UI 使用自绘实色导航栏。
+/// - Miuix 复用同一套 dock 几何和交互，仅通过 token 适配颜色，避免两套 dock
+///   在尺寸、标签和选中态上的视觉跳变。
 /// - dock 显隐由 [visible] 控制（false 时无 dock，body 占满、净空 0）。
 class FloatingDock extends StatelessWidget {
   const FloatingDock({
@@ -180,57 +181,16 @@ class FloatingDock extends StatelessWidget {
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth),
-              child: AppStyle.isMiuix(context)
-                  ? _miuixBar(context)
-                  : AppDockBar(items: items, index: index, onTap: onTap),
+              child: AppDockBar(items: items, index: index, onTap: onTap),
             ),
           ),
         ],
       ),
     );
   }
-
-  /// HyperOS 体系：flutter_miuix 原版悬浮导航栏。
-  Widget _miuixBar(BuildContext context) {
-    final mc = MiuixTheme.of(context).colors;
-    return Material(
-      type: MaterialType.transparency,
-      child: MiuixFloatingNavigationBar(
-        color: mc.surfaceContainer,
-        colors: MiuixNavigationBarColors(
-          background: mc.surface,
-          floatingBackground: mc.surfaceContainer,
-          content: mc.onSurfaceContainer,
-          divider: mc.dividerLine,
-        ),
-        horizontalOutSidePadding: 0,
-        defaultWindowInsetsPadding: false,
-        shadowElevation: 0,
-        children: [
-          for (var i = 0; i < items.length; i++)
-            MiuixFloatingNavigationBarItem(
-              selected: i == index,
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                onTap(i);
-              },
-              icon: AppIcon(items[i].icon, size: _iconSize),
-              label: items[i].label,
-              badge: items[i].badge > 0
-                  ? MiuixBadge(
-                      child: MiuixText(
-                        items[i].badge > 99 ? '99+' : '${items[i].badge}',
-                      ),
-                    )
-                  : null,
-            ),
-        ],
-      ),
-    );
-  }
 }
 
-/// 经典体系 dock bar（FlClash prism_ui `FloatingNavigationBar` 移植）：
+/// 统一 dock bar（FlClash prism_ui `FloatingNavigationBar` 移植）：
 /// 实色悬浮 platter + **满格 lens**——lens 高为 bar 内高（62−8）、宽为单元格加
 /// 重叠量，覆盖图标与标签；选中项前景在 lens 扫过处逐段着 primary
 /// （上游 `_LensTint` 同效果，用 ClipRect 双份内容实现）。
@@ -378,9 +338,13 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
                       scaler,
                     ),
                 ];
+                // Miuix 取 primaryContainer，让原生主题也呈现 md-ui 的蓝色
+                // tonal 选中胶囊。经典体系保留自身的 surface 层级。
                 final lensPill = DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: t.surfaceContainerHighest,
+                    color: AppStyle.isMiuix(context)
+                        ? t.primaryContainer
+                        : t.surfaceContainerHighest,
                     shape: const StadiumBorder(),
                   ),
                 );
