@@ -111,7 +111,8 @@ class TerminalPage extends StatelessWidget {
         lightSurface: lightSurface,
         onMenu: (ctx) => _showMenu(ctx, c),
       );
-      final isMiuix = AppStyle.isMiuix(context);
+      final customHeader =
+          AppStyle.isMiuix(context) || AppStyle.isForui(context);
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value:
             (lightSurface
@@ -126,10 +127,10 @@ class TerminalPage extends StatelessWidget {
                 ),
         child: Scaffold(
           backgroundColor: surfaceBg,
-          appBar: isMiuix ? null : header,
+          appBar: customHeader ? null : header,
           body: Column(
             children: [
-              if (isMiuix) header,
+              if (customHeader) header,
               _DisconnectBanner(controller: c),
               Expanded(
                 child: Stack(
@@ -566,9 +567,9 @@ class _AuthCard extends StatelessWidget {
             insideMargin: const EdgeInsets.all(AppSpacing.xl),
             child: cardContent,
           )
-        : AppStyle.isClassic(context)
+        : AppStyle.isForui(context)
         ? AppSurface(
-            radius: 22,
+            radius: 14,
             color: t.menuSurface,
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: cardContent,

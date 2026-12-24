@@ -51,6 +51,8 @@ class SettingsController extends GetxController {
       _ => ThemeMode.system,
     };
     visualStyle.value = switch (await _api.get(kVisualStyle)) {
+      'classic' => VisualStyle.classic,
+      'forui' => VisualStyle.forui,
       'miuix' => VisualStyle.miuix,
       _ => VisualStyle.miuix,
     };

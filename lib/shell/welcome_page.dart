@@ -133,7 +133,7 @@ class _FleetOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final classic = AppStyle.isClassic(context);
+    final bordered = !AppStyle.isMiuix(context);
     final sessions = Get.find<SessionsController>();
     final shell = Get.find<ShellController>();
     final radius = t.hostCardRadius;
@@ -155,7 +155,7 @@ class _FleetOverviewCard extends StatelessWidget {
                 : host.endpoint);
       final borderSide = isLive
           ? BorderSide(color: t.tealRing)
-          : (classic ? BorderSide(color: t.cardBorder) : BorderSide.none);
+          : (bordered ? BorderSide(color: t.cardBorder) : BorderSide.none);
 
       return AppSolidScope(
         child: Container(

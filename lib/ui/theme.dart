@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
 import 'style.dart';
@@ -87,10 +88,81 @@ class MiuixThemeBridge extends StatelessWidget {
   }
 }
 
+/// 确保子树拥有与当前 [Theme] 亮度同步的 Forui [FThemeData]（含 [FAccessibilityScope] 与 [FAdaptiveScope]）。
+/// [WinSshApp] 根部已全局挂载 [FTheme]；页面骨架 / 独立组件测试若缺少祖先或明暗不同步，
+/// 由本桥接按原版 [FTheme.neutral]（touch）补齐，完整保留 Forui 原始设计风格。
+class ForuiThemeBridge extends StatelessWidget {
+  const ForuiThemeBridge({super.key, required this.child, this.brightness});
+
+  final Widget child;
+
+  /// 可选亮度覆写（如深色终端页头强制使用暗色 Forui 主题）。
+  final Brightness? brightness;
+
+  static final FThemeData _lightTheme = _buildForuiTheme(Brightness.light);
+  static final FThemeData _darkTheme = _buildForuiTheme(Brightness.dark);
+
+  static FThemeData _buildForuiTheme(Brightness brightness) {
+    final fallback = SystemFonts.uiFallback;
+    if (fallback == null) {
+      return brightness == Brightness.dark
+          ? FTheme.neutral.dark.touch
+          : FTheme.neutral.light.touch;
+    }
+    final colors = brightness == Brightness.dark
+        ? FColors.neutralDark
+        : FColors.neutralLight;
+    final typeface = FTypeface(fontFamilyFallback: fallback);
+    return FThemeData(
+      touch: true,
+      colors: colors,
+      typography: FTypography(display: typeface, body: typeface),
+    );
+  }
+
+  static FThemeData themeFor(Brightness brightness) =>
+      brightness == Brightness.dark ? _darkTheme : _lightTheme;
+
+  /// 供 [WinSshApp] 在根部挂载动画版 [FTheme] 时同步标记当前亮度，
+  /// 避免子树中的 [ForuiThemeBridge] 重复包裹 [FBasicTheme]。
+  static Widget root({
+    required Brightness brightness,
+    required Widget child,
+  }) => FTheme(
+    data: themeFor(brightness),
+    child: _ForuiThemeScope(brightness: brightness, child: child),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final target = brightness ?? Theme.of(context).brightness;
+    final current = context
+        .dependOnInheritedWidgetOfExactType<_ForuiThemeScope>();
+    if (current != null && current.brightness == target) {
+      return child;
+    }
+    return FBasicTheme(
+      data: themeFor(target),
+      child: _ForuiThemeScope(brightness: target, child: child),
+    );
+  }
+}
+
+class _ForuiThemeScope extends InheritedWidget {
+  const _ForuiThemeScope({required this.brightness, required super.child});
+
+  final Brightness brightness;
+
+  @override
+  bool updateShouldNotify(_ForuiThemeScope oldWidget) =>
+      oldWidget.brightness != brightness;
+}
+
 /// 双端同一 ThemeData：系统字体 + 体系 token（桌面端字体栈见 [SystemFonts]）。
-/// [style] 缺省 miuix；App 根按设置注入 miuix/classic。
+/// [style] 缺省 miuix；App 根按设置注入 miuix / forui / classic。
 /// 经典体系用完整 M3 ColorScheme 驱动 Material 组件；
-/// HyperOS 体系直接使用 flutter_miuix 原版 [lightColorScheme]/[darkColorScheme] 驱动。
+/// HyperOS 体系直接使用 flutter_miuix 原版 [lightColorScheme]/[darkColorScheme] 驱动；
+/// Forui 体系直接使用 forui 原版 [FColors.neutralLight]/[FColors.neutralDark] 桥接驱动。
 ThemeData buildAppTheme(
   Brightness brightness, {
   VisualStyle style = VisualStyle.miuix,
@@ -132,6 +204,38 @@ ThemeData buildAppTheme(
       onError: t.destructiveForeground,
       errorContainer: t.destructiveContainer,
       onErrorContainer: t.onDestructiveContainer,
+      inverseSurface: t.inverseSurface,
+      onInverseSurface: t.inverseOnSurface,
+    );
+  } else if (style == VisualStyle.forui) {
+    // 严格按 forui 原版 FColors.neutralLight / neutralDark 桥接 Material ColorScheme。
+    final fc = brightness == Brightness.dark
+        ? FColors.neutralDark
+        : FColors.neutralLight;
+    colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: fc.primary,
+      onPrimary: fc.primaryForeground,
+      primaryContainer: fc.secondary,
+      onPrimaryContainer: fc.secondaryForeground,
+      secondary: fc.secondary,
+      onSecondary: fc.secondaryForeground,
+      secondaryContainer: fc.secondary,
+      onSecondaryContainer: fc.secondaryForeground,
+      surface: fc.background,
+      onSurface: fc.foreground,
+      surfaceContainerLowest: fc.background,
+      surfaceContainerLow: t.surfaceContainerLow,
+      surfaceContainer: fc.card,
+      surfaceContainerHigh: fc.secondary,
+      surfaceContainerHighest: t.surfaceContainerHighest,
+      onSurfaceVariant: fc.mutedForeground,
+      outline: fc.border,
+      outlineVariant: fc.border,
+      error: fc.error,
+      onError: fc.errorForeground,
+      errorContainer: t.destructiveContainer,
+      onErrorContainer: fc.destructive,
       inverseSurface: t.inverseSurface,
       onInverseSurface: t.inverseOnSurface,
     );

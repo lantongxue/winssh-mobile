@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import '../../routes.dart';
@@ -21,6 +22,7 @@ import '../../ui/slider.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/terminal_schemes.dart';
+import '../../ui/theme.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
@@ -39,6 +41,7 @@ class SettingsPage extends StatelessWidget {
   String _styleLabel(VisualStyle style) => switch (style) {
     VisualStyle.classic => 'settings.styleClassic'.tr,
     VisualStyle.miuix => 'settings.styleMiuix'.tr,
+    VisualStyle.forui => 'settings.styleForui'.tr,
   };
 
   String _keepaliveLabel(int secs) =>
@@ -202,8 +205,78 @@ class SettingsPage extends StatelessWidget {
           bottom: AppSpacing.xxl + DockInsetScope.of(context),
         ),
         children: [
-          // V2 §5.2 顶部桌面端数据互通矢量品牌横幅；HyperOS 体系用原版 MiuixCard 保持一致。
-          if (AppStyle.isMiuix(context))
+          // V2 §5.2 顶部桌面端数据互通矢量品牌横幅；HyperOS 用 MiuixCard，Forui 用 FCard。
+          if (AppStyle.isForui(context))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                4,
+                AppSpacing.lg,
+                6,
+              ),
+              child: ForuiThemeBridge(
+                child: Builder(
+                  builder: (fCtx) {
+                    final fTheme = FTheme.of(fCtx);
+                    final fc = fTheme.colors;
+                    return FTappable(
+                      onPress: () => shell.push(Routes.backupSync),
+                      child: FCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: fc.secondary,
+                                  borderRadius: fTheme.style.borderRadius.sm,
+                                  border: Border.all(color: fc.border),
+                                ),
+                                child: SvgPicture.asset('assets/logo.svg'),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'settings.syncHeroTitle'.tr,
+                                      style: fTheme.typography.body.sm.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: fc.foreground,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'settings.syncHeroDesc'.tr,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: fTheme.typography.body.xs.copyWith(
+                                        color: fc.mutedForeground,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              AppButton(
+                                label: 'settings.syncAction'.tr,
+                                size: AppButtonSize.sm,
+                                onPressed: () => shell.push(Routes.backupSync),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            )
+          else if (AppStyle.isMiuix(context))
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
               child: MiuixCard(
@@ -381,6 +454,7 @@ class SettingsPage extends StatelessWidget {
                     value: SettingsController.visualStyle.value,
                     options: [
                       (VisualStyle.miuix, 'settings.styleMiuix'.tr, null),
+                      (VisualStyle.forui, 'settings.styleForui'.tr, null),
                       (VisualStyle.classic, 'settings.styleClassic'.tr, null),
                     ],
                     onSelected: s.setVisualStyle,
@@ -620,6 +694,20 @@ class _SettingIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isForui(context)) {
+      final t = context.tokens;
+      return Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: t.secondary,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: t.border),
+        ),
+        alignment: Alignment.center,
+        child: AppIcon(icon, size: 14, color: t.foreground),
+      );
+    }
     return Container(
       width: 26,
       height: 26,

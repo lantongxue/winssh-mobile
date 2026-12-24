@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 class AppSegment<T> {
@@ -30,6 +32,34 @@ class AppSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = segments.indexWhere((s) => s.value == value);
+    // Forui 体系：原版 FTabs 分段胶囊（muted 轨道 + card 活跃滑块）。
+    if (AppStyle.isForui(context)) {
+      final safeIndex = index < 0 ? 0 : index;
+      return ForuiThemeBridge(
+        child: FTabs(
+          control: FTabControl.lifted(
+            index: safeIndex,
+            onChange: (i) {
+              if (i >= 0 && i < segments.length && segments[i].value != value) {
+                onChanged(segments[i].value);
+              }
+            },
+          ),
+          style: const FTabsStyleDelta.delta(spacing: 0),
+          children: [
+            for (final s in segments)
+              FTabEntry(
+                label: Text(
+                  s.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                child: const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixTabRowWithContour（超椭圆凹槽 + 滑动高亮胶囊）。
     if (AppStyle.isMiuix(context)) {
       return MiuixTabRowWithContour(

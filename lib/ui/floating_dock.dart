@@ -7,6 +7,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'style.dart';
@@ -120,6 +121,42 @@ class FloatingDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FScaffold + FBottomNavigationBar（1px 顶描边停靠底栏 +
+    // 滑动切换项 + 原生图标/标签高亮），内容位于底栏之上无需浮动净空。
+    if (AppStyle.isForui(context)) {
+      final navBar = FBottomNavigationBar(
+        index: index,
+        onChange: (i) {
+          if (i != index) HapticFeedback.selectionClick();
+          onTap(i);
+        },
+        children: [
+          for (final item in items)
+            FBottomNavigationBarItem(
+              icon: _ForuiDockIconWithBadge(
+                icon: item.icon,
+                size: _iconSize,
+                badge: item.badge,
+              ),
+              label: Text(item.label),
+            ),
+        ],
+      );
+      final content = DockInsetScope(inset: 0, child: this.body);
+      return ForuiThemeBridge(
+        child: FScaffold(
+          childPad: false,
+          footer: visible ? navBar : null,
+          child: visible
+              ? MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: true,
+                  child: content,
+                )
+              : content,
+        ),
+      );
+    }
     final t = context.tokens;
     // Tab 根页的底部滚动净空仅取决于屏幕安全区与 dock 高度，不随二级页/弹层/键盘
     // 切换 dock 显隐而反复 96↔0 抖动，避免触发全部三个根页滚动视图同步重排。
@@ -186,6 +223,54 @@ class FloatingDock extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ForuiDockIconWithBadge extends StatelessWidget {
+  const _ForuiDockIconWithBadge({
+    required this.icon,
+    required this.size,
+    required this.badge,
+  });
+
+  final String icon;
+  final double size;
+  final int badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseIcon = AppIcon(icon, size: size);
+    if (badge <= 0) return baseIcon;
+    final fc = context.theme.colors;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        baseIcon,
+        Positioned(
+          right: -7,
+          top: -4,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: fc.primary,
+              borderRadius: BorderRadius.circular(AppRadius.full),
+            ),
+            child: Text(
+              badge > 99 ? '99+' : '$badge',
+              style: TextStyle(
+                fontFamily: 'JetBrains Mono',
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: fc.primaryForeground,
+                height: 1.05,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import '../features/hosts/host_browser.dart';
@@ -19,6 +20,7 @@ import '../ui/os_icon.dart';
 import '../ui/page.dart';
 import '../ui/sidebar_item.dart';
 import '../ui/style.dart';
+import '../ui/theme.dart';
 import '../ui/tokens.dart';
 import 'page_tables.dart';
 import 'shell_controller.dart';
@@ -63,7 +65,17 @@ class RegularShell extends StatelessWidget {
               ),
             ),
           ),
-          if (AppStyle.isMiuix(context))
+          if (AppStyle.isForui(context))
+            ForuiThemeBridge(
+              child: FDivider(
+                axis: Axis.vertical,
+                style: FDividerStyleDelta.delta(
+                  color: t.border,
+                  padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                ),
+              ),
+            )
+          else if (AppStyle.isMiuix(context))
             const MiuixVerticalDivider()
           else
             VerticalDivider(width: 1, color: t.cardBorder),
@@ -313,14 +325,23 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
-          if (AppStyle.isMiuix(context))
+          if (AppStyle.isForui(context))
+            ForuiThemeBridge(
+              child: FDivider(
+                style: FDividerStyleDelta.delta(
+                  color: t.border,
+                  padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                ),
+              ),
+            )
+          else if (AppStyle.isMiuix(context))
             const MiuixHorizontalDivider()
           else
             Divider(height: 1, color: t.cardBorder),
           Padding(
             padding: EdgeInsets.all(_rail ? 0 : AppSpacing.sm),
             child: SizedBox(
-              height: 132,
+              height: AppStyle.isForui(context) ? 144 : 132,
               child: ClipRect(
                 child: OverflowBox(
                   alignment: _rail

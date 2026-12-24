@@ -1596,6 +1596,20 @@ class _WebdavFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    if (AppStyle.isForui(context)) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          boxShadow: t.menuShadow,
+        ),
+        child: AppButton(
+          label: 'sftp.fabLabel'.tr,
+          icon: AppIcons.plus,
+          pill: true,
+          onPressed: onPressed,
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;
       return MiuixFloatingActionButton(
@@ -1706,6 +1720,19 @@ class _WebdavBatchBar extends StatelessWidget {
           ),
         ],
       );
+      if (AppStyle.isForui(context)) {
+        return Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: t.menuSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.border),
+            boxShadow: t.menuShadow,
+          ),
+          child: row,
+        );
+      }
       if (AppStyle.isMiuix(context)) {
         return MiuixFloatingToolbar(
           cornerRadius: 20,

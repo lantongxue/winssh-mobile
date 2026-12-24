@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'button.dart';
 import 'icon.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Spinner：统一加载指示器。
@@ -15,6 +17,26 @@ class AppSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FCircularProgress。
+    if (AppStyle.isForui(context)) {
+      final fSize = size <= 14
+          ? FCircularProgressSizeVariant.xs
+          : size <= 16
+          ? FCircularProgressSizeVariant.sm
+          : size <= 20
+          ? FCircularProgressSizeVariant.md
+          : FCircularProgressSizeVariant.lg;
+      return ForuiThemeBridge(
+        child: FCircularProgress(
+          size: fSize,
+          style: color == null
+              ? const FCircularProgressStyleDelta.context()
+              : FCircularProgressStyleDelta.delta(
+                  iconStyle: IconThemeDataDelta.delta(color: color),
+                ),
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixInfiniteProgressIndicator（环形轨道旋转点）。
     if (AppStyle.isMiuix(context)) {
       return MiuixInfiniteProgressIndicator(
@@ -170,6 +192,29 @@ class AppProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FDeterminateProgress / FProgress。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: value == null
+            ? FProgress(
+                style: FProgressStyleDelta.delta(
+                  constraints: BoxConstraints.tightFor(height: height),
+                  fillDecoration: color == null
+                      ? null
+                      : DecorationDelta.shapeDelta(color: color),
+                ),
+              )
+            : FDeterminateProgress(
+                value: value!.clamp(0.0, 1.0),
+                style: FDeterminateProgressStyleDelta.delta(
+                  constraints: BoxConstraints.tightFor(height: height),
+                  fillDecoration: color == null
+                      ? null
+                      : DecorationDelta.shapeDelta(color: color),
+                ),
+              ),
+      );
+    }
     // HyperOS 体系：原版 MiuixLinearProgressIndicator（圆头胶囊轨道 + 1250ms 线性循环）。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;

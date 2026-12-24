@@ -1,8 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
+
+/// 标记子树位于分组卡片内（如 [AppGroup]），供 Forui [AppListItem] 切换为
+/// 与原版 [FTileGroup] 一致的满宽贴边高亮（零外缩进 + 直角填充由外层 [FCard] 裁切）。
+class AppListCardScope extends InheritedWidget {
+  const AppListCardScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppListCardScope>() != null;
+
+  @override
+  bool updateShouldNotify(AppListCardScope oldWidget) => false;
+}
 
 /// ui/ListItem：分组行，主文本 + 次文本 + 尾随件，支持选中与触摸态。
 class AppListItem extends StatelessWidget {
@@ -31,6 +45,137 @@ class AppListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FItem；在分组卡片内对齐 FTileGroup 规范（零外缩进、满宽直角高亮
+    // 由外层 FCard 超椭圆内路径无缝裁切），独立列表项保持圆角浮片高亮。
+    if (AppStyle.isForui(context)) {
+      final inCard = AppListCardScope.of(context);
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final theme = fCtx.theme;
+            final fc = theme.colors;
+            final hoverShape = inCard
+                ? const RoundedSuperellipseBorder()
+                : RoundedSuperellipseBorder(
+                    borderRadius: theme.style.borderRadius.md,
+                  );
+            final itemStyle = FItemStyleDelta.delta(
+              padding: inCard
+                  ? EdgeInsetsGeometryDelta.value(EdgeInsets.zero)
+                  : null,
+              backgroundColor: FVariants.all(Colors.transparent),
+              contentDecoration: FVariantsDelta.delta([
+                FVariantOperation.base(
+                  DecorationDelta.shapeDelta(
+                    color: Colors.transparent,
+                    shape: hoverShape,
+                  ),
+                ),
+                FVariantOperation.exact(
+                  {
+                    FTappableVariant.hovered,
+                    FTappableVariant.pressed,
+                    FTappableVariant.selected,
+                  },
+                  DecorationDelta.shapeDelta(
+                    color: fc.secondary,
+                    shape: hoverShape,
+                  ),
+                ),
+              ]),
+              contentStyle: inCard
+                  ? FItemContentStyleDelta.delta(
+                      suffixedPadding: EdgeInsetsGeometryDelta.value(
+                        const EdgeInsets.fromLTRB(15, 13.5, 13, 13.5),
+                      ),
+                      unsuffixedPadding: EdgeInsetsGeometryDelta.value(
+                        const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 13.5,
+                        ),
+                      ),
+                      prefixIconSpacing: 10,
+                    )
+                  : null,
+              rawContentStyle: inCard
+                  ? FRawItemContentStyleDelta.delta(
+                      padding: EdgeInsetsGeometryDelta.value(
+                        const EdgeInsets.fromLTRB(15, 13.5, 13, 13.5),
+                      ),
+                      prefixIconSpacing: 10,
+                    )
+                  : null,
+            );
+            if (titleWidget != null || subtitleWidget != null) {
+              return FItem.raw(
+                style: itemStyle,
+                selected: selected,
+                onPress: onTap,
+                onLongPress: onLongPress,
+                prefix: leading,
+                child: Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            titleWidget ??
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.body.sm.copyWith(
+                                    color: fc.foreground,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                            if (subtitleWidget != null)
+                              subtitleWidget!
+                            else if (subtitle != null)
+                              Text(
+                                subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.body.xs.copyWith(
+                                  color: fc.mutedForeground,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (trailing != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        trailing!,
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            }
+            return FItem(
+              style: itemStyle,
+              selected: selected,
+              onPress: onTap,
+              onLongPress: onLongPress,
+              prefix: leading,
+              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: subtitle == null
+                  ? null
+                  : Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              suffix: trailing,
+            );
+          },
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixBasicComponent（2:5:3 约束 + headline1/body2 + MiuixPressable）。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;

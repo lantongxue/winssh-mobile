@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Breadcrumb：V2 胶囊路径段（横向滚动，当前目录主色胶囊高亮，JetBrains Mono）。
@@ -16,6 +18,48 @@ class AppBreadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FBreadcrumb + FBreadcrumbItem（横向可滚 + JetBrains Mono 路径段）。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: SizedBox(
+          height: 40,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 6,
+            ),
+            child: FBreadcrumb(
+              children: [
+                FBreadcrumbItem(
+                  current: segments.isEmpty,
+                  onPress: segments.isEmpty ? null : () => onTap(-1),
+                  child: const Text(
+                    '/',
+                    style: TextStyle(
+                      fontFamily: 'JetBrains Mono',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < segments.length; i++)
+                  FBreadcrumbItem(
+                    current: i == segments.length - 1,
+                    onPress: i == segments.length - 1 ? null : () => onTap(i),
+                    child: Text(
+                      segments[i],
+                      style: const TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixBreadcrumbBar（胶囊路径段 + 自动居中平滑滚动）。
     if (AppStyle.isMiuix(context)) {
       final items = <MiuixBreadcrumbItem>[

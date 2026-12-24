@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Switch：Material / Miuix 开关，双端同一交互。
@@ -17,6 +19,16 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FSwitch。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: FSwitch(
+          value: value,
+          enabled: onChanged != null,
+          onChange: onChanged,
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixSwitch（49×28 胶囊轨道 + Folme 弹簧拇指 + 拖拽切换）。
     if (AppStyle.isMiuix(context)) {
       return MiuixSwitch(
@@ -42,6 +54,16 @@ class AppCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FCheckbox。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: FCheckbox(
+          value: value,
+          enabled: onChanged != null,
+          onChange: onChanged,
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixCheckbox（26dp 圆形 + trim 勾号动效 + sink 按压反馈）。
     if (AppStyle.isMiuix(context)) {
       return MiuixCheckbox(

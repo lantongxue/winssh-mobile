@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/AppHeader：双体系页头（Classic 现代极简 / Miuix HyperOS），
@@ -126,6 +128,123 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
               )
             : null);
+
+    // Forui 体系：主 Tab 页用原版 FHeader（左对齐 display.xl2 大标题），
+    // 二级页用原版 FHeader.nested（居中/左对齐 display.xl + prefixes/suffixes）；
+    // 完整保留 Forui 的字阶、SafeArea 与清晰 1px FDivider 边界。
+    if (AppStyle.isForui(context)) {
+      final currentBrightness = Theme.of(context).brightness;
+      final headerBrightness = backgroundColor == null
+          ? currentBrightness
+          : (backgroundColor!.computeLuminance() < 0.5
+                ? Brightness.dark
+                : Brightness.light);
+      final fTheme = ForuiThemeBridge.themeFor(headerBrightness);
+      final fc = fTheme.colors;
+      final effectiveFg = foregroundColor ?? fc.foreground;
+      final subColor = foregroundColor != null
+          ? foregroundColor!.withValues(alpha: 0.72)
+          : fc.mutedForeground;
+
+      final fTitle = titleTrailing == null
+          ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                titleTrailing!,
+              ],
+            );
+
+      final fTitleBlock = subtitle == null
+          ? fTitle
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: (centerTitle && !large)
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                fTitle,
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (subtitleLeading != null) ...[
+                      subtitleLeading!,
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: fTheme.typography.body.xs.copyWith(
+                          color: subColor,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+
+      final headerStyle = FHeaderStyleDelta.delta(
+        decoration: backgroundColor == null
+            ? null
+            : DecorationDelta.value(BoxDecoration(color: backgroundColor)),
+        titleTextStyle: foregroundColor == null
+            ? null
+            : TextStyleDelta.delta(color: effectiveFg),
+        actionSpacing: 4,
+      );
+
+      final Widget fBar;
+      if (large && effectiveLeading == null) {
+        fBar = FHeader(
+          style: headerStyle,
+          title: fTitleBlock,
+          suffixes: actions,
+        );
+      } else {
+        fBar = FHeader.nested(
+          style: headerStyle,
+          titleAlignment: centerTitle
+              ? Alignment.center
+              : AlignmentDirectional.centerStart,
+          prefixes: effectiveLeading == null ? const [] : [effectiveLeading],
+          title: fTitleBlock,
+          suffixes: actions,
+        );
+      }
+
+      Widget result = bordered
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                fBar,
+                FDivider(
+                  style: FDividerStyleDelta.delta(
+                    color: fc.border,
+                    padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                  ),
+                ),
+              ],
+            )
+          : fBar;
+
+      if (backgroundColor != null) {
+        result = ColoredBox(color: backgroundColor!, child: result);
+      }
+      return ForuiThemeBridge(brightness: headerBrightness, child: result);
+    }
 
     // HyperOS 体系：主 Tab 页用原版 MiuixTopAppBar（32sp 大标题），
     // 二级页用原版 MiuixSmallTopAppBar（居中 title3）；保留库自身色彩、间距与排版。

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/SidebarItem：常规壳侧栏入口（§4.1 / §7.5）。
@@ -33,6 +35,65 @@ class SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：展开态用原版 FSidebarItem，收起 48pt rail 态用原版 FButton.icon。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fc = fCtx.theme.colors;
+            if (centered) {
+              return SizedBox(
+                height: 48,
+                child: Center(
+                  child: FButton.icon(
+                    variant: selected
+                        ? FButtonVariant.secondary
+                        : FButtonVariant.ghost,
+                    size: FButtonSizeVariant.sm,
+                    selected: selected,
+                    semanticsLabel: label,
+                    onPress: onTap,
+                    child: AppIcon(
+                      icon,
+                      size: AppIconSize.md,
+                      color: selected ? fc.foreground : fc.mutedForeground,
+                    ),
+                  ),
+                ),
+              );
+            }
+            return FSidebarItem(
+              selected: selected,
+              onPress: onTap,
+              icon: AppIcon(
+                icon,
+                size: AppIconSize.md,
+                color: selected ? fc.foreground : fc.mutedForeground,
+              ),
+              label: Opacity(
+                opacity: labelOpacity,
+                alwaysIncludeSemantics: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (badge != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      badge!,
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       final theme = MiuixTheme.of(context);
       final mc = theme.colors;

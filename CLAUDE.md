@@ -54,6 +54,6 @@
   会话内落主机列 `hosts.terminal_scheme`（空串语义见 design §7.4）；
   挑定方案后终端整面随方案底色，浅色方案同样生效。
 - 经典体系：ui 层自绘 M3 solid 组件，token 驱动（design §7.5）；开关 ON = primary。
-  Miuix 体系使用 flutter_miuix 原版组件与 HyperOS 语义色。
-- dock 栏为**悬浮圆角**形态（ui 层自绘 FloatingDock，两体系共用实色面 +
-  tonal 胶囊指示器，仅按各自 token 适配颜色；规格见 design-v1.md §7.5）。
+  Miuix 体系使用 flutter_miuix 原版组件与 HyperOS 语义色（默认）。
+  Forui 体系使用 forui 原版组件与 Neutral 中性高对比语义色（可选）。
+- 底部导航栏：Classic / Miuix 为**悬浮圆角** FloatingDock；Forui 体系遵循原版设计规范使用停靠式 `FBottomNavigationBar`。

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'list_item.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// 保留一个轻量作用域，兼容调用方并让卡片控件直接使用默认 Material 样式。
@@ -37,6 +39,40 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FCard（14px 超椭圆圆角 + 1px colors.border 描边 + FStyle.shadow 轻影）。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final theme = fCtx.theme;
+            final fc = theme.colors;
+            final shadows = context.tokens.cardShadow;
+            final card = FCard(
+              clipBehavior: clip ? Clip.antiAlias : Clip.none,
+              style: FCardStyleDelta.delta(
+                decoration: DecorationDelta.value(
+                  ShapeDecoration(
+                    color: color ?? fc.card,
+                    shadows: shadows,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(radius),
+                      side: bordered
+                          ? BorderSide(
+                              color: fc.border,
+                              width: theme.style.borderWidth,
+                            )
+                          : BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              child: Padding(padding: padding, child: child),
+            );
+            return card;
+          },
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixCard（超椭圆圆角 + surfaceContainer 实色面，无描边无投影）。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;
@@ -109,6 +145,69 @@ class AppGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FCard 分组容器 + 紧贴 1px FDivider + Forui 分组标签。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final theme = fCtx.theme;
+            final fc = theme.colors;
+            final kids = <Widget>[];
+            for (var i = 0; i < children.length; i++) {
+              kids.add(children[i]);
+              if (i == children.length - 1) continue;
+              final hasLeading =
+                  children[i] is AppListItem &&
+                  (children[i] as AppListItem).leading != null;
+              kids.add(
+                Padding(
+                  padding: EdgeInsets.only(left: hasLeading ? 53 : 15),
+                  child: FDivider(
+                    style: FDividerStyleDelta.delta(
+                      color: fc.border,
+                      padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: 6,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (title != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 7, top: 4),
+                      child: Text(
+                        title!,
+                        style: theme.typography.body.xs.copyWith(
+                          color: fc.mutedForeground,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  FCard(
+                    clipBehavior: Clip.antiAlias,
+                    child: AppListCardScope(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: kids,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixSmallTitle + MiuixCard + MiuixHorizontalDivider（miuix 标准分组卡片）。
     if (AppStyle.isMiuix(context)) {
       final kids = <Widget>[];

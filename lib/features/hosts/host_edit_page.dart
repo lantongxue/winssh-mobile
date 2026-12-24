@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import '../../domain/enums.dart';
@@ -23,6 +24,7 @@ import '../../ui/segmented.dart';
 import '../../ui/sheet.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
+import '../../ui/theme.dart';
 import '../../ui/toast.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
@@ -735,6 +737,25 @@ class HostEditPage extends StatelessWidget {
   const HostEditPage({super.key});
 
   Widget _sectionLabel(BuildContext context, String label) {
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fTheme = FTheme.of(fCtx);
+            return Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 7, top: 6),
+              child: Text(
+                label,
+                style: fTheme.typography.body.xs.copyWith(
+                  color: fTheme.colors.mutedForeground,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       return MiuixSmallTitle(
         label,
@@ -757,6 +778,37 @@ class HostEditPage extends StatelessWidget {
   }
 
   Widget _formCard(BuildContext context, List<Widget> rows) {
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fc = FTheme.of(fCtx).colors;
+            final kids = <Widget>[];
+            for (var i = 0; i < rows.length; i++) {
+              kids.add(rows[i]);
+              if (i < rows.length - 1) {
+                kids.add(
+                  FDivider(
+                    style: FDividerStyleDelta.delta(
+                      color: fc.border,
+                      padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                    ),
+                  ),
+                );
+              }
+            }
+            return FCard(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: kids,
+              ),
+            );
+          },
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       final kids = <Widget>[];
       for (var i = 0; i < rows.length; i++) {

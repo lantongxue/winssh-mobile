@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import 'button.dart';
@@ -23,6 +24,105 @@ Future<T?> showAppDialog<T>(
   bool equalWidthActions = false,
   bool barrierDismissible = true,
 }) {
+  // Forui 体系：原版 showFDialog + FDialog（超椭圆 10px 圆角 + 1px colors.border + 缩放淡入动效）。
+  if (AppStyle.isForui(context)) {
+    final isRegular =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.regular;
+    final maxWidth = isRegular ? 440.0 : 344.0;
+    return showFDialog<T>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: barrierDismissible,
+      builder: (dialogCtx, style, animation) => ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fTheme = FTheme.of(fCtx);
+            final fc = fTheme.colors;
+            final dialogStyle = borderColor == null
+                ? style
+                : style.copyWith(
+                    decoration: DecorationDelta.value(
+                      ShapeDecoration(
+                        color: fc.card,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: fTheme.style.borderRadius.md,
+                          side: BorderSide(
+                            color: borderColor,
+                            width: fTheme.style.borderWidth,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+            return FDialog(
+              animation: animation,
+              style: dialogStyle,
+              constraints: BoxConstraints(minWidth: 280, maxWidth: maxWidth),
+              builder: (_, resolved) => Material(
+                type: MaterialType.transparency,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            if (icon != null) ...[
+                              icon,
+                              const SizedBox(width: AppSpacing.sm),
+                            ],
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: resolved.titleTextStyle.copyWith(
+                                  color: titleColor ?? fc.foreground,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        DefaultTextStyle(
+                          style: resolved.bodyTextStyle.copyWith(height: 1.5),
+                          child: content,
+                        ),
+                        if (actions.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          if (equalWidthActions)
+                            Row(
+                              children: [
+                                for (var i = 0; i < actions.length; i++) ...[
+                                  if (i > 0)
+                                    const SizedBox(width: AppSpacing.sm),
+                                  Expanded(child: actions[i]),
+                                ],
+                              ],
+                            )
+                          else
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                for (var i = 0; i < actions.length; i++) ...[
+                                  if (i > 0)
+                                    const SizedBox(width: AppSpacing.sm),
+                                  actions[i],
+                                ],
+                              ],
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
   // HyperOS 体系：遵循 MiuixOverlayDialog 原版规范——手机端底部锚定、大屏居中、
   // 32dp 超椭圆圆角、居中 title4 标题、windowDimming 遮罩与随键盘抬升。
   if (AppStyle.isMiuix(context)) {
@@ -295,6 +395,38 @@ Future<bool> showAppConfirm(
   String? cancelLabel,
   bool destructive = false,
 }) async {
+  if (AppStyle.isForui(context)) {
+    final t = context.tokens;
+    final result = await showAppDialog<bool>(
+      context,
+      title: title,
+      titleColor: destructive ? t.destructive : null,
+      borderColor: destructive ? t.destructive.withValues(alpha: 0.45) : null,
+      barrierDismissible: !destructive,
+      equalWidthActions: true,
+      content: Text(message),
+      actions: [
+        AppButton(
+          label: cancelLabel ?? 'common.cancel'.tr,
+          variant: AppButtonVariant.outline,
+          size: AppButtonSize.sm,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+        AppButton(
+          label: confirmLabel,
+          variant: destructive
+              ? AppButtonVariant.danger
+              : AppButtonVariant.primary,
+          size: AppButtonSize.sm,
+          expanded: true,
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
+    );
+    return result ?? false;
+  }
   if (AppStyle.isMiuix(context)) {
     final theme =
         MiuixTheme.maybeOf(context) ??

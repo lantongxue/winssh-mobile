@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import '../../engine/api.dart';
@@ -13,6 +14,7 @@ import '../../ui/list_item.dart';
 import '../../ui/sheet.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
+import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 
 /// 分组选择底部弹层，复用默认 Material 与 MIUIX 两套控件。
@@ -240,6 +242,21 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
                                 padding: EdgeInsets.only(left: 56, right: 16),
                                 child: MiuixHorizontalDivider(),
                               )
+                            : style == VisualStyle.forui
+                            ? Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 52,
+                                  right: AppSpacing.lg,
+                                ),
+                                child: FDivider(
+                                  style: FDividerStyleDelta.delta(
+                                    color: t.dividerHairline,
+                                    padding: EdgeInsetsGeometryDelta.value(
+                                      EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                              )
                             : Divider(
                                 height: 1,
                                 indent: 52,
@@ -291,6 +308,14 @@ class _GroupedListSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: FCard(
+          clipBehavior: Clip.antiAlias,
+          child: AppListCardScope(child: child),
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       return MiuixCard(child: child);
     }
@@ -422,6 +447,13 @@ class _InlineGroupComposer extends StatelessWidget {
       ],
     );
 
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: FCard(
+          child: Padding(padding: const EdgeInsets.all(14), child: form),
+        ),
+      );
+    }
     if (AppStyle.isMiuix(context)) {
       return MiuixCard(insideMargin: const EdgeInsets.all(14), child: form);
     }

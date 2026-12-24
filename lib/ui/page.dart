@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import 'header.dart';
@@ -108,6 +109,43 @@ class AppPage extends StatelessWidget {
       foregroundColor: headerForegroundColor,
       onBack: onBack,
     );
+    // Forui 体系：原版 FScaffold + FHeader / FHeader.nested。
+    // FScaffold 自带 FSheets、状态栏反色、resizeToAvoidBottomInset 与底栏布局；
+    // body 包透明 Material 兼容业务页中的 InkWell / Tooltip 等子树。
+    if (AppStyle.isForui(context)) {
+      final content = Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          top: false,
+          bottom: safeBottom && bottomNavigationBar == null,
+          child: floatingActionButton == null
+              ? body
+              : Stack(
+                  children: [
+                    Positioned.fill(child: body),
+                    PositionedDirectional(
+                      end: 16,
+                      bottom: 16,
+                      child: floatingActionButton!,
+                    ),
+                  ],
+                ),
+        ),
+      );
+      return RepaintBoundary(
+        child: ForuiThemeBridge(
+          child: FScaffold(
+            childPad: false,
+            scaffoldStyle: backgroundColor == null
+                ? const FScaffoldStyleDelta.context()
+                : FScaffoldStyleDelta.delta(backgroundColor: backgroundColor),
+            header: header,
+            footer: bottomNavigationBar,
+            child: content,
+          ),
+        ),
+      );
+    }
     // HyperOS 体系：flutter_miuix 原版 MiuixScaffold + MiuixTopAppBar/MiuixSmallTopAppBar。
     // MiuixScaffold 内置 MiuixSurface、MiuixPopupScope/MiuixPopupHost 与原生 FAB 定位；
     // 底部叠合软键盘 viewInsets，保证表单页不遮挡输入。

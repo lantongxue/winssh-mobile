@@ -443,8 +443,8 @@ class _LiveMiniCard extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
             decoration: BoxDecoration(
-              color: t.isMiuix ? t.card : null,
-              gradient: t.isMiuix
+              color: (t.isMiuix || t.isForui) ? t.card : null,
+              gradient: (t.isMiuix || t.isForui)
                   ? null
                   : LinearGradient(
                       begin: Alignment.topLeft,
@@ -729,7 +729,7 @@ class _RackRowShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final classic = AppStyle.isClassic(context);
+    final classic = !AppStyle.isMiuix(context);
     final borderRadius = isLast
         ? BorderRadius.vertical(bottom: Radius.circular(radius))
         : null;
@@ -815,7 +815,7 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final t = context.tokens;
-    final classic = AppStyle.isClassic(context);
+    final classic = !AppStyle.isMiuix(context);
     final corners = openBottom
         ? BorderRadius.vertical(top: Radius.circular(radius))
         : BorderRadius.circular(radius);
@@ -1271,7 +1271,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final classic = AppStyle.isClassic(context);
+    final classic = !AppStyle.isMiuix(context);
     final hosts = Get.find<HostsController>();
     final shell = Get.find<ShellController>();
     final host = widget.host;
@@ -2167,7 +2167,7 @@ Widget _hostTileBody(
   bool interactive = true,
 }) {
   final t = context.tokens;
-  final classic = AppStyle.isClassic(context);
+  final classic = !AppStyle.isMiuix(context);
   final hosts = Get.find<HostsController>();
   final shell = Get.find<ShellController>();
   final easytier = Get.isRegistered<EasyTierController>()

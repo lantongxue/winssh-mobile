@@ -63,7 +63,7 @@ class _GalleryPageState extends State<GalleryPage> {
       title: 'ui Gallery',
       showBack: true,
       actions: [
-        // 视觉体系循环切换（§7.7）：classic → miuix，全组件即时对照。
+        // 视觉体系循环切换（§7.7）：classic → miuix → forui，全组件即时对照。
         Obx(() {
           final cur = SettingsController.visualStyle.value;
           final next =
@@ -72,6 +72,7 @@ class _GalleryPageState extends State<GalleryPage> {
             icon: switch (cur) {
               VisualStyle.classic => AppIcons.zap,
               VisualStyle.miuix => AppIcons.layers,
+              VisualStyle.forui => AppIcons.grid,
             },
             tooltip: 'visual style (${cur.name})',
             onPressed: () => settings.setVisualStyle(next),

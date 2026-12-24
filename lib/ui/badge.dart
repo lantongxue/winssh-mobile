@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 enum AppBadgeTone {
@@ -32,6 +34,49 @@ class AppBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    // Forui 体系：原版 FBadge 胶囊（primary / secondary / outline / destructive + 语义微着）。
+    if (AppStyle.isForui(context)) {
+      final fVariant = switch (tone) {
+        AppBadgeTone.primary => FBadgeVariant.primary,
+        AppBadgeTone.destructive => FBadgeVariant.destructive,
+        AppBadgeTone.muted => FBadgeVariant.secondary,
+        _ => FBadgeVariant.outline,
+      };
+      final customColors = switch (tone) {
+        AppBadgeTone.success => (t.successContainer, t.onSuccessContainer),
+        AppBadgeTone.warning => (t.warningContainer, t.onWarningContainer),
+        AppBadgeTone.teal => (t.tealSoft, t.teal),
+        AppBadgeTone.magenta => (t.magentaSoft, t.magenta),
+        AppBadgeTone.coral => (t.coralSoft, t.coral),
+        AppBadgeTone.sky => (t.skySoft, t.sky),
+        _ => null,
+      };
+      return ForuiThemeBridge(
+        child: FBadge(
+          variant: fVariant,
+          style: FBadgeStyleDelta.delta(
+            padding: EdgeInsetsGeometryDelta.value(
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            ),
+            decoration: customColors == null
+                ? null
+                : DecorationDelta.shapeDelta(
+                    color: customColors.$1,
+                    shape: const RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(100)),
+                    ),
+                  ),
+            labelTextStyle: TextStyleDelta.delta(
+              fontFamily: monospace ? 'JetBrains Mono' : null,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: customColors?.$2,
+            ),
+          ),
+          child: Text(label),
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixBadge 胶囊（无描边，遵循 MiuixColors 语义色）。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;

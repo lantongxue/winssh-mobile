@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'icon_button.dart';
@@ -110,6 +111,175 @@ Future<T?> showAppSheet<T>(
 
   final t = context.tokens;
   final isRegular = MediaQuery.sizeOf(context).width >= AppBreakpoints.regular;
+
+  // Forui 体系：手机端用原版 showFSheet(FLayout.btt) 底部抽屉，平板宽屏用原版 showFDialog 居中模态；
+  // 完整保留 Forui 1px colors.border、超椭圆圆角与 FDivider，同时支持 Flexible 子树。
+  if (AppStyle.isForui(context)) {
+    Widget foruiContent(BuildContext sheetCtx, {required bool regular}) {
+      final fTheme = sheetCtx.theme;
+      final fc = fTheme.colors;
+      final headerLeading =
+          leading ??
+          (leadingIcon != null
+              ? AppIcon(
+                  leadingIcon,
+                  size: 18,
+                  color: leadingIconColor ?? fc.foreground,
+                )
+              : null);
+      return Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!regular)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 2),
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: fc.border,
+                    borderRadius: BorderRadius.circular(AppRadius.full),
+                  ),
+                ),
+              ),
+            if (title != null) ...[
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  regular ? 20 : 16,
+                  regular ? 14 : 10,
+                  regular ? 12 : 10,
+                  10,
+                ),
+                child: Row(
+                  children: [
+                    if (headerLeading != null) ...[
+                      headerLeading,
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: fTheme.typography.display.md.copyWith(
+                                color: fc.foreground,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (titleTrailing != null) ...[
+                            const SizedBox(width: 8),
+                            titleTrailing,
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FButton.icon(
+                      variant: FButtonVariant.ghost,
+                      size: FButtonSizeVariant.xs,
+                      onPress: () => Navigator.of(sheetCtx).pop(),
+                      child: AppIcon(
+                        AppIcons.x,
+                        size: AppIconSize.sm,
+                        color: fc.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FDivider(
+                style: FDividerStyleDelta.delta(
+                  color: fc.border,
+                  padding: EdgeInsetsGeometryDelta.value(EdgeInsets.zero),
+                ),
+              ),
+            ],
+            Flexible(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  regular ? 20 : 16,
+                  title != null ? 12 : 16,
+                  regular ? 20 : 16,
+                  regular ? 18 : 16,
+                ),
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (isRegular) {
+      final maxHeight = MediaQuery.sizeOf(context).height * maxHeightFraction;
+      return showFDialog<T>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        builder: (_, style, animation) => ForuiThemeBridge(
+          child: Builder(
+            builder: (fCtx) => FDialog(
+              key: const ValueKey('app_sheet_card'),
+              animation: animation,
+              style: style,
+              clipBehavior: Clip.antiAlias,
+              constraints: BoxConstraints(
+                minWidth: 320,
+                maxWidth: maxWidth,
+                maxHeight: maxHeight,
+              ),
+              builder: (innerCtx, _) => foruiContent(innerCtx, regular: true),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return showFSheet<T>(
+      context: context,
+      side: FLayout.btt,
+      useRootNavigator: true,
+      mainAxisMaxRatio: maxHeightFraction,
+      draggable: true,
+      builder: (sheetCtx) => ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fTheme = fCtx.theme;
+            final fc = fTheme.colors;
+            final bottomPad = math.max(
+              MediaQuery.paddingOf(fCtx).bottom,
+              MediaQuery.viewInsetsOf(fCtx).bottom,
+            );
+            return DecoratedBox(
+              decoration: ShapeDecoration(
+                color: fc.card,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(18),
+                  ),
+                  side: BorderSide(
+                    color: fc.border,
+                    width: fTheme.style.borderWidth,
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomPad),
+                child: foruiContent(fCtx, regular: false),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   // HyperOS 体系：遵循 MiuixBottomSheet / MiuixDialog 原版规范——
   // 手机端 28dp 顶部超椭圆抽屉 + 45×4 抓手 + 居中 title4 顶栏 + 无描边；

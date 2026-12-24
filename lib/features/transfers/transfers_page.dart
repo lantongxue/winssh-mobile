@@ -504,6 +504,20 @@ class _TransfersBatchBar extends StatelessWidget {
         ],
       );
 
+      if (AppStyle.isForui(context)) {
+        return Container(
+          height: 58,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: t.menuSurface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: t.border),
+            boxShadow: t.menuShadow,
+          ),
+          child: row,
+        );
+      }
+
       if (AppStyle.isMiuix(context)) {
         return MiuixFloatingToolbar(
           cornerRadius: 20,

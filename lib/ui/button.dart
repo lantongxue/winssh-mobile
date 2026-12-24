@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'feedback.dart';
 import 'icon.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 enum AppButtonVariant { primary, secondary, ghost, outline, danger }
@@ -37,10 +39,73 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isForui(context)) return _forui(context);
     if (AppStyle.isMiuix(context)) return _miuix(context);
     if (AppStyle.isClassic(context)) return _classic(context);
-    // 视觉设置被限制为经典与 HyperOS 两套，未知值也安全回退经典。
     return _classic(context);
+  }
+
+  /// Forui 体系：原版 FButton（中性黑白高对比 primary / secondary / outline / ghost / destructive）。
+  Widget _forui(BuildContext context) {
+    final enabled = !disabled && !loading && onPressed != null;
+    final fVariant = switch (variant) {
+      AppButtonVariant.primary => FButtonVariant.primary,
+      AppButtonVariant.secondary => FButtonVariant.secondary,
+      AppButtonVariant.ghost => FButtonVariant.ghost,
+      AppButtonVariant.outline => FButtonVariant.outline,
+      AppButtonVariant.danger => FButtonVariant.destructive,
+    };
+    final fSize = size == AppButtonSize.md
+        ? FButtonSizeVariant.md
+        : FButtonSizeVariant.sm;
+    final iconDim = size == AppButtonSize.md ? AppIconSize.sm : 14.0;
+    return ForuiThemeBridge(
+      child: Builder(
+        builder: (fCtx) {
+          final fc = fCtx.theme.colors;
+          final fg = switch (variant) {
+            AppButtonVariant.primary => fc.primaryForeground,
+            AppButtonVariant.secondary => fc.secondaryForeground,
+            AppButtonVariant.ghost => fc.foreground,
+            AppButtonVariant.outline => fc.foreground,
+            AppButtonVariant.danger => fc.destructiveForeground,
+          };
+          final prefixWidget = loading
+              ? FCircularProgress(
+                  size: size == AppButtonSize.md
+                      ? FCircularProgressSizeVariant.sm
+                      : FCircularProgressSizeVariant.xs,
+                )
+              : (icon != null
+                    ? AppIcon(icon!, size: iconDim, color: fg)
+                    : null);
+          final btn = FButton(
+            variant: fVariant,
+            size: fSize,
+            mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+            style: pill
+                ? FButtonStyleDelta.delta(
+                    decoration: FVariantsDelta.delta([
+                      FVariantOperation.all(
+                        DecorationDelta.shapeDelta(
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: fCtx.theme.style.borderRadius.pill,
+                          ),
+                        ),
+                      ),
+                    ]),
+                  )
+                : const FButtonStyleDelta.context(),
+            prefix: prefixWidget,
+            onPress: enabled ? onPressed : null,
+            child: Flexible(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          );
+          return expanded ? SizedBox(width: double.infinity, child: btn) : btn;
+        },
+      ),
+    );
   }
 
   /// 经典体系（V2 现代极简）：圆角 11pt 精密按钮、次按钮细描边、危险按钮柔和红底。

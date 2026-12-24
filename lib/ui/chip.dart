@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/FilterChip：主机列表的范围 / 协议 / 分组筛选片（自绘 solid，双端同源）。
@@ -34,6 +36,116 @@ class AppFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final theme = Theme.of(context);
+    // Forui 体系：原版 FButton 胶囊筛选片（选中 primary 黑/白实底，未选中 outline 清晰 1px 描边）。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fTheme = fCtx.theme;
+            final fc = fTheme.colors;
+            final fg = selected ? fc.primaryForeground : fc.foreground;
+            final fontSize = compact ? 11.5 : 12.0;
+            final countSize = compact ? 10.5 : 11.0;
+            final labelStyle = fTheme.typography.body.xs.copyWith(
+              fontSize: fontSize,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: fg,
+            );
+            final countStyle = TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: countSize,
+              fontWeight: FontWeight.w600,
+              color: fg.withValues(alpha: selected ? 0.86 : 0.64),
+            );
+            final radius = fTheme.style.borderRadius.pill;
+            return Semantics(
+              button: true,
+              selected: selected,
+              label: count == null ? label : '$label $count',
+              child: FButton(
+                variant: selected
+                    ? FButtonVariant.primary
+                    : FButtonVariant.outline,
+                size: FButtonSizeVariant.xs,
+                mainAxisSize: MainAxisSize.min,
+                selected: selected,
+                style: FButtonStyleDelta.delta(
+                  decoration: FVariantsDelta.delta([
+                    FVariantOperation.all(
+                      DecorationDelta.shapeDelta(
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: radius,
+                          side: selected
+                              ? BorderSide.none
+                              : BorderSide(
+                                  color: fc.border,
+                                  width: fTheme.style.borderWidth,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  contentStyle: FButtonContentStyleDelta.delta(
+                    padding: EdgeInsetsGeometryDelta.value(
+                      EdgeInsets.symmetric(
+                        horizontal: compact ? 10 : 12,
+                        vertical: compact ? 4 : 5,
+                      ),
+                    ),
+                  ),
+                ),
+                onPress: onTap ?? () {},
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (dotColor != null) ...[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5.5),
+                    ],
+                    if (inlineCount && count != null)
+                      Text.rich(
+                        TextSpan(
+                          text: label,
+                          style: labelStyle,
+                          children: [TextSpan(text: ' $count', style: countStyle)],
+                        ),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.fade,
+                      )
+                    else ...[
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                        style: labelStyle,
+                      ),
+                      if (count != null) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          count!,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: countStyle,
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
     // HyperOS 体系：无描边超椭圆筛选片 + tertiaryContainer 选中浅蓝底 + MiuixPressable。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;

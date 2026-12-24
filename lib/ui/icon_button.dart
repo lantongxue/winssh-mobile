@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/IconButton：双体系图标按钮（Classic M3/V2 与 HyperOS 原生控件）。
@@ -35,6 +37,55 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Forui 体系：原版 FButton.icon（primary / secondary / outline / ghost）。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fc = fCtx.theme.colors;
+            final fVariant = primary
+                ? FButtonVariant.primary
+                : (tinted
+                      ? FButtonVariant.secondary
+                      : (subtle
+                            ? FButtonVariant.outline
+                            : FButtonVariant.ghost));
+            final fSize = size <= 34
+                ? FButtonSizeVariant.xs
+                : ((primary || tinted || subtle || size <= 40)
+                      ? FButtonSizeVariant.sm
+                      : FButtonSizeVariant.md);
+            final fg = primary
+                ? fc.primaryForeground
+                : (color ?? (subtle ? fc.mutedForeground : fc.foreground));
+            final resolvedIconSize =
+                (primary || tinted || subtle) && iconSize == AppIconSize.md
+                ? 17.0
+                : iconSize;
+            final btn = Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: FButton.icon(
+                variant: fVariant,
+                size: fSize,
+                semanticsTooltip: tooltip,
+                onPress: onPressed,
+                child: AppIcon(
+                  icon,
+                  size: resolvedIconSize,
+                  color: onPressed != null
+                      ? fg
+                      : fg.withValues(alpha: fc.disabledOpacity),
+                ),
+              ),
+            );
+            return tooltip == null
+                ? btn
+                : Tooltip(message: tooltip!, child: btn);
+          },
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixIconButton（圆形超椭圆按压态 + 库语义色）。
     if (AppStyle.isMiuix(context)) {
       final mc = MiuixTheme.of(context).colors;

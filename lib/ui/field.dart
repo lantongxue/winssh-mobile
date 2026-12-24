@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Field：label + 控件 + 说明 + error（§7.5），错误内联不用 Toast（§5.9）。
@@ -126,9 +128,13 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final secure = widget.secure && _obscured;
-    // V2 表单卡内嵌无框行输入：两体系一致，避免在紧凑行等紧凑行出现双层描边与裁剪。
+    // V2 表单卡内嵌无框行输入：各体系一致，避免在紧凑行出现双层描边与裁剪。
     if (widget.borderless) {
       return _borderlessInput(context, secure);
+    }
+    // Forui 体系：原版 FTextField 自带 label / description / error 与聚焦高亮描边。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(child: _foruiInput(context, secure));
     }
     return AppField(
       label: widget.label,
@@ -304,6 +310,76 @@ class _AppTextFieldState extends State<AppTextField> {
             : widget.suffix,
         suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       ),
+    );
+  }
+
+  /// Forui 体系：原版 FTextField（1px colors.border 描边 + 聚焦 primary 框 + 原生标签与校验）。
+  Widget _foruiInput(BuildContext context, bool secure) {
+    final t = context.tokens;
+    final labelWidget = widget.label == null
+        ? null
+        : (widget.required
+              ? Text.rich(
+                  TextSpan(
+                    text: widget.label!,
+                    children: [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(color: t.destructive),
+                      ),
+                    ],
+                  ),
+                )
+              : Text(widget.label!));
+    return FTextField(
+      control: FTextFieldControl.managed(
+        controller: widget.controller,
+        onChange: widget.onChanged == null
+            ? null
+            : (v) => widget.onChanged!(v.text),
+      ),
+      size: widget.dense ? FTextFieldSizeVariant.sm : FTextFieldSizeVariant.md,
+      style: widget.monospace
+          ? FTextFieldStyleDelta.delta(
+              contentTextStyle: FVariantsDelta.delta([
+                FVariantOperation.all(
+                  const TextStyleDelta.delta(fontFamily: 'JetBrains Mono'),
+                ),
+              ]),
+            )
+          : const FTextFieldStyleDelta.context(),
+      label: labelWidget,
+      hint: widget.hint,
+      description: widget.error == null && widget.helper != null
+          ? Text(widget.helper!)
+          : null,
+      error: widget.error == null ? null : Text(widget.error!),
+      obscureText: secure,
+      keyboardType: widget.keyboardType,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      maxLines: widget.secure ? 1 : widget.maxLines,
+      onSubmit: widget.onSubmitted,
+      prefixBuilder: widget.prefix == null
+          ? null
+          : (ctx, style, variants) =>
+                FTextField.prefixIconBuilder(ctx, style, variants, widget.prefix!),
+      suffixBuilder: widget.secure
+          ? (ctx, style, variants) => Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: AppIconButton(
+                icon: secure ? AppIcons.eye : AppIcons.eyeOff,
+                size: 30,
+                iconSize: AppIconSize.sm,
+                onPressed: () => setState(() => _obscured = !_obscured),
+              ),
+            )
+          : (widget.suffix == null
+                ? null
+                : (ctx, style, variants) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: widget.suffix!,
+                  )),
     );
   }
 

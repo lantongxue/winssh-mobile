@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 
 import 'icon.dart';
@@ -83,39 +84,22 @@ Future<void> showAppMenu(
     };
   }
 
-  if (AppStyle.isMiuix(context)) {
-    await Navigator.of(context, rootNavigator: true).push<void>(
-      _AppContextMenuRoute(
-        targetRect: targetRect,
-        entries: entries,
-        liftPreview: liftPreview,
-        liftCorners: liftCorners,
-        tokens: t,
-        miuix: true,
-        reduceMotion: AppMotion.of(context, AppMotion.normal) == Duration.zero,
-        guard: guard,
-      ),
-    );
-    return;
-  }
-  if (AppStyle.isClassic(context)) {
-    await Navigator.of(context, rootNavigator: true).push<void>(
-      _AppContextMenuRoute(
-        targetRect: targetRect,
-        entries: entries,
-        liftPreview: liftPreview,
-        liftCorners: liftCorners,
-        tokens: t,
-        miuix: false,
-        reduceMotion: AppMotion.of(context, AppMotion.normal) == Duration.zero,
-        guard: guard,
-      ),
-    );
-    return;
-  }
+  final style = AppStyle.of(context);
+  await Navigator.of(context, rootNavigator: true).push<void>(
+    _AppContextMenuRoute(
+      targetRect: targetRect,
+      entries: entries,
+      liftPreview: liftPreview,
+      liftCorners: liftCorners,
+      tokens: t,
+      style: style,
+      reduceMotion: AppMotion.of(context, AppMotion.normal) == Duration.zero,
+      guard: guard,
+    ),
+  );
 }
 
-/// 经典体系自绘菜单路由：scrim + 抬升卡片 + 锚定浮层同页合成，
+/// 菜单路由：scrim + 抬升卡片 + 锚定浮层同页合成，
 /// 页面自绘 scrim（路由 barrier 透明，避免双重压暗）。
 class _AppContextMenuRoute extends PopupRoute<void> {
   _AppContextMenuRoute({
@@ -124,7 +108,7 @@ class _AppContextMenuRoute extends PopupRoute<void> {
     required this.liftPreview,
     required this.liftCorners,
     required this.tokens,
-    required this.miuix,
+    required this.style,
     required this.reduceMotion,
     required this.guard,
   });
@@ -134,7 +118,7 @@ class _AppContextMenuRoute extends PopupRoute<void> {
   final Widget? liftPreview;
   final BorderRadius? liftCorners;
   final AppTokens tokens;
-  final bool miuix;
+  final VisualStyle style;
   final bool reduceMotion;
   final VoidCallback? Function(VoidCallback?) guard;
 
@@ -344,70 +328,197 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
                   ),
                 ),
               ),
-            // 3. 锚定浮层：HyperOS 走原版 MiuixPopupRevealClipper 定向超椭圆揭示 +
-            // MiuixListPopupDefaults 16dp 超椭圆面板；Classic 走 V2 实色菜单。
+            // 3. 锚定浮层：HyperOS 走 MiuixPopupRevealClipper；Forui 走原版 FCard/FItem 菜单浮层；
+            // Classic 走 V2 实色菜单。
             Positioned(
               left: rect.left,
               top: rect.top,
               width: rect.width,
-              child: _route.miuix
-                  ? MiuixThemeBridge(
-                      child: Transform.scale(
-                        scale: 0.15 + 0.85 * v,
-                        alignment: below
-                            ? Alignment.topLeft
-                            : Alignment.bottomLeft,
-                        child: Opacity(
-                          opacity: v,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxHeight: maxHeight),
-                            child: ClipPath(
-                              clipper: MiuixPopupRevealClipper(
-                                progress: v,
-                                position: MiuixPopupLayoutPosition(
-                                  showBelow: below,
-                                  showAbove: !below,
-                                  isRightAligned: false,
-                                ),
-                                cornerRadius:
-                                    MiuixListPopupDefaults.cornerRadius,
-                              ),
-                              child: _MiuixMenuPanel(
-                                key: _platterKey,
-                                entries: _route.entries,
-                                itemKeys: _itemKeys,
-                                hovered: _hovered,
-                                onSelect: _select,
-                              ),
+              child: switch (_route.style) {
+                VisualStyle.miuix => MiuixThemeBridge(
+                  child: Transform.scale(
+                    scale: 0.15 + 0.85 * v,
+                    alignment: below ? Alignment.topLeft : Alignment.bottomLeft,
+                    child: Opacity(
+                      opacity: v,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: maxHeight),
+                        child: ClipPath(
+                          clipper: MiuixPopupRevealClipper(
+                            progress: v,
+                            position: MiuixPopupLayoutPosition(
+                              showBelow: below,
+                              showAbove: !below,
+                              isRightAligned: false,
                             ),
+                            cornerRadius: MiuixListPopupDefaults.cornerRadius,
                           ),
-                        ),
-                      ),
-                    )
-                  : Transform.scale(
-                      scale: 0.92 + 0.08 * v,
-                      alignment: below
-                          ? Alignment.topLeft
-                          : Alignment.bottomLeft,
-                      child: Opacity(
-                        opacity: v,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: maxHeight),
-                          child: _MenuPanel(
+                          child: _MiuixMenuPanel(
                             key: _platterKey,
                             entries: _route.entries,
                             itemKeys: _itemKeys,
                             hovered: _hovered,
-                            tokens: t,
                             onSelect: _select,
                           ),
                         ),
                       ),
                     ),
+                  ),
+                ),
+                VisualStyle.forui => ForuiThemeBridge(
+                  child: Transform.scale(
+                    scale: 0.94 + 0.06 * v,
+                    alignment: below ? Alignment.topLeft : Alignment.bottomLeft,
+                    child: Opacity(
+                      opacity: v,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: maxHeight),
+                        child: _ForuiMenuPanel(
+                          key: _platterKey,
+                          entries: _route.entries,
+                          itemKeys: _itemKeys,
+                          hovered: _hovered,
+                          tokens: t,
+                          onSelect: _select,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                VisualStyle.classic => Transform.scale(
+                  scale: 0.92 + 0.08 * v,
+                  alignment: below ? Alignment.topLeft : Alignment.bottomLeft,
+                  child: Opacity(
+                    opacity: v,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: maxHeight),
+                      child: _MenuPanel(
+                        key: _platterKey,
+                        entries: _route.entries,
+                        itemKeys: _itemKeys,
+                        hovered: _hovered,
+                        tokens: t,
+                        onSelect: _select,
+                      ),
+                    ),
+                  ),
+                ),
+              },
             ),
           ],
         );
       },
+    );
+  }
+}
+
+/// Forui 体系菜单浮层：原版 FCard 风格浮面 + 1px colors.border + 原版 FItem 条目与 FDivider。
+class _ForuiMenuPanel extends StatelessWidget {
+  const _ForuiMenuPanel({
+    super.key,
+    required this.entries,
+    required this.itemKeys,
+    required this.hovered,
+    required this.tokens,
+    required this.onSelect,
+  });
+
+  final List<AppMenuEntry> entries;
+  final List<GlobalKey?> itemKeys;
+  final int? hovered;
+  final AppTokens tokens;
+  final void Function(int) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final fTheme = FTheme.of(context);
+    final fc = fTheme.colors;
+    final itemStyle = FItemStyleDelta.delta(
+      backgroundColor: FVariants.all(Colors.transparent),
+      contentDecoration: FVariantsDelta.delta([
+        FVariantOperation.base(
+          const DecorationDelta.shapeDelta(color: Colors.transparent),
+        ),
+        FVariantOperation.exact(
+          {
+            FTappableVariant.hovered,
+            FTappableVariant.pressed,
+            FTappableVariant.selected,
+          },
+          DecorationDelta.shapeDelta(color: fc.secondary),
+        ),
+      ]),
+    );
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: fc.card,
+        shadows: tokens.menuShadow,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: fTheme.style.borderRadius.md,
+          side: BorderSide(color: fc.border, width: fTheme.style.borderWidth),
+        ),
+      ),
+      child: SizedBox(
+        width: _kMenuWidth,
+        child: ClipRRect(
+          borderRadius: fTheme.style.borderRadius.md,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < entries.length; i++) ...[
+                  if (entries[i].separatorBefore)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: FDivider(
+                        style: FDividerStyleDelta.delta(
+                          color: fc.border,
+                          padding: EdgeInsetsGeometryDelta.value(
+                            EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ),
+                  KeyedSubtree(
+                    key: itemKeys[i],
+                    child: FItem(
+                      variant: entries[i].danger
+                          ? FItemVariant.destructive
+                          : FItemVariant.primary,
+                      style: itemStyle,
+                      selected: hovered == i,
+                      prefix: entries[i].icon == null
+                          ? null
+                          : AppIcon(
+                              entries[i].icon!,
+                              size: 16,
+                              color: entries[i].danger
+                                  ? fc.destructive
+                                  : (entries[i].iconColor ?? fc.foreground),
+                            ),
+                      title: Text(
+                        entries[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      suffix: entries[i].checked
+                          ? AppIcon(
+                              AppIcons.check,
+                              size: 15,
+                              color: fc.primary,
+                            )
+                          : null,
+                      onPress: () => onSelect(i),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

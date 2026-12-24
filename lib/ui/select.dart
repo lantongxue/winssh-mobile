@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
+import 'package:forui/forui.dart';
 
 import 'field.dart';
 import 'icon.dart';
@@ -7,6 +8,7 @@ import 'icons.dart';
 import 'list_item.dart';
 import 'sheet.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 class AppSelectOption<T> {
@@ -88,6 +90,67 @@ class AppSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final selected = _selected;
+    // Forui 体系：原版 FTappable + RoundedSuperellipseBorder 描边触发框 + FLabel 标签校验。
+    if (AppStyle.isForui(context)) {
+      return ForuiThemeBridge(
+        child: Builder(
+          builder: (fCtx) {
+            final fTheme = fCtx.theme;
+            final fc = fTheme.colors;
+            final borderColor = error != null ? fc.error : fc.border;
+            final trigger = FTappable(
+              onPress: enabled ? () => _open(context) : null,
+              builder: (_, variants, _) {
+                final hovered =
+                    variants.contains(FTappableVariant.hovered) ||
+                    variants.contains(FTappableVariant.pressed);
+                return DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: hovered ? fc.secondary : fc.background,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: fTheme.style.borderRadius.md,
+                      side: BorderSide(
+                        color: borderColor,
+                        width: fTheme.style.borderWidth,
+                      ),
+                    ),
+                  ),
+                  child: SizedBox(
+                    height: 44,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              selected?.label ?? hint ?? 'Select',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: fTheme.typography.body.sm.copyWith(
+                                color: selected == null
+                                    ? fc.mutedForeground
+                                    : fc.foreground,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AppIcon(
+                            AppIcons.chevronDown,
+                            size: AppIconSize.sm,
+                            color: fc.mutedForeground,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+            return AppField(label: label, error: error, child: trigger);
+          },
+        ),
+      );
+    }
     // HyperOS 体系：原版 MiuixSurface（16 超椭圆 + secondaryContainer）+ MiuixDropdownArrowEndAction。
     Widget picker;
     if (AppStyle.isMiuix(context)) {

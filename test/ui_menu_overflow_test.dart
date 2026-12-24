@@ -94,4 +94,38 @@ void main() {
     );
     expect(scrollable.position.maxScrollExtent, 0);
   });
+
+  testWidgets('Forui 菜单在宽裕与极矮窗口均无溢出并可点选', (tester) async {
+    useWindow(tester, const Size(800, 681));
+    await tester.pumpWidget(
+      app(style: VisualStyle.forui, brightness: Brightness.light),
+    );
+
+    await tester.tap(find.text('菜单'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('项目 7'), findsOneWidget);
+    expect(tester.getBottomLeft(find.text('项目 7')).dy, lessThanOrEqualTo(681));
+
+    await tester.tap(find.text('项目 7'));
+    await tester.pumpAndSettle();
+    expect(tapped, 7);
+
+    // 极矮窗口下可内部滚动且不溢出。
+    tapped = null;
+    useWindow(tester, const Size(800, 360));
+    await tester.pumpWidget(
+      app(style: VisualStyle.forui, brightness: Brightness.dark),
+    );
+    await tester.tap(find.text('菜单'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('项目 7'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('项目 7'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

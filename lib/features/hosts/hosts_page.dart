@@ -66,6 +66,7 @@ class _HostsPageState extends State<HostsPage> {
     final shell = Get.find<ShellController>();
     final t = context.tokens;
     final classic = AppStyle.isClassic(context);
+    final bordered = !AppStyle.isMiuix(context);
 
     return AppPage(
       title: 'hosts.title'.tr,
@@ -88,7 +89,7 @@ class _HostsPageState extends State<HostsPage> {
           decoration: BoxDecoration(
             color: t.well,
             borderRadius: BorderRadius.circular(AppRadius.full),
-            border: classic ? Border.all(color: t.cardBorder) : null,
+            border: bordered ? Border.all(color: t.cardBorder) : null,
           ),
           child: Text(
             '$total',
