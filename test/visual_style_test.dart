@@ -259,7 +259,7 @@ void main() {
     expect(find.byType(GlassListTile), findsNothing);
   });
 
-  testWidgets('MIUIX 切换即时生效：classic → miuix 后渲染原版 MiuixNavigationBar 与 MiuixScaffold', (
+  testWidgets('MIUIX 切换即时生效：classic → miuix 后渲染原版悬浮 MiuixGlassNavigationBar 与 MiuixScaffold', (
     tester,
   ) async {
     useCompact(tester);
@@ -271,7 +271,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byType(MiuixNavigationBar), findsOneWidget);
+    expect(find.byType(MiuixGlassNavigationBar), findsOneWidget);
     expect(find.byType(MiuixScaffold), findsAtLeastNWidgets(1));
     expect(find.byType(MiuixTopAppBar), findsAtLeastNWidgets(1));
     expect(find.byType(AppDockBar), findsNothing);
@@ -377,13 +377,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump(const Duration(milliseconds: 250));
 
-    // 1. 底部 MiuixNavigationBar 切换三个 Tab（主机 → 会话 → 设置）
-    final navItems = find.byType(MiuixNavigationBarItem);
-    expect(navItems, findsNWidgets(3));
+    // 1. 底部悬浮 MiuixGlassNavigationBar 切换三个 Tab（主机 → 会话 → 设置）
+    expect(find.byType(MiuixGlassNavigationBar), findsOneWidget);
+    final dock = find.byType(MiuixGlassNavigationBar);
 
-    await tester.tap(navItems.at(1));
+    await tester.tap(find.descendant(of: dock, matching: find.text('dock.sessions'.tr)));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(navItems.at(2));
+    await tester.tap(find.descendant(of: dock, matching: find.text('dock.settings'.tr)));
     await tester.pump(const Duration(milliseconds: 300));
 
     // 设置页顶部同步横幅与分组走 MiuixCard + MiuixSmallTitle + MiuixBasicComponent，
@@ -399,7 +399,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 2. 切回主机页并打开新建主机二级页（MiuixSmallTopAppBar + MiuixTabRowWithContour + MiuixCard）
-    await tester.tap(navItems.at(0));
+    await tester.tap(find.descendant(of: dock, matching: find.text('dock.hosts'.tr)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('hosts.add'.tr));
     await tester.pump(const Duration(milliseconds: 400));
