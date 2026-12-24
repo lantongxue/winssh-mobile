@@ -295,11 +295,45 @@ jobs:
       contents: write
 
     steps:
+      # 发版日志需要读取当前 tag 与上一个 tag 之间的完整提交历史。
+      - name: Check out history for changelog
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
       - name: Download built APKs
         uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.artifact_name }}
           path: dist
+
+      - name: Install git-cliff
+        uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff@2.14.2
+
+      - name: Generate changelog
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git-cliff --config cliff.toml --tag "${TAG}" --latest --strip header \
+            -o NOTES.md
+
+          # 补上可直接跳转的完整提交记录链接。首个版本没有上一个 tag，
+          # 因此链接到该 tag 的全部提交。
+          prev="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          {
+            echo
+            if [[ -n "${prev}" ]]; then
+              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${TAG}"
+            else
+              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}"
+            fi
+          } >> NOTES.md
+          cat NOTES.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -307,5 +341,6 @@ jobs:
           files: |
             dist/*.apk
             dist/SHA256SUMS.txt
-          generate_release_notes: true
+          body_path: NOTES.md
+          generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}
