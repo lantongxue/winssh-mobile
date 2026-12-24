@@ -11,9 +11,10 @@ import 'package:winssh/routes.dart';
 import 'package:winssh/state/sessions_controller.dart';
 import 'package:winssh/ui/button.dart';
 import 'package:winssh/ui/field.dart';
+import 'package:winssh/ui/icon_button.dart';
 import 'package:winssh/ui/tokens.dart';
 
-/// V2 现代化升级回归：终端顶栏一键 SFTP、主机行快捷 SFTP、后台会话回切条与会话实时终端预览。
+/// V2 现代化升级回归：终端菜单 SFTP、主机行快捷 SFTP、后台会话回切条与会话实时终端预览。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -69,7 +70,7 @@ void main() {
   });
 
   testWidgets(
-    'V2 全链路：终端顶栏一键 SFTP + 主机页活跃回切条 + 会话中心 2 行实时终端预览',
+    'V2 全链路：终端菜单 SFTP + 主机页活跃回切条 + 会话中心 2 行实时终端预览',
     (tester) async {
       useCompact(tester);
       await tester.pumpWidget(const WinSshApp());
@@ -98,14 +99,22 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      // 就绪后终端顶栏直出 SFTP 切换胶囊。
-      expect(find.text('SFTP'), findsOneWidget);
+      // 就绪后终端顶栏不直接展示 SFTP，入口保留在更多菜单中。
+      expect(find.text('SFTP'), findsNothing);
+      await tester.tap(find.byType(AppIconButton).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Open SFTP'), findsOneWidget);
+      await tester.tap(find.text('Open SFTP'));
+      await tester.pumpAndSettle();
       final sessions = Get.find<SessionsController>();
       expect(sessions.activeCount, 1);
       final entry = sessions.entries.first;
       expect(sessions.hasActiveSessionForHost(entry.host.id), isTrue);
 
       // 返回主机页：标题旁出现交互式在线胶囊 + 顶部运行中会话直跳微卡条，点「全部会话 →」直达会话页。
+      Get.back(id: NavIds.hosts);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       Get.back(id: NavIds.hosts);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

@@ -12,6 +12,7 @@ import 'package:winssh/features/sftp/sftp_controller.dart';
 import 'package:winssh/shell/shell_controller.dart';
 import 'package:winssh/ui/button.dart';
 import 'package:winssh/ui/field.dart';
+import 'package:winssh/ui/icon_button.dart';
 
 /// 回归：嵌套 Navigator 场景下，手机系统返回键 / Android 预测返回手势
 /// 必须先弹出当前活跃嵌套栈的子页（含 SFTP 逐级回上级目录），不能直接退回桌面，
@@ -199,8 +200,10 @@ void main() {
     expect(find.textContaining('Connected'), findsOneWidget);
     expect(lastFrameworkHandlesBack, isTrue);
 
-    // 从终端页头快捷按钮进入 SFTP（默认打开 /home/deploy）。
-    await tester.tap(find.text('SFTP'));
+    // 从终端页更多菜单进入 SFTP（默认打开 /home/deploy）。
+    await tester.tap(find.byType(AppIconButton).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open SFTP'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 300));

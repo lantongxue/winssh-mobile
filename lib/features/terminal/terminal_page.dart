@@ -188,9 +188,6 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         SessionState.disconnected => t.mutedForeground,
         SessionState.failed => t.destructive,
       };
-      final sftpAccent = lightSurface
-          ? AppTokens.classicLight.primary
-          : AppTokens.classicDark.sky;
       return AppHeader(
         title: c.entry.host.displayName,
         subtitle:
@@ -201,56 +198,6 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         backgroundColor: headerBg,
         foregroundColor: surfaceFg,
         actions: [
-          if (isReady)
-            Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Semantics(
-                  button: true,
-                  label: 'session.openSftp'.tr,
-                  child: Material(
-                    color: sftpAccent.withValues(alpha: 0.16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(
-                        color: sftpAccent.withValues(alpha: 0.34),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: c.openSftp,
-                      child: SizedBox(
-                        height: 30,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AppIcon(
-                                AppIcons.folder,
-                                size: 13,
-                                color: sftpAccent,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'session.sftpShort'.tr,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: sftpAccent,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           AppIconButton(
             icon: AppIcons.keyboard,
             size: 38,
