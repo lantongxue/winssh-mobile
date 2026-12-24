@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'list_item.dart';
@@ -88,7 +89,7 @@ class AppSolidScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (AppStyle.isClassic(context)) return child;
+    if (!AppStyle.isGlass(context)) return child;
     return InheritedGlassSurfaceStyle(
       surfaceStyle: GlassSurfaceStyle.solid,
       child: child,
@@ -119,6 +120,24 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixCard（超椭圆圆角 + surfaceContainer 实色面，无描边无投影）。
+    if (AppStyle.isMiuix(context)) {
+      final mc = MiuixTheme.of(context).colors;
+      final r = radius < MiuixCardDefaults.cornerRadius
+          ? MiuixCardDefaults.cornerRadius
+          : radius;
+      return MiuixCard(
+        cornerRadius: r,
+        insideMargin: padding,
+        colors: color == null
+            ? null
+            : MiuixCardColors(
+                color: color!,
+                contentColor: mc.onSurfaceContainer,
+              ),
+        child: child,
+      );
+    }
     final t = context.tokens;
     final r = radius < AppRadius.lg ? AppRadius.lg : radius;
     // 经典体系（V2 现代极简）：16 圆角实色卡 + 1px 描边 + 顶部微高光（浅色附轻柔陶瓷投影）。
@@ -194,6 +213,43 @@ class AppGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixSmallTitle + MiuixCard + MiuixHorizontalDivider（miuix 标准分组卡片）。
+    if (AppStyle.isMiuix(context)) {
+      final kids = <Widget>[];
+      for (var i = 0; i < children.length; i++) {
+        kids.add(children[i]);
+        if (i == children.length - 1) continue;
+        final hasLeading =
+            children[i] is AppListItem &&
+            (children[i] as AppListItem).leading != null;
+        kids.add(
+          Padding(
+            padding: EdgeInsets.only(
+              left: hasLeading ? _leadingDividerIndent : AppSpacing.lg,
+              right: AppSpacing.lg,
+            ),
+            child: const MiuixHorizontalDivider(),
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (title != null) MiuixSmallTitle(title!),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: MiuixCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: kids,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     // 经典体系（V2 现代极简）：16 圆角实色分组卡 + 轻细内分隔线 + 浅色陶瓷投影。
     if (AppStyle.isClassic(context)) {
       final t = context.tokens;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'style.dart';
@@ -26,6 +27,18 @@ class AppSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixSlider（胶囊滑轨 + 触觉档位）。
+    // Flutter divisions 段数 = MiuixSlider steps + 1。
+    if (AppStyle.isMiuix(context)) {
+      return MiuixSlider(
+        value: value,
+        min: min,
+        max: max,
+        steps: (divisions != null && divisions! > 1) ? divisions! - 1 : 0,
+        enabled: onChanged != null,
+        onValueChanged: onChanged ?? (_) {},
+      );
+    }
     final t = context.tokens;
     if (AppStyle.isClassic(context)) {
       return SliderTheme(

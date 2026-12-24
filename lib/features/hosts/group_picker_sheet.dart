@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -132,7 +133,10 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final hosts = Get.find<HostsController>();
-    final isClassic = AppStyle.isClassic(context);
+    final style = AppStyle.of(context);
+    final isClassic = style == VisualStyle.classic;
+    final isMiuix = style == VisualStyle.miuix;
+    final isGlass = style == VisualStyle.glass;
     final listMaxHeight =
         (MediaQuery.sizeOf(context).height * 0.44).clamp(160.0, 360.0);
 
@@ -239,7 +243,12 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
                         itemCount: filtered.length,
-                        separatorBuilder: (_, _) => isClassic
+                        separatorBuilder: (_, _) => isMiuix
+                            ? const Padding(
+                                padding: EdgeInsets.only(left: 56, right: 16),
+                                child: MiuixHorizontalDivider(),
+                              )
+                            : isClassic
                             ? Divider(
                                 height: 1,
                                 indent: 52,
@@ -270,7 +279,7 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
           ),
           if (showBottomCreateSection) ...[
             const SizedBox(height: 12),
-            if (isClassic)
+            if (!isGlass)
               AnimatedSize(
                 duration: AppMotion.of(context, AppMotion.normal),
                 curve: AppMotion.curve,
@@ -303,6 +312,9 @@ class _GroupedListSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isMiuix(context)) {
+      return MiuixCard(child: child);
+    }
     if (!isClassic) {
       return GlassContainer.card(
         surfaceStyle: GlassSurfaceStyle.solid,
@@ -362,7 +374,7 @@ class _GroupRow extends StatelessWidget {
         ? AppIcon(AppIcons.check, size: 17, color: t.primary)
         : null;
 
-    if (!isClassic) {
+    if (AppStyle.isGlass(context)) {
       return GlassListTile(
         leading: leading,
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -458,6 +470,12 @@ class _InlineGroupComposer extends StatelessWidget {
       ],
     );
 
+    if (AppStyle.isMiuix(context)) {
+      return MiuixCard(
+        insideMargin: const EdgeInsets.all(14),
+        child: form,
+      );
+    }
     if (!isClassic) {
       return GlassContainer.card(
         surfaceStyle: GlassSurfaceStyle.solid,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import 'style.dart';
 import 'tokens.dart';
@@ -31,6 +32,38 @@ class AppBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    // HyperOS 体系：原版 MiuixBadge 胶囊（无描边，遵循 MiuixColors 语义色）。
+    if (AppStyle.isMiuix(context)) {
+      final mc = MiuixTheme.of(context).colors;
+      final (bg, fg) = switch (tone) {
+        AppBadgeTone.primary => (mc.tertiaryContainer, mc.onTertiaryContainer),
+        AppBadgeTone.destructive => (mc.errorContainer, mc.error),
+        AppBadgeTone.muted => (mc.secondaryVariant, mc.onSurfaceVariantSummary),
+        AppBadgeTone.success => (t.successContainer, t.onSuccessContainer),
+        AppBadgeTone.warning => (t.warningContainer, t.onWarningContainer),
+        AppBadgeTone.teal => (t.tealSoft, t.teal),
+        AppBadgeTone.magenta => (t.magentaSoft, t.magenta),
+        AppBadgeTone.coral => (t.coralSoft, t.coral),
+        AppBadgeTone.sky => (t.skySoft, t.sky),
+      };
+      return MiuixBadge(
+        containerColor: bg,
+        contentColor: fg,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: monospace ? 'JetBrains Mono' : null,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+              height: 1.1,
+            ),
+          ),
+        ),
+      );
+    }
     final color = switch (tone) {
       AppBadgeTone.success => t.success,
       AppBadgeTone.warning => t.warning,

@@ -52,6 +52,7 @@ class SettingsController extends GetxController {
     };
     visualStyle.value = switch (await _api.get(kVisualStyle)) {
       'glass' => VisualStyle.glass,
+      'miuix' => VisualStyle.miuix,
       _ => VisualStyle.classic,
     };
     terminalScheme.value = TerminalSchemes.decode(

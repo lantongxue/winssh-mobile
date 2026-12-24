@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
@@ -69,10 +70,37 @@ abstract final class SystemFonts {
 /// （frostStep: true）按实测帧耗时自动护航 120Hz。
 GlassThemeData buildGlassTheme() => const GlassThemeData.ios27();
 
+/// 确保子树拥有与当前 [Theme] 亮度同步的 [MiuixTheme]。
+/// [WinSshApp] 根部已全局注入；页面骨架 / 独立组件测试若缺少祖先或明暗不同步，
+/// 由本桥接兜底补齐原版 [MiuixThemeData.of]，零颜色篡改。
+class MiuixThemeBridge extends StatelessWidget {
+  const MiuixThemeBridge({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final boldText = MediaQuery.maybeBoldTextOf(context) ?? false;
+    final adj = boldText ? 100 : 0;
+    final existing = MiuixTheme.maybeOf(context);
+    if (existing != null &&
+        existing.brightness == brightness &&
+        existing.fontWeightAdjustment == adj) {
+      return child;
+    }
+    return MiuixTheme(
+      data: MiuixThemeData.of(brightness, fontWeightAdjustment: adj),
+      child: child,
+    );
+  }
+}
+
 /// 双端同一 ThemeData：系统字体 + 体系 token（桌面端字体栈见 [SystemFonts]）。
-/// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass。
-/// 经典体系用完整 M3 ColorScheme 驱动 Material 组件（双端同源渲染）；
-/// 玻璃体系仅颜色桥接，组件观感交 Glass / Cupertino 默认。
+/// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass/miuix。
+/// 经典体系用完整 M3 ColorScheme 驱动 Material 组件；
+/// 玻璃体系仅颜色桥接，组件观感交 Glass / Cupertino 默认；
+/// HyperOS 体系直接使用 flutter_miuix 原版 [lightColorScheme]/[darkColorScheme] 驱动。
 ThemeData buildAppTheme(
   Brightness brightness, {
   VisualStyle style = VisualStyle.glass,
@@ -88,54 +116,91 @@ ThemeData buildAppTheme(
     fontFamilyFallback: SystemFonts.uiFallback,
   );
 
-  final colorScheme = style == VisualStyle.classic
-      ? ColorScheme(
-          brightness: brightness,
-          primary: t.primary,
-          onPrimary: t.primaryForeground,
-          primaryContainer: t.primaryContainer,
-          onPrimaryContainer: t.onPrimaryContainer,
-          secondary: t.secondary,
-          onSecondary: t.onSecondaryContainer,
-          secondaryContainer: t.secondaryContainer,
-          onSecondaryContainer: t.onSecondaryContainer,
-          surface: t.background,
-          onSurface: t.foreground,
-          surfaceContainerLowest: t.card,
-          surfaceContainerLow: t.surfaceContainerLow,
-          surfaceContainer: t.surfaceContainer,
-          surfaceContainerHigh: t.surfaceContainerHigh,
-          surfaceContainerHighest: t.surfaceContainerHighest,
-          onSurfaceVariant: t.mutedForeground,
-          outline: t.input,
-          outlineVariant: t.border,
-          error: t.destructive,
-          onError: t.destructiveForeground,
-          errorContainer: t.destructiveContainer,
-          onErrorContainer: t.onDestructiveContainer,
-          inverseSurface: t.inverseSurface,
-          onInverseSurface: t.inverseOnSurface,
-        )
-      // primary 桥接 GlassDialog 等默认 accent → 系统蓝（token）。
-      : base.colorScheme.copyWith(
-          primary: t.primary,
-          onPrimary: t.primaryForeground,
-          secondary: t.secondary,
-          onSecondary: t.foreground,
-          surface: t.card,
-          onSurface: t.foreground,
-          onSurfaceVariant: t.mutedForeground,
-          error: t.destructive,
-          onError: t.destructiveForeground,
-          outline: t.border,
-          outlineVariant: t.input,
-        );
+  final ColorScheme colorScheme;
+  if (style == VisualStyle.classic) {
+    colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: t.primary,
+      onPrimary: t.primaryForeground,
+      primaryContainer: t.primaryContainer,
+      onPrimaryContainer: t.onPrimaryContainer,
+      secondary: t.secondary,
+      onSecondary: t.onSecondaryContainer,
+      secondaryContainer: t.secondaryContainer,
+      onSecondaryContainer: t.onSecondaryContainer,
+      surface: t.background,
+      onSurface: t.foreground,
+      surfaceContainerLowest: t.card,
+      surfaceContainerLow: t.surfaceContainerLow,
+      surfaceContainer: t.surfaceContainer,
+      surfaceContainerHigh: t.surfaceContainerHigh,
+      surfaceContainerHighest: t.surfaceContainerHighest,
+      onSurfaceVariant: t.mutedForeground,
+      outline: t.input,
+      outlineVariant: t.border,
+      error: t.destructive,
+      onError: t.destructiveForeground,
+      errorContainer: t.destructiveContainer,
+      onErrorContainer: t.onDestructiveContainer,
+      inverseSurface: t.inverseSurface,
+      onInverseSurface: t.inverseOnSurface,
+    );
+  } else if (style == VisualStyle.miuix) {
+    // 遵循 flutter_miuix 官方推荐：以 MiuixColors 原版色表桥接 Material ColorScheme。
+    final mc = brightness == Brightness.dark
+        ? darkColorScheme()
+        : lightColorScheme();
+    colorScheme = ColorScheme.fromSeed(
+      seedColor: mc.primary,
+      brightness: brightness,
+    ).copyWith(
+      primary: mc.primary,
+      onPrimary: mc.onPrimary,
+      primaryContainer: mc.tertiaryContainer,
+      onPrimaryContainer: mc.onTertiaryContainer,
+      secondary: mc.secondary,
+      onSecondary: mc.onSecondary,
+      secondaryContainer: mc.secondaryVariant,
+      onSecondaryContainer: mc.onSecondaryVariant,
+      surface: mc.surface,
+      onSurface: mc.onSurface,
+      surfaceContainer: mc.surfaceContainer,
+      surfaceContainerHigh: mc.surfaceContainerHigh,
+      surfaceContainerHighest: mc.surfaceContainerHighest,
+      onSurfaceVariant: mc.onSurfaceVariantSummary,
+      outline: mc.outline,
+      outlineVariant: mc.dividerLine,
+      error: mc.error,
+      onError: mc.onError,
+      errorContainer: mc.errorContainer,
+      onErrorContainer: mc.onErrorContainer,
+    );
+  } else {
+    // primary 桥接 GlassDialog 等默认 accent → 系统蓝（token）。
+    colorScheme = base.colorScheme.copyWith(
+      primary: t.primary,
+      onPrimary: t.primaryForeground,
+      secondary: t.secondary,
+      onSecondary: t.foreground,
+      surface: t.card,
+      onSurface: t.foreground,
+      onSurfaceVariant: t.mutedForeground,
+      error: t.destructive,
+      onError: t.destructiveForeground,
+      outline: t.border,
+      outlineVariant: t.input,
+    );
+  }
 
   return base.copyWith(
     scaffoldBackgroundColor: t.background,
     colorScheme: colorScheme,
     textTheme: textTheme,
-    dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(
+      color: t.border,
+      thickness: style == VisualStyle.miuix ? 0.75 : 1,
+      space: style == VisualStyle.miuix ? 0.75 : 1,
+    ),
     switchTheme: style == VisualStyle.classic
         ? SwitchThemeData(
             thumbColor: WidgetStateProperty.resolveWith((states) {

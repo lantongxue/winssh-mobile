@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
@@ -8,6 +9,7 @@ import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
 import 'surface.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Sheet：双体系自适应弹层（手机底部弹层 ↔ 平板居中浮层 formSheet）。
@@ -122,6 +124,248 @@ Future<T?> showAppSheet<T>(
 
   final t = context.tokens;
   final isRegular = MediaQuery.sizeOf(context).width >= AppBreakpoints.regular;
+
+  // HyperOS 体系：遵循 MiuixBottomSheet / MiuixDialog 原版规范——
+  // 手机端 28dp 顶部超椭圆抽屉 + 45×4 抓手 + 居中 title4 顶栏 + 无描边；
+  // 平板宽屏 32dp 超椭圆居中卡片。
+  if (AppStyle.isMiuix(context)) {
+    final brightness = Theme.of(context).brightness;
+    final mc = MiuixTheme.maybeOf(context)?.colors ??
+        MiuixThemeData.of(brightness).colors;
+    Widget miuixContent(BuildContext sheetCtx, {required bool regular}) {
+      final theme = MiuixTheme.of(sheetCtx);
+      final c = theme.colors;
+      final headerLeading =
+          leading ??
+          (leadingIcon != null
+              ? AppIcon(
+                  leadingIcon,
+                  size: 20,
+                  color: leadingIconColor ?? c.primary,
+                )
+              : null);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (title != null) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                regular ? 24 : MiuixBottomSheetDefaults.insideMargin.width,
+                regular ? 18 : 6,
+                regular ? 16 : 16,
+                12,
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (headerLeading != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: headerLeading,
+                    ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: headerLeading != null ? 36 : 40,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textStyles.title4
+                                .copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: c.onSurface,
+                                )
+                                .withMiuixWeight(theme.fontWeightAdjustment),
+                          ),
+                        ),
+                        if (titleTrailing != null) ...[
+                          const SizedBox(width: 8),
+                          titleTrailing,
+                        ],
+                      ],
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: AppIconButton(
+                      icon: AppIcons.x,
+                      size: 36,
+                      iconSize: AppIconSize.sm,
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (regular) const MiuixHorizontalDivider(),
+          ],
+          Flexible(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                MiuixBottomSheetDefaults.insideMargin.width,
+                title != null ? (regular ? 14 : 4) : 18,
+                MiuixBottomSheetDefaults.insideMargin.width,
+                18,
+              ),
+              child: child,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (isRegular) {
+      final duration = AppMotion.of(context, AppMotion.normal);
+      final dismissLabel =
+          Localizations.of<MaterialLocalizations>(
+            context,
+            MaterialLocalizations,
+          )?.modalBarrierDismissLabel ??
+          'Dismiss';
+      return showGeneralDialog<T>(
+        context: context,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        barrierLabel: dismissLabel,
+        barrierColor: mc.windowDimming,
+        transitionDuration: duration,
+        transitionBuilder: (ctx, animation, _, modalChild) {
+          if (duration == Duration.zero) return modalChild;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+              child: modalChild,
+            ),
+          );
+        },
+        pageBuilder: (dialogContext, _, _) {
+          final screen = MediaQuery.sizeOf(dialogContext);
+          final safe = MediaQuery.paddingOf(dialogContext);
+          final keyboardInset = MediaQuery.viewInsetsOf(dialogContext).bottom;
+          final availH = math.max(
+            200.0,
+            screen.height - safe.vertical - keyboardInset - 40,
+          );
+          final sheetMaxH = math.min(
+            availH,
+            screen.height * math.max(maxHeightFraction, 0.90),
+          );
+          final sheetMaxW = math.min(
+            maxWidth,
+            math.max(280.0, screen.width - safe.horizontal - 48),
+          );
+          return MiuixThemeBridge(
+            child: Builder(
+              builder: (miuixCtx) => Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                insetPadding: EdgeInsets.fromLTRB(
+                  24 + safe.left,
+                  20 + safe.top,
+                  24 + safe.right,
+                  20 + safe.bottom,
+                ),
+                child: ConstrainedBox(
+                  key: const ValueKey('app_sheet_card'),
+                  constraints: BoxConstraints(
+                    maxWidth: sheetMaxW,
+                    maxHeight: sheetMaxH,
+                  ),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: MiuixDialogDefaults.backgroundColor(miuixCtx),
+                      shape: const MiuixSquircleBorder(
+                        cornerRadius: MiuixDialogDefaults.cornerRadius,
+                      ),
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: MediaQuery.removePadding(
+                        context: miuixCtx,
+                        removeTop: true,
+                        removeBottom: true,
+                        child: miuixContent(miuixCtx, regular: true),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return showModalBottomSheet<T>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeightFraction,
+        maxWidth: MiuixBottomSheetDefaults.maxWidth,
+      ),
+      barrierColor: mc.windowDimming,
+      backgroundColor: MiuixBottomSheetDefaults.backgroundColor(context),
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: const _MiuixTopSquircleBorder(
+        cornerRadius: MiuixBottomSheetDefaults.cornerRadius,
+      ),
+      builder: (sheetContext) {
+        final keyboardInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return MiuixThemeBridge(
+          child: Builder(
+            builder: (miuixCtx) => Padding(
+              padding: EdgeInsets.only(bottom: keyboardInset),
+              child: SafeArea(
+                top: false,
+                child: MediaQuery.removePadding(
+                  context: miuixCtx,
+                  removeTop: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 24,
+                        width: double.infinity,
+                        child: Center(
+                          child: Container(
+                            width: 45,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: MiuixBottomSheetDefaults.dragHandleColor(
+                                miuixCtx,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Flexible(child: miuixContent(miuixCtx, regular: false)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   // 平板 / 宽屏形态：居中悬浮卡片（Classic 实色浮层 / Glass 满磨砂超椭圆托盘），
   // 约束宽度与四周留白，无底部抽屉抓手，随软键盘自动抬升。
@@ -335,4 +579,57 @@ Future<T?> showAppSheet<T>(
       );
     },
   );
+}
+
+/// 顶部双角超椭圆边框（同 flutter_miuix MiuixBottomSheet `_TopSquircleBorder` 曲线）。
+class _MiuixTopSquircleBorder extends ShapeBorder {
+  const _MiuixTopSquircleBorder({required this.cornerRadius});
+
+  final double cornerRadius;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final path = Path();
+    final r = cornerRadius.clamp(0.0, rect.width / 2);
+    const control = 0.643;
+    final handle = r * (1 - control);
+    path
+      ..moveTo(rect.left + r, rect.top)
+      ..lineTo(rect.right - r, rect.top)
+      ..cubicTo(
+        rect.right - handle,
+        rect.top,
+        rect.right,
+        rect.top + handle,
+        rect.right,
+        rect.top + r,
+      )
+      ..lineTo(rect.right, rect.bottom)
+      ..lineTo(rect.left, rect.bottom)
+      ..lineTo(rect.left, rect.top + r)
+      ..cubicTo(
+        rect.left,
+        rect.top + handle,
+        rect.left + handle,
+        rect.top,
+        rect.left + r,
+        rect.top,
+      )
+      ..close();
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) =>
+      _MiuixTopSquircleBorder(cornerRadius: cornerRadius * t);
 }

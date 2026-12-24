@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
@@ -37,6 +38,46 @@ class AppIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixIconButton（圆形超椭圆按压态 + 库语义色）。
+    if (AppStyle.isMiuix(context)) {
+      final mc = MiuixTheme.of(context).colors;
+      final bg = primary
+          ? mc.primary
+          : (tinted
+                ? mc.tertiaryContainer
+                : (subtle ? mc.secondaryVariant : null));
+      final fg = primary
+          ? mc.onPrimary
+          : (tinted
+                ? (color ?? mc.onTertiaryContainer)
+                : (color ?? mc.onSurface));
+      final minDim = (primary || tinted || subtle)
+          ? (size < 38 ? size : 36.0)
+          : (size < MiuixIconButtonDefaults.minWidth
+                ? size
+                : MiuixIconButtonDefaults.minWidth);
+      final resolvedIconSize = (primary || tinted || subtle) &&
+              iconSize == AppIconSize.md
+          ? 18.0
+          : iconSize;
+      final btn = Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: MiuixIconButton(
+          onPressed: onPressed,
+          enabled: onPressed != null,
+          backgroundColor: bg,
+          minWidth: minDim,
+          minHeight: minDim,
+          child: AppIcon(
+            icon,
+            size: resolvedIconSize,
+            color: onPressed != null ? fg : mc.disabledOnSurface,
+          ),
+        ),
+      );
+      return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
+    }
     final t = context.tokens;
     if (AppStyle.isClassic(context)) {
       if (primary || tinted || subtle) {

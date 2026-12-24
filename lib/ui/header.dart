@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -126,6 +129,113 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                     onBack ?? () => Navigator.maybeOf(context)?.maybePop(),
               )
             : null);
+
+    // HyperOS 体系：主 Tab 页用原版 MiuixTopAppBar（32sp 大标题），
+    // 二级页用原版 MiuixSmallTopAppBar（居中 title3）；保留库自身色彩、间距与排版。
+    if (AppStyle.isMiuix(context)) {
+      final currentBrightness = Theme.of(context).brightness;
+      final headerBrightness = backgroundColor == null
+          ? currentBrightness
+          : (backgroundColor!.computeLuminance() < 0.5
+                ? Brightness.dark
+                : Brightness.light);
+      final miuixTheme = MiuixThemeData.of(
+        headerBrightness,
+        fontWeightAdjustment:
+            (MediaQuery.maybeBoldTextOf(context) ?? false) ? 100 : 0,
+      );
+      final mc = miuixTheme.colors;
+      final subColor = foregroundColor != null
+          ? foregroundColor!.withValues(alpha: 0.72)
+          : mc.onSurfaceVariantSummary;
+
+      Widget bar;
+      if (large) {
+        final mergedActions = <Widget>[
+          ?titleTrailing,
+          if (titleTrailing != null && actions.isNotEmpty)
+            const SizedBox(width: 6),
+          ...actions,
+        ];
+        bar = MiuixTopAppBar(
+          title: title,
+          subtitle: subtitle ?? '',
+          color: backgroundColor,
+          titleColor: foregroundColor,
+          largeTitleColor: foregroundColor,
+          subtitleColor: foregroundColor != null ? subColor : null,
+          navigationIcon: effectiveLeading,
+          actions: mergedActions.isEmpty ? null : mergedActions,
+          bottomContent: bordered ? const MiuixHorizontalDivider() : null,
+        );
+      } else {
+        final leftOcc = effectiveLeading == null
+            ? 0.0
+            : (leadingWidth ?? MiuixIconButtonDefaults.minWidth) +
+                  MiuixTopAppBarDefaults.navigationIconPadding +
+                  6;
+        final rightOcc = actions.isEmpty
+            ? 0.0
+            : actions.length * 42.0 + MiuixTopAppBarDefaults.actionIconPadding;
+        final safeTitlePad = math
+            .max(
+              MiuixTopAppBarDefaults.titlePadding,
+              math.max(leftOcc, rightOcc),
+            )
+            .clamp(MiuixTopAppBarDefaults.titlePadding, 124.0);
+        final hasCustomSubtitle =
+            subtitle != null && subtitle!.isNotEmpty && subtitleLeading != null;
+        final bottomParts = <Widget>[
+          if (hasCustomSubtitle)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MiuixTopAppBarDefaults.titlePadding,
+                0,
+                MiuixTopAppBarDefaults.titlePadding,
+                MiuixTopAppBarDefaults.subtitleBottomPadding,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  subtitleLeading!,
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: MiuixText(
+                      subtitle!,
+                      style: miuixTheme.textStyles.body2,
+                      color: subColor,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (bordered) const MiuixHorizontalDivider(),
+        ];
+        bar = MiuixSmallTopAppBar(
+          title: title,
+          subtitle: hasCustomSubtitle ? '' : (subtitle ?? ''),
+          color: backgroundColor,
+          titleColor: foregroundColor,
+          subtitleColor: foregroundColor != null ? subColor : null,
+          navigationIcon: effectiveLeading,
+          actions: actions.isEmpty ? null : actions,
+          titlePadding: safeTitlePad,
+          bottomContent: bottomParts.isEmpty
+              ? null
+              : (bottomParts.length == 1
+                    ? bottomParts.first
+                    : Column(mainAxisSize: MainAxisSize.min, children: bottomParts)),
+        );
+      }
+      if (headerBrightness != currentBrightness ||
+          MiuixTheme.maybeOf(context) == null) {
+        bar = MiuixTheme(data: miuixTheme, child: bar);
+      }
+      return bar;
+    }
 
     // 经典体系（V2 现代极简）：实色页头，二级页可开启底部 1px 细分隔线。
     final toolbarH = subtitle != null ? 60.0 : (large ? 52.0 : kToolbarHeight);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'feedback.dart';
@@ -43,6 +44,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isMiuix(context)) return _miuix(context);
     if (AppStyle.isClassic(context)) return _classic(context);
     final t = context.tokens;
     final style = switch (variant) {
@@ -214,5 +216,88 @@ class AppButton extends StatelessWidget {
     return expanded
         ? SizedBox(width: double.infinity, height: height, child: styled)
         : styled;
+  }
+
+  /// HyperOS 体系：原版 MiuixButton（超椭圆圆角 + MiuixPressable 按压反馈 + 库色表）。
+  Widget _miuix(BuildContext context) {
+    final mc = MiuixTheme.of(context).colors;
+    final enabled = !disabled && !loading && onPressed != null;
+    final isMd = size == AppButtonSize.md;
+    final cornerRadius = pill
+        ? 99.0
+        : (isMd ? MiuixButtonDefaults.cornerRadius : 12.0);
+    final colors = switch (variant) {
+      AppButtonVariant.primary => MiuixButtonDefaults.buttonColorsPrimary(
+        context,
+      ),
+      AppButtonVariant.secondary => MiuixButtonDefaults.buttonColors(context),
+      AppButtonVariant.danger => MiuixButtonColors(
+        color: mc.error,
+        disabledColor: mc.error.withValues(alpha: 0.5),
+        contentColor: mc.onError,
+        disabledContentColor: mc.onError.withValues(alpha: 0.5),
+      ),
+      AppButtonVariant.ghost => MiuixButtonColors(
+        color: Colors.transparent,
+        disabledColor: Colors.transparent,
+        contentColor: mc.primary,
+        disabledContentColor: mc.disabledOnSurface,
+      ),
+      AppButtonVariant.outline => MiuixButtonColors(
+        color: Colors.transparent,
+        disabledColor: Colors.transparent,
+        contentColor: mc.onSurface,
+        disabledContentColor: mc.disabledOnSurface,
+      ),
+    };
+    final fg = enabled ? colors.contentColor : colors.disabledContentColor;
+    final labelWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: isMd
+          ? null
+          : TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: fg,
+            ),
+    );
+    Widget button = MiuixButton(
+      onPressed: enabled ? onPressed : null,
+      enabled: enabled,
+      cornerRadius: cornerRadius,
+      minWidth: isMd ? MiuixButtonDefaults.minWidth : 44,
+      minHeight: isMd ? MiuixButtonDefaults.minHeight : 34,
+      insideMargin: isMd
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      colors: colors,
+      child: Row(
+        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (loading)
+            AppSpinner(size: isMd ? 16 : 14, color: fg)
+          else if (icon != null)
+            AppIcon(icon!, size: isMd ? AppIconSize.sm : 15, color: fg),
+          if (loading || icon != null) SizedBox(width: isMd ? AppSpacing.sm : 6),
+          if (expanded) Flexible(child: labelWidget) else labelWidget,
+        ],
+      ),
+    );
+    if (variant == AppButtonVariant.outline) {
+      button = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(
+          shape: MiuixSquircleBorder(
+            cornerRadius: cornerRadius,
+            side: BorderSide(color: mc.outline),
+          ),
+        ),
+        child: button,
+      );
+    }
+    return expanded ? SizedBox(width: double.infinity, child: button) : button;
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -9,11 +10,19 @@ import 'package:winssh/app.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/state/settings_controller.dart';
+import 'package:winssh/ui/badge.dart';
+import 'package:winssh/ui/breadcrumb.dart';
 import 'package:winssh/ui/button.dart';
+import 'package:winssh/ui/dialog.dart';
+import 'package:winssh/ui/feedback.dart';
+import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/icons.dart';
 import 'package:winssh/ui/list_item.dart';
+import 'package:winssh/ui/menu.dart';
 import 'package:winssh/ui/segmented.dart';
+import 'package:winssh/ui/sheet.dart';
+import 'package:winssh/ui/slider.dart';
 import 'package:winssh/ui/style.dart';
 import 'package:winssh/ui/surface.dart';
 import 'package:winssh/ui/theme.dart';
@@ -36,6 +45,7 @@ void main() {
   });
 
   tearDown(() async {
+    SettingsController.visualStyle.value = VisualStyle.classic;
     Get.reset();
     try {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
@@ -184,5 +194,293 @@ void main() {
     expect(c.terminalBg, g.terminalBg);
     expect(AppTokens.forStyle(VisualStyle.classic, Brightness.dark).primary,
         AppTokens.classicDark.primary);
+  });
+
+  testWidgets('MIUIX 组件：核心控件全部走 flutter_miuix 原版内核', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light, style: VisualStyle.miuix),
+        home: MiuixThemeBridge(
+          child: Scaffold(
+            body: ListView(
+              children: [
+                AppSwitch(value: true, onChanged: (_) {}),
+                AppCheckbox(value: true, onChanged: (_) {}),
+                AppButton(label: '连接', onPressed: () {}),
+                AppSlider(value: 0.5, divisions: 4, onChanged: (_) {}),
+                AppSegmentedControl<String>(
+                  segments: const [
+                    AppSegment(value: 'a', label: 'A'),
+                    AppSegment(value: 'b', label: 'B'),
+                  ],
+                  value: 'a',
+                  onChanged: (_) {},
+                ),
+                const AppTextField(hint: '搜索'),
+                AppBreadcrumb(segments: const ['home', 'etc'], onTap: (_) {}),
+                const AppBadge(label: 'SSH', tone: AppBadgeTone.primary),
+                const AppSpinner(),
+                const AppProgress(value: 0.6),
+                AppGroup(
+                  title: '分组',
+                  children: [
+                    AppListItem(title: '行一', onTap: () {}),
+                    AppListItem(title: '行二', onTap: () {}),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(MiuixSwitch), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
+    expect(find.byType(GlassSwitch), findsNothing);
+
+    expect(find.byType(MiuixCheckbox), findsOneWidget);
+    expect(find.byType(MiuixButton), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(MiuixSlider), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.byType(MiuixTabRowWithContour), findsOneWidget);
+    expect(find.byType(SegmentedButton<String>), findsNothing);
+    expect(find.byType(MiuixTextField), findsOneWidget);
+    expect(find.byType(MiuixBreadcrumbBar), findsOneWidget);
+    expect(find.byType(MiuixBadge), findsOneWidget);
+    expect(find.byType(MiuixInfiniteProgressIndicator), findsOneWidget);
+    expect(find.byType(MiuixLinearProgressIndicator), findsOneWidget);
+    expect(find.byType(MiuixSmallTitle), findsOneWidget);
+    expect(find.byType(MiuixCard), findsOneWidget);
+    expect(find.byType(MiuixHorizontalDivider), findsOneWidget);
+    expect(find.byType(MiuixBasicComponent), findsNWidgets(2));
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(GlassListTile), findsNothing);
+  });
+
+  testWidgets('MIUIX 切换即时生效：classic → miuix 后渲染原版 MiuixNavigationBar 与 MiuixScaffold', (
+    tester,
+  ) async {
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(AppDockBar), findsOneWidget);
+
+    Get.find<SettingsController>().setVisualStyle(VisualStyle.miuix);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(MiuixNavigationBar), findsOneWidget);
+    expect(find.byType(MiuixScaffold), findsAtLeastNWidgets(1));
+    expect(find.byType(MiuixTopAppBar), findsAtLeastNWidgets(1));
+    expect(find.byType(AppDockBar), findsNothing);
+    expect(find.byType(GlassTabBar), findsNothing);
+    expect(await native.settings.get(SettingsController.kVisualStyle), 'miuix');
+
+    // 验证重启加载持久化恢复 VisualStyle.miuix。
+    SettingsController.visualStyle.value = VisualStyle.classic;
+    await Get.find<SettingsController>().load();
+    expect(SettingsController.visualStyle.value, VisualStyle.miuix);
+  });
+
+  testWidgets('MIUIX 对话框与弹层正常交互返回', (tester) async {
+    bool? confirmed;
+    String? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light, style: VisualStyle.miuix),
+        home: MiuixThemeBridge(
+          child: Builder(
+            builder: (ctx) => Scaffold(
+              body: Column(
+                children: [
+                  AppButton(
+                    label: 'open-confirm',
+                    onPressed: () async {
+                      confirmed = await showAppConfirm(
+                        ctx,
+                        title: '删除确认',
+                        message: '确定删除吗？',
+                        confirmLabel: '删除',
+                        cancelLabel: '取消',
+                        destructive: true,
+                      );
+                    },
+                  ),
+                  AppButton(
+                    label: 'open-sheet',
+                    onPressed: () async {
+                      picked = await showAppSheet<String>(
+                        ctx,
+                        title: '选择风格',
+                        child: Builder(
+                          builder: (sheetCtx) => AppListItem(
+                            title: 'HyperOS',
+                            onTap: () => Navigator.of(sheetCtx).pop('miuix'),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-confirm'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除确认'), findsOneWidget);
+    expect(find.byType(MiuixButton), findsAtLeastNWidgets(2));
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(confirmed, isTrue);
+
+    await tester.tap(find.text('open-sheet'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择风格'), findsOneWidget);
+    await tester.tap(find.text('HyperOS'));
+    await tester.pumpAndSettle();
+    expect(picked, 'miuix');
+  });
+
+  test('MIUIX token 与 flutter_miuix 原版色表精确对齐', () {
+    final lightMiuix = lightColorScheme();
+    final darkMiuix = darkColorScheme();
+    expect(AppTokens.miuixLight.background, lightMiuix.surface);
+    expect(AppTokens.miuixLight.card, lightMiuix.surfaceContainer);
+    expect(AppTokens.miuixLight.primary, lightMiuix.primary);
+    expect(AppTokens.miuixLight.destructive, lightMiuix.error);
+    expect(AppTokens.miuixLight.cardShadow, isNull);
+    expect(AppTokens.miuixLight.cardBorder, const Color(0x00000000));
+
+    expect(AppTokens.miuixDark.background, darkMiuix.surface);
+    expect(AppTokens.miuixDark.card, darkMiuix.surfaceContainer);
+    expect(AppTokens.miuixDark.primary, darkMiuix.primary);
+    expect(AppTokens.miuixDark.destructive, darkMiuix.error);
+    expect(AppTokens.miuixDark.terminalBg, AppTokens.classicDark.terminalBg);
+    expect(
+      AppTokens.forStyle(VisualStyle.miuix, Brightness.dark).primary,
+      darkMiuix.primary,
+    );
+  });
+
+  testWidgets('MIUIX 端到端烟测：三 Tab 导航 / 设置页视觉风格切换 / 新建主机页 / 上下文菜单零异常', (
+    tester,
+  ) async {
+    useCompact(tester);
+    await native.settings.set(SettingsController.kVisualStyle, 'miuix');
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // 1. 底部 MiuixNavigationBar 切换三个 Tab（主机 → 会话 → 设置）
+    final navItems = find.byType(MiuixNavigationBarItem);
+    expect(navItems, findsNWidgets(3));
+
+    await tester.tap(navItems.at(1));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(navItems.at(2));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // 设置页顶部同步横幅与分组走 MiuixCard + MiuixSmallTitle + MiuixBasicComponent，
+    // 打开视觉风格选择弹层可见三种风格选项。
+    expect(find.byType(MiuixCard), findsAtLeastNWidgets(2));
+    expect(find.byType(MiuixSmallTitle), findsAtLeastNWidgets(1));
+    await tester.tap(find.text('settings.visualStyle'.tr));
+    await tester.pumpAndSettle();
+    expect(find.text('settings.styleClassic'.tr), findsOneWidget);
+    expect(find.text('settings.styleGlass'.tr), findsOneWidget);
+    expect(find.text('settings.styleMiuix'.tr), findsAtLeastNWidgets(1));
+    await tester.tap(find.text('settings.styleMiuix'.tr).last);
+    await tester.pumpAndSettle();
+
+    // 2. 切回主机页并打开新建主机二级页（MiuixSmallTopAppBar + MiuixTabRowWithContour + MiuixCard）
+    await tester.tap(navItems.at(0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('hosts.add'.tr));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(MiuixSmallTopAppBar), findsOneWidget);
+    expect(find.byType(MiuixTabRowWithContour), findsAtLeastNWidgets(1));
+    expect(find.byType(MiuixCard), findsAtLeastNWidgets(1));
+
+    // 3. 切深色模式同样无异常
+    Get.find<SettingsController>().setThemeMode(ThemeMode.dark);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MIUIX 上下文菜单：弹出与选中回调正常触发', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.dark, style: VisualStyle.miuix),
+        home: MiuixThemeBridge(
+          child: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (btnCtx) => AppButton(
+                  label: 'open-menu',
+                  onPressed: () => showAppMenu(btnCtx, [
+                    AppMenuEntry(
+                      id: 'edit',
+                      label: '编辑主机',
+                      icon: AppIcons.pencil,
+                      onTap: () => tapped = true,
+                    ),
+                    const AppMenuEntry(
+                      id: 'delete',
+                      label: '删除',
+                      icon: AppIcons.trash,
+                      danger: true,
+                      separatorBefore: true,
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open-menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑主机'), findsOneWidget);
+    expect(find.byType(MiuixHorizontalDivider), findsOneWidget);
+
+    await tester.tap(find.text('编辑主机'));
+    await tester.pumpAndSettle();
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('MIUIX 紧凑输入框在 184×41 窄高约束下无底部溢出', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light, style: VisualStyle.miuix),
+        home: const MiuixThemeBridge(
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 184,
+                height: 41,
+                child: AppTextField(
+                  hint: '筛选',
+                  dense: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(MiuixTextField), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
@@ -17,6 +18,14 @@ class AppSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixSwitch（49×28 胶囊轨道 + Folme 弹簧拇指 + 拖拽切换）。
+    if (AppStyle.isMiuix(context)) {
+      return MiuixSwitch(
+        value: value,
+        onChanged: onChanged,
+        enabled: onChanged != null,
+      );
+    }
     // 经典体系：M3 Switch（ON = primary，拇指放大），区别玻璃 ON = 系统绿。
     if (AppStyle.isClassic(context)) {
       return Switch(value: value, onChanged: onChanged);
@@ -34,6 +43,14 @@ class AppCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixCheckbox（26dp 圆形 + trim 勾号动效 + sink 按压反馈）。
+    if (AppStyle.isMiuix(context)) {
+      return MiuixCheckbox(
+        value: value,
+        enabled: onChanged != null,
+        onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
+      );
+    }
     final t = context.tokens;
     final duration = AppMotion.of(context, AppMotion.fast);
     return Semantics(

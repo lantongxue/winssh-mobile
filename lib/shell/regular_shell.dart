@@ -1,6 +1,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 
 import '../features/hosts/host_browser.dart';
@@ -17,6 +18,7 @@ import '../ui/icons.dart';
 import '../ui/os_icon.dart';
 import '../ui/page.dart';
 import '../ui/sidebar_item.dart';
+import '../ui/style.dart';
 import '../ui/tokens.dart';
 import 'page_tables.dart';
 import 'shell_controller.dart';
@@ -61,7 +63,10 @@ class RegularShell extends StatelessWidget {
               ),
             ),
           ),
-          VerticalDivider(width: 1, color: t.cardBorder),
+          if (AppStyle.isMiuix(context))
+            const MiuixVerticalDivider()
+          else
+            VerticalDivider(width: 1, color: t.cardBorder),
           Expanded(
             child: Navigator(
               key: Get.nestedKey(NavIds.content),
@@ -308,7 +313,10 @@ class _Sidebar extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: t.cardBorder),
+          if (AppStyle.isMiuix(context))
+            const MiuixHorizontalDivider()
+          else
+            Divider(height: 1, color: t.cardBorder),
           Padding(
             padding: EdgeInsets.all(_rail ? 0 : AppSpacing.sm),
             child: SizedBox(

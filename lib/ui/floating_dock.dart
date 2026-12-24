@@ -6,11 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'style.dart';
 import 'surface.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 class FloatingDockItem {
@@ -124,6 +126,46 @@ class FloatingDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：使用 flutter_miuix 原版 MiuixNavigationBar（实底停靠栏 + 顶部分割线 +
+    // 原生图标/标签与 MiuixBadge），不套用 FlClash 悬浮药丸几何。
+    if (AppStyle.isMiuix(context) && items.length >= 2 && items.length <= 5) {
+      return MiuixThemeBridge(
+        child: Builder(
+          builder: (miuixCtx) {
+            final mc = MiuixTheme.of(miuixCtx).colors;
+            final navBar = MiuixNavigationBar(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  MiuixNavigationBarItem(
+                    selected: i == index,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onTap(i);
+                    },
+                    icon: AppIcon(
+                      items[i].icon,
+                      size: MiuixNavigationBarDefaults.iconSize,
+                    ),
+                    label: items[i].label,
+                    badge: items[i].badge > 0
+                        ? MiuixBadge(
+                            child: MiuixText(
+                              items[i].badge > 99 ? '99+' : '${items[i].badge}',
+                            ),
+                          )
+                        : null,
+                  ),
+              ],
+            );
+            return Scaffold(
+              backgroundColor: mc.surface,
+              body: DockInsetScope(inset: 0, child: this.body),
+              bottomNavigationBar: visible ? navBar : null,
+            );
+          },
+        ),
+      );
+    }
     final t = context.tokens;
     // Tab 根页的底部滚动净空仅取决于屏幕安全区与 dock 高度，不随二级页/弹层/键盘
     // 切换 dock 显隐而反复 96↔0 抖动，避免触发全部三个根页滚动视图同步重排。

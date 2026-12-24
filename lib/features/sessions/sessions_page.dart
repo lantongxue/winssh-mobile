@@ -110,7 +110,7 @@ class SessionsPage extends StatelessWidget {
             ),
           );
         }),
-        if (AppStyle.isClassic(context)) const SizedBox(width: AppSpacing.xs),
+        if (!AppStyle.isGlass(context)) const SizedBox(width: AppSpacing.xs),
       ],
       body: Obx(() {
         if (sessions.entries.isEmpty) {

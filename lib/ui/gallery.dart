@@ -63,19 +63,22 @@ class _GalleryPageState extends State<GalleryPage> {
       title: 'ui Gallery',
       showBack: true,
       actions: [
-        // 视觉体系切换（§7.7）：经典 ↔ 玻璃，全组件即时对照。
+        // 视觉体系循环切换（§7.7）：classic → glass → miuix，全组件即时对照。
         Obx(
-          () => AppIconButton(
-            icon: SettingsController.visualStyle.value == VisualStyle.classic
-                ? AppIcons.zap
-                : AppIcons.grid,
-            tooltip: 'visual style',
-            onPressed: () => settings.setVisualStyle(
-              SettingsController.visualStyle.value == VisualStyle.classic
-                  ? VisualStyle.glass
-                  : VisualStyle.classic,
-            ),
-          ),
+          () {
+            final cur = SettingsController.visualStyle.value;
+            final next = VisualStyle
+                .values[(cur.index + 1) % VisualStyle.values.length];
+            return AppIconButton(
+              icon: switch (cur) {
+                VisualStyle.classic => AppIcons.zap,
+                VisualStyle.glass => AppIcons.grid,
+                VisualStyle.miuix => AppIcons.layers,
+              },
+              tooltip: 'visual style (${cur.name})',
+              onPressed: () => settings.setVisualStyle(next),
+            );
+          },
         ),
         Obx(
           () => AppIconButton(

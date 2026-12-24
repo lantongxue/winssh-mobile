@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -512,7 +513,7 @@ class SftpPage extends StatelessWidget {
                       ),
                     );
                   }),
-                  if (AppStyle.isClassic(context)) const SizedBox(width: 4),
+                  if (!AppStyle.isGlass(context)) const SizedBox(width: 4),
                   Builder(
                     builder: (menuContext) => AppIconButton(
                       icon: AppIcons.ellipsisVertical,
@@ -570,12 +571,17 @@ class _SftpBreadcrumbBar extends StatelessWidget {
     final t = context.tokens;
     return Obx(() {
       final isRoot = controller.path.value == '/';
+      final isMiuix = AppStyle.isMiuix(context);
       return AppSolidScope(
         child: Container(
-          height: 40,
+          height: isMiuix ? 48 : 40,
           decoration: BoxDecoration(
             color: t.recessed,
-            border: Border(bottom: BorderSide(color: t.cardBorder)),
+            border: Border(
+              bottom: BorderSide(
+                color: isMiuix ? t.dividerHairline : t.cardBorder,
+              ),
+            ),
           ),
           child: Row(
             children: [
@@ -1085,6 +1091,29 @@ class _SftpFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    if (AppStyle.isMiuix(context)) {
+      final mc = MiuixTheme.of(context).colors;
+      return MiuixFloatingActionButton(
+        onPressed: onPressed,
+        minHeight: 50,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(AppIcons.plus, size: 18, color: mc.onPrimary),
+              const SizedBox(width: 7),
+              MiuixText(
+                'sftp.fabLabel'.tr,
+                style: MiuixTheme.of(context).textStyles.body2,
+                fontWeight: FontWeight.w600,
+                color: mc.onPrimary,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (AppStyle.isClassic(context)) {
       return DecoratedBox(
         decoration: BoxDecoration(
@@ -1187,6 +1216,19 @@ class _BatchBar extends StatelessWidget {
           ),
         ],
       );
+      if (AppStyle.isMiuix(context)) {
+        return MiuixFloatingToolbar(
+          cornerRadius: 20,
+          outSidePadding: EdgeInsets.zero,
+          child: SizedBox(
+            height: 58,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: row,
+            ),
+          ),
+        );
+      }
       if (AppStyle.isClassic(context)) {
         return Container(
           height: 58,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'field.dart';
@@ -88,8 +89,57 @@ class AppSelect<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final selected = _selected;
+    // HyperOS 体系：原版 MiuixSurface（16 超椭圆 + secondaryContainer）+ MiuixDropdownArrowEndAction。
+    Widget picker;
+    if (AppStyle.isMiuix(context)) {
+      final theme = MiuixTheme.of(context);
+      final mc = theme.colors;
+      picker = MiuixSurface(
+        color: mc.secondaryContainer,
+        cornerRadius: MiuixTextFieldDefaults.cornerRadius,
+        enabled: enabled,
+        onPressed: enabled ? () => _open(context) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: MiuixText(
+                  selected?.label ?? hint ?? 'Select',
+                  style: theme.textStyles.body1,
+                  color: selected == null
+                      ? mc.onSecondaryContainer
+                      : mc.onBackground,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              MiuixDropdownArrowEndAction(
+                actionColor: enabled
+                    ? mc.onSurfaceVariantActions
+                    : mc.disabledOnSurface,
+              ),
+            ],
+          ),
+        ),
+      );
+      if (error != null) {
+        picker = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: MiuixSquircleBorder(
+              cornerRadius: MiuixTextFieldDefaults.cornerRadius,
+              side: BorderSide(color: mc.error, width: 1.5),
+            ),
+          ),
+          child: picker,
+        );
+      }
+      return AppField(label: label, error: error, child: picker);
+    }
     // 经典体系（V2 现代极简）：凹陷选择井（12 圆角 + t.muted 底 + 1px t.border 描边）。
-    Widget picker = AppStyle.isClassic(context)
+    picker = AppStyle.isClassic(context)
         ? InkWell(
             onTap: enabled ? () => _open(context) : null,
             borderRadius: BorderRadius.circular(12),

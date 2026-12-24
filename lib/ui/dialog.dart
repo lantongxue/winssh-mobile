@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -6,6 +9,7 @@ import 'button.dart';
 import 'field.dart';
 import 'style.dart';
 import 'surface.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Dialog：双体系对话框（§5.9）。
@@ -23,6 +27,170 @@ Future<T?> showAppDialog<T>(
   bool equalWidthActions = false,
   bool barrierDismissible = true,
 }) {
+  // HyperOS 体系：遵循 MiuixOverlayDialog 原版规范——手机端底部锚定、大屏居中、
+  // 32dp 超椭圆圆角、居中 title4 标题、windowDimming 遮罩与随键盘抬升。
+  if (AppStyle.isMiuix(context)) {
+    final brightness = Theme.of(context).brightness;
+    final mc = MiuixTheme.maybeOf(context)?.colors ??
+        MiuixThemeData.of(brightness).colors;
+    final duration = AppMotion.of(context, const Duration(milliseconds: 260));
+    final dismissLabel =
+        Localizations.of<MaterialLocalizations>(
+          context,
+          MaterialLocalizations,
+        )?.modalBarrierDismissLabel ??
+        'Dismiss';
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: dismissLabel,
+      barrierColor: mc.windowDimming,
+      transitionDuration: duration,
+      transitionBuilder: (ctx, animation, _, child) {
+        if (duration == Duration.zero) return child;
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        if (isMiuixLargeScreen(ctx)) {
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.85, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        }
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.14),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogContext, _, _) {
+        return MiuixThemeBridge(
+          child: Builder(
+            builder: (miuixCtx) {
+              final theme = MiuixTheme.of(miuixCtx);
+              final isLarge = isMiuixLargeScreen(miuixCtx);
+              final system = MediaQuery.paddingOf(miuixCtx);
+              final imeBottom = MediaQuery.viewInsetsOf(miuixCtx).bottom;
+              final panel = ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MiuixDialogDefaults.maxWidth,
+                  maxHeight: isLarge
+                      ? MediaQuery.sizeOf(miuixCtx).height * (2 / 3)
+                      : MediaQuery.sizeOf(miuixCtx).height * 0.85,
+                ),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: MiuixDialogDefaults.backgroundColor(miuixCtx),
+                    shape: const MiuixSquircleBorder(
+                      cornerRadius: MiuixDialogDefaults.cornerRadius,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: MiuixDialogDefaults.insideMargin.width,
+                      vertical: MiuixDialogDefaults.insideMargin.height,
+                    ),
+                    child: SingleChildScrollView(
+                      child: MiuixDismissScope(
+                        onDismissRequest: () {
+                          if (barrierDismissible) {
+                            Navigator.of(miuixCtx).pop();
+                          }
+                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (icon != null) ...[
+                              Center(child: icon),
+                              const SizedBox(height: 12),
+                            ],
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                style: theme.textStyles.title4
+                                    .copyWith(
+                                      fontWeight: FontWeight.w500,
+                                      color:
+                                          titleColor ??
+                                          MiuixDialogDefaults.titleColor(
+                                            miuixCtx,
+                                          ),
+                                    )
+                                    .withMiuixWeight(
+                                      theme.fontWeightAdjustment,
+                                    ),
+                              ),
+                            ),
+                            DefaultTextStyle(
+                              style: theme.textStyles.body1
+                                  .copyWith(color: theme.colors.onSurface)
+                                  .withMiuixWeight(theme.fontWeightAdjustment),
+                              child: content,
+                            ),
+                            if (actions.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              if (equalWidthActions && actions.length == 2)
+                                Row(
+                                  children: [
+                                    Expanded(child: actions[0]),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: actions[1]),
+                                  ],
+                                )
+                              else
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: actions,
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              return Material(
+                type: MaterialType.transparency,
+                child: AnimatedPadding(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  padding: EdgeInsets.fromLTRB(
+                    MiuixDialogDefaults.outsideMargin.width,
+                    system.top + MiuixDialogDefaults.outsideMargin.height,
+                    MiuixDialogDefaults.outsideMargin.width,
+                    math.max(system.bottom, imeBottom) +
+                        MiuixDialogDefaults.outsideMargin.height,
+                  ),
+                  child: Align(
+                    alignment: isLarge
+                        ? Alignment.center
+                        : Alignment.bottomCenter,
+                    child: panel,
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
   final outerTokens = context.tokens;
   return showDialog<T>(
     context: context,
@@ -148,6 +316,43 @@ Future<bool> showAppConfirm(
   String? cancelLabel,
   bool destructive = false,
 }) async {
+  if (AppStyle.isMiuix(context)) {
+    final theme = MiuixTheme.maybeOf(context) ??
+        MiuixThemeData.of(Theme.of(context).brightness);
+    final result = await showAppDialog<bool>(
+      context,
+      title: title,
+      titleColor: destructive ? theme.colors.error : null,
+      barrierDismissible: !destructive,
+      equalWidthActions: true,
+      content: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: theme.textStyles.body1
+            .copyWith(color: theme.colors.onSurfaceSecondary, height: 1.45)
+            .withMiuixWeight(theme.fontWeightAdjustment),
+      ),
+      actions: [
+        AppButton(
+          label: cancelLabel ?? 'common.cancel'.tr,
+          variant: AppButtonVariant.secondary,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+        AppButton(
+          label: confirmLabel,
+          variant: destructive
+              ? AppButtonVariant.danger
+              : AppButtonVariant.primary,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
+    );
+    return result ?? false;
+  }
   if (AppStyle.isClassic(context)) {
     final t = context.tokens;
     final result = await showAppDialog<bool>(

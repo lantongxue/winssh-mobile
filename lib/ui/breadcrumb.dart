@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import 'icon.dart';
 import 'icons.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/Breadcrumb：V2 胶囊路径段（横向滚动，当前目录主色胶囊高亮，JetBrains Mono）。
@@ -14,6 +16,18 @@ class AppBreadcrumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixBreadcrumbBar（胶囊路径段 + 自动居中平滑滚动）。
+    if (AppStyle.isMiuix(context)) {
+      final items = <MiuixBreadcrumbItem>[
+        const MiuixBreadcrumbItem(path: '/', text: '/'),
+        for (final s in segments) MiuixBreadcrumbItem(path: s, text: s),
+      ];
+      return MiuixBreadcrumbBar(
+        items: items,
+        highlightIndex: items.length - 1,
+        onItemClick: (i) => onTap(i - 1),
+      );
+    }
     final t = context.tokens;
     return SizedBox(
       height: 40,

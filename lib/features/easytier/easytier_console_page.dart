@@ -207,7 +207,7 @@ class EasyTierConsolePage extends StatelessWidget {
           if (running) const SizedBox(width: 6),
           Padding(
             padding: EdgeInsets.only(
-              right: AppStyle.isClassic(context) ? AppSpacing.xs : 0,
+              right: AppStyle.isGlass(context) ? 0 : AppSpacing.xs,
             ),
             child: AppIconButton(
               icon: AppIcons.pencil,

@@ -8,7 +8,9 @@ import 'l10n/translations.dart';
 import 'routes.dart';
 import 'shell/root_shell.dart';
 import 'state/settings_controller.dart';
+import 'ui/style.dart';
 import 'ui/theme.dart';
+import 'ui/toast.dart';
 
 /// GetMaterialApp：GetX 承担路由 / DI / 状态 / i18n。
 /// 主题双端同源（§7.0）；外观默认跟随系统，设置页可强制。
@@ -54,13 +56,31 @@ class WinSshApp extends StatelessWidget {
           getPages: _pages,
           defaultTransition: Transition.cupertino,
           popGesture: true,
-          // 系统字体兜底：GlassScaffold / 弹层为 Cupertino 基座，无 Material
-          // DefaultTextStyle；此处在 Navigator 之上提供系统正文样式，避免文本
-          // 回退调试黄下划线，且不覆盖各 Glass 组件自身的局部样式。
-          builder: (context, child) => DefaultTextStyle(
-            style: Theme.of(context).textTheme.bodyMedium!,
-            child: child ?? const SizedBox.shrink(),
-          ),
+          // 1. 注入与当前 Theme 明暗同步的 MiuixTheme（原版 lightColorScheme/darkColorScheme）；
+          // 2. 系统字体兜底：GlassScaffold / MiuixScaffold / 弹层无 Material DefaultTextStyle，
+          //    此处提供正文样式避免调试黄下划线，且不覆盖库组件自身局部样式；
+          // 3. HyperOS 体系挂载原生 MiuixSnackbarHost 承载 AppToast。
+          builder: (context, child) {
+            final content = DefaultTextStyle(
+              style: Theme.of(context).textTheme.bodyMedium!,
+              child: child ?? const SizedBox.shrink(),
+            );
+            return MiuixThemeBridge(
+              child: vs == VisualStyle.miuix
+                  ? Stack(
+                      children: [
+                        content,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: MediaQuery.paddingOf(context).bottom + 72,
+                          child: const AppMiuixToastHost(),
+                        ),
+                      ],
+                    )
+                  : content,
+            );
+          },
         );
       }),
     );

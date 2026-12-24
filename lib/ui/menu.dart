@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -10,6 +11,7 @@ import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
 import 'surface.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 class AppMenuEntry {
@@ -83,6 +85,21 @@ Future<void> showAppMenu(
     };
   }
 
+  if (AppStyle.isMiuix(context)) {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      _AppContextMenuRoute(
+        targetRect: targetRect,
+        entries: entries,
+        liftPreview: liftPreview,
+        liftCorners: liftCorners,
+        tokens: t,
+        miuix: true,
+        reduceMotion: AppMotion.of(context, AppMotion.normal) == Duration.zero,
+        guard: guard,
+      ),
+    );
+    return;
+  }
   if (AppStyle.isClassic(context)) {
     await Navigator.of(context, rootNavigator: true).push<void>(
       _AppContextMenuRoute(
@@ -91,6 +108,7 @@ Future<void> showAppMenu(
         liftPreview: liftPreview,
         liftCorners: liftCorners,
         tokens: t,
+        miuix: false,
         reduceMotion: AppMotion.of(context, AppMotion.normal) == Duration.zero,
         guard: guard,
       ),
@@ -142,6 +160,7 @@ class _AppContextMenuRoute extends PopupRoute<void> {
     required this.liftPreview,
     required this.liftCorners,
     required this.tokens,
+    required this.miuix,
     required this.reduceMotion,
     required this.guard,
   });
@@ -151,6 +170,7 @@ class _AppContextMenuRoute extends PopupRoute<void> {
   final Widget? liftPreview;
   final BorderRadius? liftCorners;
   final AppTokens tokens;
+  final bool miuix;
   final bool reduceMotion;
   final VoidCallback? Function(VoidCallback?) guard;
 
@@ -359,27 +379,64 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
                   ),
                 ),
               ),
-            // 3. 锚定浮层：从靠近目标卡片的一侧缩放展开。
+            // 3. 锚定浮层：HyperOS 走原版 MiuixPopupRevealClipper 定向超椭圆揭示 +
+            // MiuixListPopupDefaults 16dp 超椭圆面板；Classic 走 V2 实色菜单。
             Positioned.fromRect(
               rect: rect,
-              child: Transform.scale(
-                scale: 0.92 + 0.08 * v,
-                alignment: below ? Alignment.topLeft : Alignment.bottomLeft,
-                child: Opacity(
-                  opacity: v,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: maxHeight),
-                    child: _MenuPanel(
-                      key: _platterKey,
-                      entries: _route.entries,
-                      itemKeys: _itemKeys,
-                      hovered: _hovered,
-                      tokens: t,
-                      onSelect: _select,
+              child: _route.miuix
+                  ? MiuixThemeBridge(
+                      child: Transform.scale(
+                        scale: 0.15 + 0.85 * v,
+                        alignment: below
+                            ? Alignment.topLeft
+                            : Alignment.bottomLeft,
+                        child: Opacity(
+                          opacity: v,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: maxHeight),
+                            child: ClipPath(
+                              clipper: MiuixPopupRevealClipper(
+                                progress: v,
+                                position: MiuixPopupLayoutPosition(
+                                  showBelow: below,
+                                  showAbove: !below,
+                                  isRightAligned: false,
+                                ),
+                                cornerRadius:
+                                    MiuixListPopupDefaults.cornerRadius,
+                              ),
+                              child: _MiuixMenuPanel(
+                                key: _platterKey,
+                                entries: _route.entries,
+                                itemKeys: _itemKeys,
+                                hovered: _hovered,
+                                onSelect: _select,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : Transform.scale(
+                      scale: 0.92 + 0.08 * v,
+                      alignment: below
+                          ? Alignment.topLeft
+                          : Alignment.bottomLeft,
+                      child: Opacity(
+                        opacity: v,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: maxHeight),
+                          child: _MenuPanel(
+                            key: _platterKey,
+                            entries: _route.entries,
+                            itemKeys: _itemKeys,
+                            hovered: _hovered,
+                            tokens: t,
+                            onSelect: _select,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ],
         );
@@ -534,6 +591,146 @@ class _MenuItemState extends State<_MenuItem> {
                 AppIcon(AppIcons.check, size: AppIconSize.sm, color: t.primary),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// HyperOS 体系菜单浮层：原版 MiuixListPopup 样式（surfaceContainer + 16dp 超椭圆 +
+/// MiuixDropdownDefaults 内边距与字体 + MiuixHorizontalDivider 分组线）。
+class _MiuixMenuPanel extends StatelessWidget {
+  const _MiuixMenuPanel({
+    super.key,
+    required this.entries,
+    required this.itemKeys,
+    required this.hovered,
+    required this.onSelect,
+  });
+
+  final List<AppMenuEntry> entries;
+  final List<GlobalKey?> itemKeys;
+  final int? hovered;
+  final void Function(int) onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = MiuixTheme.of(context);
+    final mc = theme.colors;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        width: _kMenuWidth,
+        decoration: ShapeDecoration(
+          color: mc.surfaceContainer,
+          shape: const MiuixSquircleBorder(
+            cornerRadius: MiuixListPopupDefaults.cornerRadius,
+          ),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (entries[i].separatorBefore)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: MiuixDropdownDefaults.insideHorizontalPadding,
+                    ),
+                    child: MiuixHorizontalDivider(),
+                  ),
+                _MiuixMenuItem(
+                  key: itemKeys[i],
+                  entry: entries[i],
+                  isFirst: i == 0,
+                  isLast: i == entries.length - 1,
+                  hovered: hovered == i,
+                  onTap: () => onSelect(i),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiuixMenuItem extends StatelessWidget {
+  const _MiuixMenuItem({
+    super.key,
+    required this.entry,
+    required this.isFirst,
+    required this.isLast,
+    required this.hovered,
+    required this.onTap,
+  });
+
+  final AppMenuEntry entry;
+  final bool isFirst;
+  final bool isLast;
+  final bool hovered;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = MiuixTheme.of(context);
+    final mc = theme.colors;
+    final e = entry;
+    final ink = e.danger
+        ? mc.error
+        : (e.checked ? mc.primary : mc.onSurfaceContainer);
+    final iconTint = e.danger
+        ? mc.error
+        : (e.checked ? mc.primary : (e.iconColor ?? mc.onSurfaceContainer));
+    final topPad = isFirst
+        ? 16.0
+        : MiuixDropdownDefaults.middleVerticalPadding;
+    final bottomPad = isLast
+        ? 16.0
+        : MiuixDropdownDefaults.middleVerticalPadding;
+    return Semantics(
+      button: true,
+      label: e.label,
+      child: MiuixPressable(
+        onPressed: onTap,
+        child: ColoredBox(
+          color: hovered
+              ? mc.onBackground.withValues(alpha: 0.06)
+              : Colors.transparent,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              MiuixDropdownDefaults.insideHorizontalPadding,
+              topPad,
+              MiuixDropdownDefaults.insideHorizontalPadding,
+              bottomPad,
+            ),
+            child: Row(
+              children: [
+                if (e.icon != null) ...[
+                  AppIcon(e.icon!, size: 18, color: iconTint),
+                  const SizedBox(width: MiuixDropdownDefaults.iconEndPadding),
+                ],
+                Expanded(
+                  child: MiuixText(
+                    e.label,
+                    style: theme.textStyles.headline2,
+                    fontWeight: FontWeight.w500,
+                    color: ink,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (e.checked) ...[
+                  const SizedBox(
+                    width: MiuixDropdownDefaults.checkIconStartPadding,
+                  ),
+                  AppIcon(AppIcons.check, size: 16, color: mc.primary),
+                ],
+              ],
+            ),
           ),
         ),
       ),

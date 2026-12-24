@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 
 import '../../domain/enums.dart';
@@ -559,6 +560,12 @@ class HostEditPage extends StatelessWidget {
   const HostEditPage({super.key});
 
   Widget _sectionLabel(BuildContext context, String label) {
+    if (AppStyle.isMiuix(context)) {
+      return MiuixSmallTitle(
+        label,
+        insideMargin: const EdgeInsets.only(left: 12, bottom: 8, top: 6),
+      );
+    }
     final t = context.tokens;
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 7, top: 4),
@@ -575,6 +582,27 @@ class HostEditPage extends StatelessWidget {
   }
 
   Widget _formCard(BuildContext context, List<Widget> rows) {
+    if (AppStyle.isMiuix(context)) {
+      final kids = <Widget>[];
+      for (var i = 0; i < rows.length; i++) {
+        kids.add(rows[i]);
+        if (i < rows.length - 1) {
+          kids.add(
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: MiuixHorizontalDivider(),
+            ),
+          );
+        }
+      }
+      return MiuixCard(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: kids,
+        ),
+      );
+    }
     final t = context.tokens;
     final kids = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
@@ -619,6 +647,36 @@ class HostEditPage extends StatelessWidget {
         padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
     child: child,
   );
+
+  /// 左右分栏表单行（主机|端口、代理地址|代理端口）：用 Stack 铺满 1px 竖分隔线，
+  /// 替代 IntrinsicHeight，避免 TextField 在真实字体（Windows Segoe UI / JetBrains Mono）
+  /// 下 intrinsic 与 layout 高度差引发的 4px 底部溢出。
+  Widget _splitFormRow(
+    BuildContext context, {
+    required Widget left,
+    required Widget right,
+    double rightWidth = 88,
+  }) {
+    final t = context.tokens;
+    return Stack(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: 1),
+            SizedBox(width: rightWidth, child: right),
+          ],
+        ),
+        Positioned(
+          top: 0,
+          bottom: 0,
+          right: rightWidth,
+          child: SizedBox(width: 1, child: ColoredBox(color: t.dividerHairline)),
+        ),
+      ],
+    );
+  }
 
   Future<void> _pickGroup(BuildContext context, HostEditController c) async {
     final picked = await showGroupPickerSheet(
@@ -1343,43 +1401,33 @@ class HostEditPage extends StatelessWidget {
     return [
       _sectionLabel(context, 'edit.sectionEndpoint'.tr),
       _formCard(context, [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _formRow(
-                  Obx(
-                    () => AppTextField(
-                      controller: c.hostCtrl,
-                      label: 'edit.host'.tr,
-                      required: true,
-                      hint: 'edit.hostHint'.tr,
-                      error: c.errors['host'],
-                      keyboardType: TextInputType.url,
-                      borderless: true,
-                      monospace: true,
-                    ),
-                  ),
-                ),
+        _splitFormRow(
+          context,
+          left: _formRow(
+            Obx(
+              () => AppTextField(
+                controller: c.hostCtrl,
+                label: 'edit.host'.tr,
+                required: true,
+                hint: 'edit.hostHint'.tr,
+                error: c.errors['host'],
+                keyboardType: TextInputType.url,
+                borderless: true,
+                monospace: true,
               ),
-              VerticalDivider(width: 1, color: t.dividerHairline),
-              SizedBox(
-                width: 88,
-                child: _formRow(
-                  Obx(
-                    () => AppTextField(
-                      controller: c.portCtrl,
-                      label: 'edit.port'.tr,
-                      error: c.errors['port'],
-                      keyboardType: TextInputType.number,
-                      borderless: true,
-                      monospace: true,
-                    ),
-                  ),
-                ),
+            ),
+          ),
+          right: _formRow(
+            Obx(
+              () => AppTextField(
+                controller: c.portCtrl,
+                label: 'edit.port'.tr,
+                error: c.errors['port'],
+                keyboardType: TextInputType.number,
+                borderless: true,
+                monospace: true,
               ),
-            ],
+            ),
           ),
         ),
         _formRow(
@@ -1701,37 +1749,27 @@ class HostEditPage extends StatelessWidget {
             return Column(
               children: [
                 Divider(height: 1, color: t.dividerHairline),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _formRow(
-                          AppTextField(
-                            controller: c.proxyHostCtrl,
-                            label: 'edit.proxyHost'.tr,
-                            hint: 'edit.proxyHostHint'.tr,
-                            error: c.errors['proxyHost'],
-                            borderless: true,
-                            monospace: true,
-                          ),
-                        ),
-                      ),
-                      VerticalDivider(width: 1, color: t.dividerHairline),
-                      SizedBox(
-                        width: 88,
-                        child: _formRow(
-                          AppTextField(
-                            controller: c.proxyPortCtrl,
-                            label: 'edit.proxyPort'.tr,
-                            error: c.errors['proxyPort'],
-                            keyboardType: TextInputType.number,
-                            borderless: true,
-                            monospace: true,
-                          ),
-                        ),
-                      ),
-                    ],
+                _splitFormRow(
+                  context,
+                  left: _formRow(
+                    AppTextField(
+                      controller: c.proxyHostCtrl,
+                      label: 'edit.proxyHost'.tr,
+                      hint: 'edit.proxyHostHint'.tr,
+                      error: c.errors['proxyHost'],
+                      borderless: true,
+                      monospace: true,
+                    ),
+                  ),
+                  right: _formRow(
+                    AppTextField(
+                      controller: c.proxyPortCtrl,
+                      label: 'edit.proxyPort'.tr,
+                      error: c.errors['proxyPort'],
+                      keyboardType: TextInputType.number,
+                      borderless: true,
+                      monospace: true,
+                    ),
                   ),
                 ),
                 Divider(height: 1, color: t.dividerHairline),
@@ -1808,7 +1846,7 @@ class HostEditPage extends StatelessWidget {
             ),
           ),
         ),
-        if (AppStyle.isClassic(context)) const SizedBox(width: AppSpacing.xs),
+        if (!AppStyle.isGlass(context)) const SizedBox(width: AppSpacing.xs),
       ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(

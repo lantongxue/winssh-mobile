@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'header.dart';
 import 'style.dart';
+import 'theme.dart';
 import 'tokens.dart';
 
 /// 嵌套路由推页时长（350ms 贴合原生 UIKit push，单曲线 Cupertino 缓动顺滑不急刹）。
@@ -106,6 +110,34 @@ class AppPage extends StatelessWidget {
       foregroundColor: headerForegroundColor,
       onBack: onBack,
     );
+    // HyperOS 体系：flutter_miuix 原版 MiuixScaffold + MiuixTopAppBar/MiuixSmallTopAppBar。
+    // MiuixScaffold 内置 MiuixSurface、MiuixPopupScope/MiuixPopupHost 与原生 FAB 定位；
+    // 底部叠合软键盘 viewInsets，保证表单页不遮挡输入。
+    if (AppStyle.isMiuix(context)) {
+      final imeBottom = MediaQuery.viewInsetsOf(context).bottom;
+      return RepaintBoundary(
+        child: MiuixThemeBridge(
+          child: MiuixScaffold(
+            containerColor: backgroundColor,
+            topBar: header,
+            bottomBar: bottomNavigationBar,
+            floatingActionButton: floatingActionButton,
+            content: (padding) => Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  padding.left,
+                  padding.top,
+                  padding.right,
+                  math.max(safeBottom ? padding.bottom : 0, imeBottom),
+                ),
+                child: body,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     // 经典体系：M3 Scaffold + 实色页头；布局/安全区与玻璃体系一致。
     if (AppStyle.isClassic(context)) {
       return RepaintBoundary(

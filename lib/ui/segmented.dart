@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'style.dart';
@@ -30,6 +31,18 @@ class AppSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final index = segments.indexWhere((s) => s.value == value);
+    // HyperOS 体系：原版 MiuixTabRowWithContour（超椭圆凹槽 + 滑动高亮胶囊）。
+    if (AppStyle.isMiuix(context)) {
+      return MiuixTabRowWithContour(
+        tabs: [for (final s in segments) s.label],
+        selectedTabIndex: index < 0 ? 0 : index,
+        onTabSelected: (i) {
+          if (i >= 0 && i < segments.length && segments[i].value != value) {
+            onChanged(segments[i].value);
+          }
+        },
+      );
+    }
     // 经典体系（V2 现代极简）：圆角凹槽轨道 + 立体滑块；保留 SegmentedButton 以兼容语义/测试。
     if (AppStyle.isClassic(context)) {
       final t = context.tokens;

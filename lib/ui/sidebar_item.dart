@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import 'icon.dart';
+import 'style.dart';
 import 'tokens.dart';
 
 /// ui/SidebarItem：常规壳侧栏入口（§4.1 / §7.5）。
@@ -31,6 +33,69 @@ class SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppStyle.isMiuix(context)) {
+      final theme = MiuixTheme.of(context);
+      final mc = theme.colors;
+      final iconColor = selected ? mc.primary : mc.onSurfaceVariantSummary;
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: MiuixPressable(
+          onPressed: onTap,
+          enabled: onTap != null,
+          borderRadius: BorderRadius.circular(12),
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: selected ? mc.tertiaryContainer : Colors.transparent,
+              shape: const MiuixSquircleBorder(cornerRadius: 12),
+            ),
+            child: SizedBox(
+              height: 44,
+              child: centered
+                  ? Center(
+                      child: AppIcon(
+                        icon,
+                        size: AppIconSize.md,
+                        color: iconColor,
+                      ),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: Row(
+                        children: [
+                          AppIcon(icon, size: AppIconSize.md, color: iconColor),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Opacity(
+                              opacity: labelOpacity,
+                              alwaysIncludeSemantics: true,
+                              child: MiuixText(
+                                label,
+                                style: theme.textStyles.body2,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? mc.onTertiaryContainer
+                                    : mc.onSurface,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          if (badge != null)
+                            Opacity(opacity: labelOpacity, child: badge!),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
     final t = context.tokens;
     return Semantics(
       button: true,

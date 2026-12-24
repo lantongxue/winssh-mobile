@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
@@ -29,6 +30,7 @@ class AppField extends StatelessWidget {
     final t = context.tokens;
     final textTheme = Theme.of(context).textTheme;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
@@ -138,7 +140,9 @@ class _AppTextFieldState extends State<AppTextField> {
       required: widget.required,
       error: widget.error,
       helper: widget.helper,
-      child: AppStyle.isClassic(context)
+      child: AppStyle.isMiuix(context)
+          ? _miuixInput(context, secure)
+          : AppStyle.isClassic(context)
           ? _classicInput(context, secure)
           : GlassTextField(
               controller: widget.controller,
@@ -216,31 +220,37 @@ class _AppTextFieldState extends State<AppTextField> {
         Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: widget.controller,
-                obscureText: secure,
-                keyboardType: widget.keyboardType,
-                autofocus: widget.autofocus,
-                enabled: widget.enabled,
-                maxLines: widget.secure ? 1 : widget.maxLines,
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                style: TextStyle(
-                  fontFamily: widget.monospace ? 'JetBrains Mono' : null,
-                  fontSize: widget.monospace ? 14 : 14.5,
-                  color: t.foreground,
-                ),
-                decoration: InputDecoration(
-                  hintText: widget.hint,
-                  hintStyle: TextStyle(
-                    color: t.mutedForeground.withValues(alpha: 0.72),
+              child: Padding(
+                // Flutter InputDecorator(isCollapsed: true) 在 IntrinsicHeight
+                // 测量阶段不计入 contentPadding，导致并排主机+端口行底部溢出 4px；
+                // 改由外层 Padding 承担上下 2px 留白，intrinsic 与 layout 高度一致。
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: TextField(
+                  controller: widget.controller,
+                  obscureText: secure,
+                  keyboardType: widget.keyboardType,
+                  autofocus: widget.autofocus,
+                  enabled: widget.enabled,
+                  maxLines: widget.secure ? 1 : widget.maxLines,
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  style: TextStyle(
+                    fontFamily: widget.monospace ? 'JetBrains Mono' : null,
+                    fontSize: widget.monospace ? 14 : 14.5,
+                    color: t.foreground,
                   ),
-                  isDense: true,
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                  decoration: InputDecoration(
+                    hintText: widget.hint,
+                    hintStyle: TextStyle(
+                      color: t.mutedForeground.withValues(alpha: 0.72),
+                    ),
+                    isDense: true,
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
               ),
             ),
@@ -340,6 +350,63 @@ class _AppTextFieldState extends State<AppTextField> {
             : widget.suffix,
         suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       ),
+    );
+  }
+
+  /// HyperOS 体系：原版 MiuixTextField（16 超椭圆 + secondaryContainer 底 + 聚焦 2dp 主色框）。
+  Widget _miuixInput(BuildContext context, bool secure) {
+    final mc = MiuixTheme.of(context).colors;
+    return MiuixTextField(
+      controller: widget.controller,
+      label: widget.hint ?? '',
+      useLabelAsPlaceholder: true,
+      obscureText: secure,
+      keyboardType: widget.keyboardType,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      singleLine: widget.secure || widget.maxLines == 1,
+      maxLines: widget.secure ? 1 : widget.maxLines,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      insideMargin: widget.dense
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+          : MiuixTextFieldDefaults.insideMargin,
+      colors: widget.error == null
+          ? null
+          : MiuixTextFieldColors(
+              backgroundColor: mc.secondaryContainer,
+              labelColor: mc.onSecondaryContainer,
+              borderColor: mc.error,
+            ),
+      textStyle: widget.monospace
+          ? TextStyle(
+              fontFamily: 'JetBrains Mono',
+              fontSize: widget.dense ? 14 : 15,
+              color: mc.onBackground,
+            )
+          : null,
+      leadingIcon: widget.prefix == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 14, right: 8),
+              child: widget.prefix,
+            ),
+      trailingIcon: widget.secure
+          ? Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: AppIconButton(
+                icon: secure ? AppIcons.eye : AppIcons.eyeOff,
+                size: 36,
+                iconSize: AppIconSize.sm,
+                onPressed: () => setState(() => _obscured = !_obscured),
+              ),
+            )
+          : (widget.suffix == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: widget.suffix,
+                  )),
     );
   }
 }

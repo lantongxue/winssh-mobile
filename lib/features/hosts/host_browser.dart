@@ -144,7 +144,9 @@ class _EmptyHostsOnboarding extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: t.card,
                   borderRadius: BorderRadius.circular(22),
-                  border: t.isGlass ? null : Border.all(color: t.cardBorder),
+                  border: (t.isGlass || t.isMiuix)
+                      ? null
+                      : Border.all(color: t.cardBorder),
                   boxShadow: [
                     BoxShadow(
                       color: t.primary.withValues(
@@ -441,8 +443,8 @@ class _LiveMiniCard extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
             decoration: BoxDecoration(
-              color: t.isGlass ? t.card : null,
-              gradient: t.isGlass
+              color: (t.isGlass || t.isMiuix) ? t.card : null,
+              gradient: (t.isGlass || t.isMiuix)
                   ? null
                   : LinearGradient(
                       begin: Alignment.topLeft,
@@ -2587,7 +2589,9 @@ class _BrowserSkeleton extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.card,
           borderRadius: BorderRadius.circular(t.hostCardRadius),
-          border: t.isGlass ? null : Border.all(color: t.cardBorder),
+          border: (t.isGlass || t.isMiuix)
+              ? null
+              : Border.all(color: t.cardBorder),
         ),
       ),
     );

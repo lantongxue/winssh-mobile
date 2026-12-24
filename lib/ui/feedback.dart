@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
@@ -15,6 +16,13 @@ class AppSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixInfiniteProgressIndicator（环形轨道旋转点）。
+    if (AppStyle.isMiuix(context)) {
+      return MiuixInfiniteProgressIndicator(
+        color: color ?? MiuixTheme.of(context).colors.primary,
+        size: size,
+      );
+    }
     // 经典体系：M3 CircularProgressIndicator。
     if (AppStyle.isClassic(context)) {
       return SizedBox(
@@ -160,6 +168,21 @@ class AppProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // HyperOS 体系：原版 MiuixLinearProgressIndicator（圆头胶囊轨道 + 1250ms 线性循环）。
+    if (AppStyle.isMiuix(context)) {
+      final mc = MiuixTheme.of(context).colors;
+      return MiuixLinearProgressIndicator(
+        progress: value,
+        height: height,
+        colors: color == null
+            ? null
+            : MiuixProgressIndicatorColors(
+                foregroundColor: color!,
+                disabledForegroundColor: mc.disabledPrimarySlider,
+                backgroundColor: mc.secondaryContainer,
+              ),
+      );
+    }
     // 经典体系（V2 现代极简）：圆角凹槽轨道 + 渐变填充。
     if (AppStyle.isClassic(context)) {
       final t = context.tokens;

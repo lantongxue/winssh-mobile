@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
@@ -36,6 +37,7 @@ class SettingsPage extends StatelessWidget {
   String _styleLabel(VisualStyle style) => switch (style) {
     VisualStyle.classic => 'settings.styleClassic'.tr,
     VisualStyle.glass => 'settings.styleGlass'.tr,
+    VisualStyle.miuix => 'settings.styleMiuix'.tr,
   };
 
   String _keepaliveLabel(int secs) =>
@@ -199,8 +201,61 @@ class SettingsPage extends StatelessWidget {
           bottom: AppSpacing.xxl + DockInsetScope.of(context),
         ),
         children: [
-          // V2 §5.2 顶部桌面端数据互通矢量品牌横幅（矢量 logo.svg 替代 1024px 位图解码）
-          Padding(
+          // V2 §5.2 顶部桌面端数据互通矢量品牌横幅；HyperOS 体系用原版 MiuixCard 保持一致。
+          if (AppStyle.isMiuix(context))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+              child: MiuixCard(
+                insideMargin: const EdgeInsets.all(14),
+                onPressed: () => shell.push(Routes.backup),
+                feedbackType: MiuixPressFeedbackType.sink,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      padding: const EdgeInsets.all(4),
+                      decoration: ShapeDecoration(
+                        color: MiuixTheme.of(context).colors.tertiaryContainer,
+                        shape: const MiuixSquircleBorder(cornerRadius: 11),
+                      ),
+                      child: SvgPicture.asset('assets/logo.svg'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          MiuixText(
+                            'settings.syncHeroTitle'.tr,
+                            style: MiuixTheme.of(context).textStyles.headline2,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          const SizedBox(height: 2),
+                          MiuixText(
+                            'settings.syncHeroDesc'.tr,
+                            style: MiuixTheme.of(context).textStyles.body2,
+                            color: MiuixTheme.of(
+                              context,
+                            ).colors.onSurfaceVariantSummary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppButton(
+                      label: 'settings.syncAction'.tr,
+                      size: AppButtonSize.sm,
+                      onPressed: () => shell.push(Routes.backup),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               2,
@@ -326,6 +381,7 @@ class SettingsPage extends StatelessWidget {
                     options: [
                       (VisualStyle.classic, 'settings.styleClassic'.tr, null),
                       (VisualStyle.glass, 'settings.styleGlass'.tr, null),
+                      (VisualStyle.miuix, 'settings.styleMiuix'.tr, null),
                     ],
                     onSelected: s.setVisualStyle,
                   ),

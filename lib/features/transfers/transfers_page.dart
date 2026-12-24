@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -506,6 +507,20 @@ class _TransfersBatchBar extends StatelessWidget {
           ),
         ],
       );
+
+      if (AppStyle.isMiuix(context)) {
+        return MiuixFloatingToolbar(
+          cornerRadius: 20,
+          outSidePadding: EdgeInsets.zero,
+          child: SizedBox(
+            height: 58,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: row,
+            ),
+          ),
+        );
+      }
 
       if (AppStyle.isClassic(context)) {
         return Container(

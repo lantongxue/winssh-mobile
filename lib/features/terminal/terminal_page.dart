@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' as mui;
@@ -104,6 +105,14 @@ class TerminalPage extends StatelessWidget {
       final surfaceFg = scheme?.foreground ?? t.terminalFg;
       final lightSurface = scheme?.isLight ?? false;
       final headerBg = scheme?.background ?? t.terminalChrome;
+      final header = _TerminalHeader(
+        controller: c,
+        headerBg: headerBg,
+        surfaceFg: surfaceFg,
+        lightSurface: lightSurface,
+        onMenu: (ctx) => _showMenu(ctx, c),
+      );
+      final isMiuix = AppStyle.isMiuix(context);
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value:
             (lightSurface
@@ -118,15 +127,10 @@ class TerminalPage extends StatelessWidget {
                 ),
         child: Scaffold(
           backgroundColor: surfaceBg,
-          appBar: _TerminalHeader(
-            controller: c,
-            headerBg: headerBg,
-            surfaceFg: surfaceFg,
-            lightSurface: lightSurface,
-            onMenu: (ctx) => _showMenu(ctx, c),
-          ),
+          appBar: isMiuix ? null : header,
           body: Column(
             children: [
+              if (isMiuix) header,
               _DisconnectBanner(controller: c),
               Expanded(
                 child: Stack(
@@ -201,7 +205,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
           if (isReady)
             Padding(
               padding: EdgeInsets.only(
-                right: AppStyle.isClassic(context) ? 4 : 0,
+                right: AppStyle.isGlass(context) ? 0 : 4,
               ),
               child: Center(
                 widthFactor: 1,
@@ -609,7 +613,13 @@ class _AuthCard extends StatelessWidget {
         ),
       ],
     );
-    final Widget card = AppStyle.isClassic(context)
+    final Widget card = AppStyle.isMiuix(context)
+        ? MiuixCard(
+            cornerRadius: 24,
+            insideMargin: const EdgeInsets.all(AppSpacing.xl),
+            child: cardContent,
+          )
+        : AppStyle.isClassic(context)
         ? AppSurface(
             radius: 22,
             color: t.menuSurface,

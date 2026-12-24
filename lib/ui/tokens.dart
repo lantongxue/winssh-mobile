@@ -116,8 +116,104 @@ class AppTokens extends ThemeExtension<AppTokens> {
     return switch (style) {
       VisualStyle.classic => isLight ? classicLight : classicDark,
       VisualStyle.glass => isLight ? light : dark,
+      VisualStyle.miuix => isLight ? miuixLight : miuixDark,
     };
   }
+
+  // ---- 体系 C「HyperOS」：flutter_miuix lightColorScheme / darkColorScheme 映射 ----
+  // 页面底 = miuix surface（浅 #F7F7F7 / 深 #000000），卡面 = surfaceContainer，
+  // 主色 = 小米蓝（#3482FF / #277AF7），分隔 = dividerLine。无卡描边/投影（见 [isMiuix]）。
+  static const AppTokens miuixLight = AppTokens(
+    background: Color(0xFFF7F7F7),
+    foreground: Color(0xFF000000),
+    card: Color(0xFFFFFFFF),
+    popover: Color(0xFFFFFFFF),
+    primary: Color(0xFF3482FF),
+    primaryForeground: Color(0xFFFFFFFF),
+    secondary: Color(0xFFF0F0F0),
+    muted: Color(0xFFF0F0F0),
+    mutedForeground: Color(0x99000000),
+    accent: Color(0x1A3482FF),
+    destructive: Color(0xFFE94634),
+    destructiveForeground: Color(0xFFFFFFFF),
+    border: Color(0xFFE0E0E0),
+    input: Color(0xFFD9D9D9),
+    ring: Color(0xFF3482FF),
+    success: Color(0xFF1FB863),
+    warning: Color(0xFFFF8A00),
+    teal: Color(0xFF0FA68A),
+    magenta: Color(0xFFE5407F),
+    coral: Color(0xFFE07A4F),
+    sky: Color(0xFF1A9BF0),
+    terminalBg: Color(0xFF000000),
+    terminalFg: Color(0xFFE5E5E5),
+    terminalChrome: Color(0xFF141414),
+    keycapBg: Color(0xFF262626),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0D0D0D),
+    primaryContainer: Color(0xFFEAF2FF),
+    onPrimaryContainer: Color(0xFF3482FF),
+    secondaryContainer: Color(0xFFF0F0F0),
+    onSecondaryContainer: Color(0xFF303030),
+    surfaceContainerLow: Color(0xFFFFFFFF),
+    surfaceContainer: Color(0xFFF7F7F7),
+    surfaceContainerHigh: Color(0xFFFFFFFF),
+    surfaceContainerHighest: Color(0xFFE8E8E8),
+    successContainer: Color(0xFFE6F7EE),
+    onSuccessContainer: Color(0xFF138A48),
+    warningContainer: Color(0xFFFFF3E0),
+    onWarningContainer: Color(0xFFB35F00),
+    destructiveContainer: Color(0xFFFDF0EE),
+    onDestructiveContainer: Color(0xFFE94634),
+    inverseSurface: Color(0xFF242424),
+    inverseOnSurface: Color(0xFFFFFFFF),
+  );
+
+  static const AppTokens miuixDark = AppTokens(
+    background: Color(0xFF000000),
+    foreground: Color(0xFFF2F2F2),
+    card: Color(0xFF242424),
+    popover: Color(0xFF2D2D2D),
+    primary: Color(0xFF277AF7),
+    primaryForeground: Color(0xFFFFFFFF),
+    secondary: Color(0xFF434343),
+    muted: Color(0xFF2D2D2D),
+    mutedForeground: Color(0x80FFFFFF),
+    accent: Color(0x26277AF7),
+    destructive: Color(0xFFF12522),
+    destructiveForeground: Color(0xFFFFFFFF),
+    border: Color(0xFF393939),
+    input: Color(0xFF404040),
+    ring: Color(0xFF277AF7),
+    success: Color(0xFF2FCC6B),
+    warning: Color(0xFFFF9A1F),
+    teal: Color(0xFF3CC9A8),
+    magenta: Color(0xFFF0559A),
+    coral: Color(0xFFE8916C),
+    sky: Color(0xFF4DB3FF),
+    terminalBg: Color(0xFF000000),
+    terminalFg: Color(0xFFE5E5E5),
+    terminalChrome: Color(0xFF141414),
+    keycapBg: Color(0xFF262626),
+    keycapBorder: Color(0x17FFFFFF),
+    previewBg: Color(0xFF0D0D0D),
+    primaryContainer: Color(0xFF2B3B54),
+    onPrimaryContainer: Color(0xFF4788FF),
+    secondaryContainer: Color(0xFF434343),
+    onSecondaryContainer: Color(0xFFD9D9D9),
+    surfaceContainerLow: Color(0xFF1A1A1A),
+    surfaceContainer: Color(0xFF242424),
+    surfaceContainerHigh: Color(0xFF2D2D2D),
+    surfaceContainerHighest: Color(0xFF3A3A3A),
+    successContainer: Color(0x332FCC6B),
+    onSuccessContainer: Color(0xFF2FCC6B),
+    warningContainer: Color(0x33FF9A1F),
+    onWarningContainer: Color(0xFFFF9A1F),
+    destructiveContainer: Color(0x33F12522),
+    onDestructiveContainer: Color(0xFFFF6B5E),
+    inverseSurface: Color(0xFFF2F2F2),
+    inverseOnSurface: Color(0xFF000000),
+  );
 
   // ---- 体系 B「液态玻璃」：iOS 系统默认色（现状保留） ----
   static const AppTokens light = AppTokens(
@@ -317,14 +413,24 @@ class AppTokens extends ThemeExtension<AppTokens> {
       primary == const Color(0xFF007AFF) ||
       primary == const Color(0xFF0A84FF);
 
-  /// V2 卡片外描边：经典用精确 border；玻璃体系用轻盈细线替代 60% 灰系统分隔线。
-  Color get cardBorder => isGlass
+  /// 是否处于 HyperOS（miuix）体系（小米蓝主色哨兵，同 [isGlass] 判定方式）。
+  bool get isMiuix =>
+      primary == const Color(0xFF3482FF) ||
+      primary == const Color(0xFF277AF7);
+
+  /// V2 卡片外描边：经典用精确 border；玻璃体系用轻盈细线替代 60% 灰系统分隔线；
+  /// HyperOS 卡片无描边（靠卡面与页面底色反差建立层次）。
+  Color get cardBorder => isMiuix
+      ? const Color(0x00000000)
+      : isGlass
       ? (isDark ? const Color(0x1CFFFFFF) : const Color(0x14000000))
       : border;
 
   /// V2 内凹次表面（指纹框 / 密钥摘要卡 / 面包屑槽 / 平板侧栏底）：
   /// 保证玻璃暗色（card 与 muted 同色）下仍有清晰层级反差。
-  Color get recessed => isGlass
+  Color get recessed => isMiuix
+      ? (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF0F0F0))
+      : isGlass
       ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
       : (isDark ? const Color(0xFF0C0C10) : const Color(0xFFEEF0F5));
 
@@ -342,12 +448,14 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get primarySolid =>
       primary == const Color(0xFF3B82F6) ? const Color(0xFF2563EB) : primary;
 
-  /// V2 卡片内部分隔微细线（深色 5% 白 / 浅色 6% 深墨，比外框更轻）。
-  Color get dividerHairline =>
-      isDark ? const Color(0x0DFFFFFF) : const Color(0x0F0F172A);
+  /// V2 卡片内部分隔微细线：HyperOS 直接取 MiuixColors.dividerLine；
+  /// 其余体系深色 5% 白 / 浅色 6% 深墨。
+  Color get dividerHairline => isMiuix
+      ? border
+      : (isDark ? const Color(0x0DFFFFFF) : const Color(0x0F0F172A));
 
   /// V2 浅色陶瓷卡轻微层次投影（深色无投影，靠 1px 描边建立层次）。
-  List<BoxShadow>? get cardShadow => isDark
+  List<BoxShadow>? get cardShadow => (isDark || isMiuix)
       ? null
       : const [
           BoxShadow(
@@ -359,8 +467,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   Color get primaryRing => primary.withValues(alpha: isDark ? 0.34 : 0.28);
 
-  /// V2 上下文菜单 / 弹层面（visual-v2 --sheet-bg）：深色黑曜浮层 / 浅色陶瓷白。
-  Color get menuSurface => isDark ? muted : surfaceContainerHigh;
+  /// V2 上下文菜单 / 弹层面：HyperOS 取 MiuixColors.background（浅纯白 / 深 #242424）；
+  /// 其余体系深色黑曜浮层 / 浅色陶瓷白。
+  Color get menuSurface => isMiuix
+      ? card
+      : (isDark ? muted : surfaceContainerHigh);
 
   /// V2 弹层外描边（--border-strong），比卡片描边重一档。
   Color get borderStrong =>
@@ -370,9 +481,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get well =>
       isDark ? const Color(0x0CFFFFFF) : const Color(0x0C0F172A);
 
-  /// V2 长按抬升 scrim（--scrim）：压暗页面、不模糊。
-  Color get scrim =>
-      isDark ? const Color(0x9E000000) : const Color(0x5C0F172A);
+  /// V2 长按抬升 scrim：HyperOS 取 MiuixColors.windowDimming（浅 30% / 深 60%）。
+  Color get scrim => isMiuix
+      ? (isDark ? const Color(0x99000000) : const Color(0x4D000000))
+      : (isDark ? const Color(0x9E000000) : const Color(0x5C0F172A));
 
   /// V2 菜单浮层投影（.ctx-menu box-shadow）。
   List<BoxShadow> get menuShadow => const [
@@ -394,8 +506,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
   ];
 
   /// V2 浮层顶部 1px 内高光（--top-glow inset）。
-  Color get topGlow =>
-      isDark ? const Color(0x0BFFFFFF) : const Color(0xE6FFFFFF);
+  Color get topGlow => isMiuix
+      ? const Color(0x00000000)
+      : (isDark ? const Color(0x0BFFFFFF) : const Color(0xE6FFFFFF));
   Color get tealSoft => teal.withValues(alpha: isDark ? 0.14 : 0.12);
   Color get tealRing => teal.withValues(alpha: isDark ? 0.38 : 0.32);
   Color get coralSoft => coral.withValues(alpha: isDark ? 0.16 : 0.14);
@@ -408,17 +521,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
   double get hostCardRadius => isGlass ? 22.0 : AppRadius.lg;
 
   /// V3 一体化机架分组顶栏底色：比正文卡面微抬/微暖一档，界定模块边界。
-  Color get cardHeader => isGlass
+  Color get cardHeader => isMiuix
+      ? (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFAFAFA))
+      : isGlass
       ? (isDark ? const Color(0xFF232327) : const Color(0xFFFAFAFC))
       : (isDark ? const Color(0xFF16161F) : const Color(0xFFF8F9FC));
 
   /// V3 活跃会话微卡内嵌终端尾输出槽底色。
-  Color get termMiniBg => isGlass
+  Color get termMiniBg => isMiuix
+      ? (isDark ? const Color(0xFF141414) : const Color(0xFFF2F2F2))
+      : isGlass
       ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
       : (isDark ? const Color(0xFF0A0B0E) : const Color(0xFFF1F4F9));
 
   /// V3 低存在感元信息前景色（相对时间 / 密码图标 / 折叠箭头）。
-  Color get faintForeground => isGlass
+  Color get faintForeground => (isGlass || isMiuix)
       ? mutedForeground.withValues(alpha: 0.72)
       : (isDark ? const Color(0xFF555767) : const Color(0xFF94A3B8));
 

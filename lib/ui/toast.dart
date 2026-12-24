@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -13,6 +14,11 @@ enum AppToastType { success, error, info }
 /// ui/Toast：liquid glass 短反馈不打断（§5.9，GlassToast 瞬态玻璃浮层）。
 /// 图标用 Cupertino 字形，语义色由 GlassToastType 原生驱动；双端同一形态。
 abstract final class AppToast {
+  /// HyperOS 体系全局 Snackbar 队列，由 [AppMiuixToastHost] 挂载消费。
+  static final MiuixSnackbarHostState _miuixSnackbarState =
+      MiuixSnackbarHostState();
+  static int _miuixHostCount = 0;
+
   static void success(String message) => _show(message, AppToastType.success);
   static void error(String message) => _show(message, AppToastType.error);
   static void info(String message) => _show(message, AppToastType.info);
@@ -20,6 +26,34 @@ abstract final class AppToast {
   static void _show(String message, AppToastType type) {
     final context = _toastContext();
     if (context == null) return;
+    // HyperOS 体系：原版 MiuixSnackbar（超椭圆 + 支持水平滑出关闭）。
+    if (AppStyle.isMiuix(context)) {
+      if (_miuixHostCount > 0) {
+        _miuixSnackbarState.showSnackbar(
+          message,
+          duration: const MiuixSnackbarDuration.custom(2200),
+        );
+        return;
+      }
+      final mc = MiuixTheme.of(context).colors;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: mc.surfaceContainer,
+          elevation: 4,
+          shape: const MiuixSquircleBorder(
+            cornerRadius: MiuixSnackbarDefaults.cornerRadius,
+          ),
+          duration: const Duration(milliseconds: 2200),
+          content: MiuixText(
+            message,
+            style: MiuixTheme.of(context).textStyles.body2,
+            color: mc.onSurfaceContainer,
+          ),
+        ),
+      );
+      return;
+    }
     final (icon, glassType) = switch (type) {
       AppToastType.success => (AppIcons.circleCheck, GlassToastType.success),
       AppToastType.error => (AppIcons.circleAlert, GlassToastType.error),
@@ -95,5 +129,32 @@ abstract final class AppToast {
 
     root.visitChildElements(visit);
     return found;
+  }
+}
+
+/// HyperOS 体系全局 Toast 宿主：生命周期内挂载原版 [MiuixSnackbarHost]。
+class AppMiuixToastHost extends StatefulWidget {
+  const AppMiuixToastHost({super.key});
+
+  @override
+  State<AppMiuixToastHost> createState() => _AppMiuixToastHostState();
+}
+
+class _AppMiuixToastHostState extends State<AppMiuixToastHost> {
+  @override
+  void initState() {
+    super.initState();
+    AppToast._miuixHostCount++;
+  }
+
+  @override
+  void dispose() {
+    AppToast._miuixHostCount--;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MiuixSnackbarHost(state: AppToast._miuixSnackbarState);
   }
 }
