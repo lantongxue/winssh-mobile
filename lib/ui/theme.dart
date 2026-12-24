@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
 import 'style.dart';
@@ -62,14 +61,6 @@ abstract final class SystemFonts {
   };
 }
 
-/// Liquid Glass 全局主题：采用库校准的 iOS 27 光学（[GlassThemeVariant.ios27Light] /
-/// [GlassThemeVariant.ios27Dark] + [GlassGlowColors.fallback]），不覆写全局 quality
-/// （null = 各组件按职责分档：Dock / Sheet / Dialog / Menu / Toast / Switch /
-/// Slider / Segmented 走 native premium 折射与磨砂，常规按钮/输入框走 standard，
-/// 实色卡内由 AppSolidScope 降零着色器 solid），并由根部 GlassAdaptiveScope
-/// （frostStep: true）按实测帧耗时自动护航 120Hz。
-GlassThemeData buildGlassTheme() => const GlassThemeData.ios27();
-
 /// 确保子树拥有与当前 [Theme] 亮度同步的 [MiuixTheme]。
 /// [WinSshApp] 根部已全局注入；页面骨架 / 独立组件测试若缺少祖先或明暗不同步，
 /// 由本桥接兜底补齐原版 [MiuixThemeData.of]，零颜色篡改。
@@ -97,13 +88,12 @@ class MiuixThemeBridge extends StatelessWidget {
 }
 
 /// 双端同一 ThemeData：系统字体 + 体系 token（桌面端字体栈见 [SystemFonts]）。
-/// [style] 缺省 glass（旧调用点/裸测试回归）；App 根按设置注入 classic/glass/miuix。
+/// [style] 缺省 miuix；App 根按设置注入 miuix/classic。
 /// 经典体系用完整 M3 ColorScheme 驱动 Material 组件；
-/// 玻璃体系仅颜色桥接，组件观感交 Glass / Cupertino 默认；
 /// HyperOS 体系直接使用 flutter_miuix 原版 [lightColorScheme]/[darkColorScheme] 驱动。
 ThemeData buildAppTheme(
   Brightness brightness, {
-  VisualStyle style = VisualStyle.glass,
+  VisualStyle style = VisualStyle.miuix,
 }) {
   final t = AppTokens.forStyle(style, brightness);
   final base = ThemeData(brightness: brightness, useMaterial3: true);
@@ -145,51 +135,37 @@ ThemeData buildAppTheme(
       inverseSurface: t.inverseSurface,
       onInverseSurface: t.inverseOnSurface,
     );
-  } else if (style == VisualStyle.miuix) {
+  } else {
     // 遵循 flutter_miuix 官方推荐：以 MiuixColors 原版色表桥接 Material ColorScheme。
     final mc = brightness == Brightness.dark
         ? darkColorScheme()
         : lightColorScheme();
-    colorScheme = ColorScheme.fromSeed(
-      seedColor: mc.primary,
-      brightness: brightness,
-    ).copyWith(
-      primary: mc.primary,
-      onPrimary: mc.onPrimary,
-      primaryContainer: mc.tertiaryContainer,
-      onPrimaryContainer: mc.onTertiaryContainer,
-      secondary: mc.secondary,
-      onSecondary: mc.onSecondary,
-      secondaryContainer: mc.secondaryVariant,
-      onSecondaryContainer: mc.onSecondaryVariant,
-      surface: mc.surface,
-      onSurface: mc.onSurface,
-      surfaceContainer: mc.surfaceContainer,
-      surfaceContainerHigh: mc.surfaceContainerHigh,
-      surfaceContainerHighest: mc.surfaceContainerHighest,
-      onSurfaceVariant: mc.onSurfaceVariantSummary,
-      outline: mc.outline,
-      outlineVariant: mc.dividerLine,
-      error: mc.error,
-      onError: mc.onError,
-      errorContainer: mc.errorContainer,
-      onErrorContainer: mc.onErrorContainer,
-    );
-  } else {
-    // primary 桥接 GlassDialog 等默认 accent → 系统蓝（token）。
-    colorScheme = base.colorScheme.copyWith(
-      primary: t.primary,
-      onPrimary: t.primaryForeground,
-      secondary: t.secondary,
-      onSecondary: t.foreground,
-      surface: t.card,
-      onSurface: t.foreground,
-      onSurfaceVariant: t.mutedForeground,
-      error: t.destructive,
-      onError: t.destructiveForeground,
-      outline: t.border,
-      outlineVariant: t.input,
-    );
+    colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: mc.primary,
+          brightness: brightness,
+        ).copyWith(
+          primary: mc.primary,
+          onPrimary: mc.onPrimary,
+          primaryContainer: mc.tertiaryContainer,
+          onPrimaryContainer: mc.onTertiaryContainer,
+          secondary: mc.secondary,
+          onSecondary: mc.onSecondary,
+          secondaryContainer: mc.secondaryVariant,
+          onSecondaryContainer: mc.onSecondaryVariant,
+          surface: mc.surface,
+          onSurface: mc.onSurface,
+          surfaceContainer: mc.surfaceContainer,
+          surfaceContainerHigh: mc.surfaceContainerHigh,
+          surfaceContainerHighest: mc.surfaceContainerHighest,
+          onSurfaceVariant: mc.onSurfaceVariantSummary,
+          outline: mc.outline,
+          outlineVariant: mc.dividerLine,
+          error: mc.error,
+          onError: mc.onError,
+          errorContainer: mc.errorContainer,
+          onErrorContainer: mc.onErrorContainer,
+        );
   }
 
   return base.copyWith(

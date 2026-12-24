@@ -8,7 +8,7 @@ import 'tokens.dart';
 ///
 /// V3 胶囊形态：
 /// - 经典体系：未选中为卡片面 + 1px 描边；选中态为 primaryContainer 浅蓝底 + 柔和主色描边。
-/// - 液态玻璃体系：未选中为无描边实色胶囊；选中态为实心 iOS 系统蓝底 + 白字。
+/// - 默认体系：未选中为无描边实色胶囊；选中态为实心 iOS 系统蓝底 + 白字。
 /// - [inlineCount] = true 时将计数并入同一 Text.rich（等宽数字），紧凑且避免文本查找与组头碰撞。
 class AppFilterChip extends StatelessWidget {
   const AppFilterChip({

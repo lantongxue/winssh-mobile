@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/Slider：双体系滑块（Classic V2 精致滑轨 / Glass 原生 GlassSlider 瞬态折射拇指）。
-/// 玻璃态下仅在拖按时抬升液态折射透镜，静止零额外着色器开销。
+/// ui/Slider：Material 与 Miuix 双体系滑块。
+/// 拖按时提供抬升反馈，静止状态不增加额外开销。
 class AppSlider extends StatelessWidget {
   const AppSlider({
     super.key,
@@ -59,17 +58,22 @@ class AppSlider extends StatelessWidget {
         ),
       );
     }
-    return GlassSlider(
-      value: value,
-      min: min,
-      max: max,
-      divisions: divisions,
-      label: label,
-      activeColor: t.primary,
-      inactiveColor:
-          t.isDark ? const Color(0x33FFFFFF) : const Color(0x24000000),
-      useOwnLayer: true,
-      onChanged: onChanged,
+    return SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        activeTrackColor: t.primary,
+        inactiveTrackColor: t.border,
+        thumbColor: t.primarySolid,
+        overlayColor: t.primary.withValues(alpha: 0.14),
+        trackHeight: 4,
+      ),
+      child: Slider(
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        label: label,
+        onChanged: onChanged,
+      ),
     );
   }
 }

@@ -1,23 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'feedback.dart';
 import 'icon.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'tokens.dart';
 
 enum AppButtonVariant { primary, secondary, ghost, outline, danger }
 
 enum AppButtonSize { sm, md }
 
-/// ui/Button：liquid glass 原生按钮（GlassButton.custom）。variant→库 style：
-/// primary/danger=prominent、secondary=filled、ghost/outline=transparent；
-/// danger 以 tintColor 着系统红。配色/字体交库默认，surfaceStyle 随祖先
-/// （实色卡/分组/弹层内自动 solid，页面上为原生玻璃），双端同一观感。
-/// 形状显式用药丸形（库 GlassToggle.button 同款默认 LiquidRoundedSuperellipse）：
-/// GlassButton.custom 默认 LiquidOval 只对方形图标钮成立，宽文本钮会渲染成椭圆。
+/// ui/Button：双体系按钮。经典走 Material 3，HyperOS 走 Miuix 原生控件。
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -46,82 +39,8 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (AppStyle.isMiuix(context)) return _miuix(context);
     if (AppStyle.isClassic(context)) return _classic(context);
-    final t = context.tokens;
-    final style = switch (variant) {
-      AppButtonVariant.primary => GlassButtonStyle.prominent,
-      AppButtonVariant.secondary => GlassButtonStyle.filled,
-      AppButtonVariant.ghost => GlassButtonStyle.transparent,
-      AppButtonVariant.outline => GlassButtonStyle.transparent,
-      AppButtonVariant.danger => GlassButtonStyle.prominent,
-    };
-    // prominent（primary/danger）前景由库自动对比为白；spinner 不随 IconTheme，
-    // 故强调态显式给白，其余交环境默认。
-    final onAccent =
-        variant == AppButtonVariant.primary ||
-        variant == AppButtonVariant.danger;
-    final contentFg = onAccent ? Colors.white : null;
-    // 库对无 tint 的 prominent 玻璃一律取白前景（浅色下白字白底不可见）。
-    // 主/危险钮显式注入系统 accent / 系统红 tint —— 与库对 solid prominent
-    // 及对话框主操作的默认一致（accent 填充 + 亮度对比前景）。
-    final tint = switch (variant) {
-      AppButtonVariant.primary => t.primary,
-      AppButtonVariant.danger => t.destructive,
-      _ => null,
-    };
-    final enabled = !disabled && !loading && onPressed != null;
-    final isMd = size == AppButtonSize.md;
-    final height = isMd ? 44.0 : 34.0;
-    final labelWidget = Text(
-      label,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: isMd ? 14.5 : 13.0,
-        fontWeight: FontWeight.w600,
-      ),
-    );
-
-    final child = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: isMd ? AppSpacing.lg : AppSpacing.md,
-      ),
-      child: Row(
-        mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (loading)
-            AppSpinner(size: isMd ? 16 : 14, color: contentFg)
-          else if (icon != null)
-            AppIcon(icon!, size: isMd ? AppIconSize.sm : 15, color: contentFg),
-          if (loading || icon != null)
-            SizedBox(width: isMd ? AppSpacing.sm : 6),
-          // 仅在 expanded（宽度有界）时用 Flexible，避免无界 Row 的非零 flex 断言。
-          if (expanded) Flexible(child: labelWidget) else labelWidget,
-        ],
-      ),
-    );
-
-    final isSolid =
-        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
-    final hasBarDefault = DefaultButtonSettings.of(context) != null;
-
-    return GlassButton.custom(
-      onTap: onPressed ?? () {},
-      enabled: enabled,
-      label: label,
-      style: style,
-      // 静态页底按钮（如编辑页删除钮、空态操作钮）跳过 BackdropFilter 实时模糊，
-      // 页头内走 GlassAppBar.buttonSettings，实色卡内由 AppSolidScope 降 solid。
-      settings: (isSolid || hasBarDefault)
-          ? null
-          : glassStaticControlSettings(context),
-      // 大半径经 RRect 钳制到 height/2 → 完美药丸；100 与库胶囊控件默认一致。
-      shape: const LiquidRoundedSuperellipse(borderRadius: 100),
-      tintColor: tint,
-      stretch: isMd ? 0.35 : 0.2,
-      width: expanded ? double.infinity : null,
-      height: height,
-      child: child,
-    );
+    // 视觉设置被限制为经典与 HyperOS 两套，未知值也安全回退经典。
+    return _classic(context);
   }
 
   /// 经典体系（V2 现代极简）：圆角 11pt 精密按钮、次按钮细描边、危险按钮柔和红底。
@@ -198,11 +117,7 @@ class AppButton extends StatelessWidget {
         style: buttonStyle,
         child: content,
       ),
-      _ => FilledButton(
-        onPressed: tap,
-        style: buttonStyle,
-        child: content,
-      ),
+      _ => FilledButton(onPressed: tap, style: buttonStyle, child: content),
     };
     final styled = variant == AppButtonVariant.primary && enabled
         ? DecoratedBox(
@@ -257,11 +172,7 @@ class AppButton extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: isMd
           ? null
-          : TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-              color: fg,
-            ),
+          : TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: fg),
     );
     Widget button = MiuixButton(
       onPressed: enabled ? onPressed : null,
@@ -281,7 +192,8 @@ class AppButton extends StatelessWidget {
             AppSpinner(size: isMd ? 16 : 14, color: fg)
           else if (icon != null)
             AppIcon(icon!, size: isMd ? AppIconSize.sm : 15, color: fg),
-          if (loading || icon != null) SizedBox(width: isMd ? AppSpacing.sm : 6),
+          if (loading || icon != null)
+            SizedBox(width: isMd ? AppSpacing.sm : 6),
           if (expanded) Flexible(child: labelWidget) else labelWidget,
         ],
       ),

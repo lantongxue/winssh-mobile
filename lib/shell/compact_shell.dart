@@ -10,7 +10,7 @@ import '../ui/tokens.dart';
 import 'page_tables.dart';
 import 'shell_controller.dart';
 
-/// 紧凑壳（手机 / 平板窄分屏）：三 tab 各持导航栈 + 悬浮 Glass dock。
+/// 紧凑壳（手机 / 平板窄分屏）：三 tab 各持导航栈 + 悬浮 dock。
 /// dock 仅根页显示、push 二级页隐藏、键盘弹起隐藏（§7.5）；
 /// BottomBar 自身管理 body 底部留白与安全区。
 class CompactShell extends StatefulWidget {

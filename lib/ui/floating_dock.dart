@@ -7,11 +7,9 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -79,11 +77,7 @@ double dockInsetOf(BuildContext context) =>
 /// 读取它，使内容既能滚到 dock 下方、resting 时又不被 dock 遮住。
 /// 无 dock 的页面（push 二级页 / 常规壳）读到 0，padding 不变。
 class DockInsetScope extends InheritedWidget {
-  const DockInsetScope({
-    super.key,
-    required this.inset,
-    required super.child,
-  });
+  const DockInsetScope({super.key, required this.inset, required super.child});
 
   final double inset;
 
@@ -104,9 +98,8 @@ class DockInsetScope extends InheritedWidget {
 /// - 几何：bar 高 62、左右内缩 21、底缘 max(21, 安全区)、顶部阴影余量 8；
 ///   <5 项时居中且限宽（项数×86+16），≥5 项限宽 440-42（最宽 iPhone 行）。
 /// - 经典 platter：[AppDockBar] 自绘——实色面 + **满格 lens**（覆盖图标与标签，
-///   弹簧位移 + jelly 拉伸），与 FlClash 非玻璃模式同观感。
-/// - 玻璃 platter：liquid_glass_widgets 库默认折射观感（GlassTabBar.bottom，
-///   padding 归零后套同一几何），不注入自定义 color/shape。
+///   弹簧位移 + jelly 拉伸），与 FlClash 默认模式同观感。
+/// - Miuix 使用原生悬浮导航栏，默认 UI 使用自绘实色导航栏。
 /// - dock 显隐由 [visible] 控制（false 时无 dock，body 占满、净空 0）。
 class FloatingDock extends StatelessWidget {
   const FloatingDock({
@@ -147,7 +140,7 @@ class FloatingDock extends StatelessWidget {
         children: [
           Positioned.fill(child: RepaintBoundary(child: body)),
           // 保持 dock 挂载（Offstage + TickerMode），避免每次推入/返回二级页或
-          // 键盘弹起收起时销毁并重建 GlassTabBar.bottom（premium LiquidGlassLayer），
+          // 键盘弹起收起时保持 dock 挂载，避免键盘切换触发完整重建。
           // 消除首帧/返回帧的同步 toImageSync 几何烘焙卡顿；隐藏时零绘制、零命中、零 ticker。
           Positioned(
             left: 0,
@@ -189,9 +182,7 @@ class FloatingDock extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: AppStyle.isMiuix(context)
                   ? _miuixBar(context)
-                  : AppStyle.isClassic(context)
-                  ? AppDockBar(items: items, index: index, onTap: onTap)
-                  : _glassBar(context, t),
+                  : AppDockBar(items: items, index: index, onTap: onTap),
             ),
           ),
         ],
@@ -199,68 +190,39 @@ class FloatingDock extends StatelessWidget {
     );
   }
 
-  /// HyperOS 体系：flutter_miuix 原版悬浮胶囊导航栏（MiuixGlassNavigationBar），
-  /// 保留跨目的地拖动、弹性滑块指示器、超椭圆高光描边与悬浮阴影。
+  /// HyperOS 体系：flutter_miuix 原版悬浮导航栏。
   Widget _miuixBar(BuildContext context) {
     final mc = MiuixTheme.of(context).colors;
     return Material(
       type: MaterialType.transparency,
-      child: MiuixGlassNavigationBar(
-        selectedIndex: index,
-        height: kDockBarHeight,
-        selectedColor: mc.primary,
-        unselectedColor: mc.onSurfaceVariantSummary,
-        onSelect: (i) {
-          HapticFeedback.selectionClick();
-          onTap(i);
-        },
-        items: [
-          for (final item in items)
-            MiuixGlassNavigationItem(
-              icon: item.badge > 0
-                  ? MiuixBadgedBox(
-                      badge: MiuixBadge(
-                        child: MiuixText(
-                          item.badge > 99 ? '99+' : '${item.badge}',
-                        ),
+      child: MiuixFloatingNavigationBar(
+        color: mc.surfaceContainer,
+        colors: MiuixNavigationBarColors(
+          background: mc.surface,
+          floatingBackground: mc.surfaceContainer,
+          content: mc.onSurfaceContainer,
+          divider: mc.dividerLine,
+        ),
+        horizontalOutSidePadding: 0,
+        defaultWindowInsetsPadding: false,
+        shadowElevation: 0,
+        children: [
+          for (var i = 0; i < items.length; i++)
+            MiuixFloatingNavigationBarItem(
+              selected: i == index,
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                onTap(i);
+              },
+              icon: AppIcon(items[i].icon, size: _iconSize),
+              label: items[i].label,
+              badge: items[i].badge > 0
+                  ? MiuixBadge(
+                      child: MiuixText(
+                        items[i].badge > 99 ? '99+' : '${items[i].badge}',
                       ),
-                      child: Center(child: AppIcon(item.icon, size: _iconSize)),
                     )
-                  : Center(child: AppIcon(item.icon, size: _iconSize)),
-              label: item.label,
-              contentDescription: item.label,
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// 玻璃：iOS 27 校准磨砂折射 platter（[glassDockSettings] 防底卡文字穿叠）+
-  /// 原生流体透镜，padding 归零套 FlClash 同一几何。
-  Widget _glassBar(BuildContext context, AppTokens t) {
-    return Material(
-      type: MaterialType.transparency,
-      child: GlassTabBar.bottom(
-        selectedIndex: index,
-        onTabSelected: onTap,
-        settings: glassDockSettings(context),
-        horizontalPadding: 0,
-        verticalPadding: 0,
-        barHeight: kDockBarHeight,
-        iconSize: _iconSize,
-        labelFontSize: _labelSize,
-        selectedIconColor: t.primary,
-        selectedLabelColor: t.primary,
-        tabs: [
-          for (final item in items)
-            GlassTab(
-              icon: _DockIconWithBadge(
-                icon: item.icon,
-                size: _iconSize,
-                badge: item.badge,
-              ),
-              label: item.label,
-              semanticLabel: item.label,
+                  : null,
             ),
         ],
       ),
@@ -268,7 +230,7 @@ class FloatingDock extends StatelessWidget {
   }
 }
 
-/// 经典体系 dock bar（FlClash prism_ui `FloatingNavigationBar` 非玻璃路径移植）：
+/// 经典体系 dock bar（FlClash prism_ui `FloatingNavigationBar` 移植）：
 /// 实色悬浮 platter + **满格 lens**——lens 高为 bar 内高（62−8）、宽为单元格加
 /// 重叠量，覆盖图标与标签；选中项前景在 lens 扫过处逐段着 primary
 /// （上游 `_LensTint` 同效果，用 ClipRect 双份内容实现）。
@@ -339,7 +301,9 @@ class _AppDockBarState extends State<AppDockBar> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final t = context.tokens;
     // FlClash dockShadows：iOS 式软宽投影，暗色强度 ×3。
-    final strength = Theme.of(context).brightness == Brightness.dark ? 3.0 : 1.0;
+    final strength = Theme.of(context).brightness == Brightness.dark
+        ? 3.0
+        : 1.0;
     final labelStyle = TextStyle(
       fontSize: _labelSize,
       fontWeight: FontWeight.w600,
@@ -843,7 +807,6 @@ class _Spring extends ChangeNotifier implements ValueListenable<double> {
     super.dispose();
   }
 }
-
 
 /// Dock 图标 + V2 洋红计数角标（badge > 0 时贴右上角显示）。
 class _DockIconWithBadge extends StatelessWidget {

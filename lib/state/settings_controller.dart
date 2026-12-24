@@ -12,8 +12,8 @@ class SettingsController extends GetxController {
 
   /// 视觉体系（§7.7）。静态 Rx：App 根（WinSshApp）在 SettingsController
   /// 实例注入前即可 Obx 监听重建主题；load()/setVisualStyle 更新它。
-  /// 无存储键 → classic（默认）。
-  static final visualStyle = VisualStyle.classic.obs;
+  /// 无存储键 → miuix（默认）。
+  static final visualStyle = VisualStyle.miuix.obs;
 
   /// 全局终端配色（桌面端同键同语义：存方案 id 一个词，空串 = 默认档）。
   static const String kTerminalScheme = 'terminal.scheme';
@@ -51,9 +51,8 @@ class SettingsController extends GetxController {
       _ => ThemeMode.system,
     };
     visualStyle.value = switch (await _api.get(kVisualStyle)) {
-      'glass' => VisualStyle.glass,
       'miuix' => VisualStyle.miuix,
-      _ => VisualStyle.classic,
+      _ => VisualStyle.miuix,
     };
     terminalScheme.value = TerminalSchemes.decode(
       await _api.get(kTerminalScheme) ?? '',

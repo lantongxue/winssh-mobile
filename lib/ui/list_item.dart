@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/ListItem：liquid glass 分组行（GlassListTile），主文本 + 次文本 + 尾随件，
-/// selected / 触摸态（§7.5）。在实色分组面内共享父层，零额外着色器开销。
+/// ui/ListItem：分组行，主文本 + 次文本 + 尾随件，支持选中与触摸态。
 class AppListItem extends StatelessWidget {
   const AppListItem({
     super.key,
@@ -47,7 +45,10 @@ class AppListItem extends StatelessWidget {
               titleWidget ??
                   MiuixText(
                     title,
-                    fontSize: MiuixTheme.of(context).textStyles.headline1.fontSize,
+                    fontSize: MiuixTheme.of(context)
+                        .textStyles
+                        .headline1
+                        .fontSize,
                     fontWeight: FontWeight.w500,
                     color: selected ? mc.onTertiaryContainer : mc.onBackground,
                     maxLines: 1,
@@ -126,9 +127,9 @@ class AppListItem extends StatelessWidget {
         ),
       );
     }
-    // 行高/内边距完全交库默认（contentPadding 16×12，iOS grouped 行距）；
-    // 自定义横向内边距会削掉纵向 12pt，导致文本溢出分组卡面。
-    return GlassListTile(
+    // 经典 Material 作为未知视觉值的安全回退。
+    final t = context.tokens;
+    return ListTile(
       leading: leading,
       title: titleWidget ?? Text(title, overflow: TextOverflow.ellipsis),
       subtitle:
@@ -139,7 +140,16 @@ class AppListItem extends StatelessWidget {
       trailing: trailing,
       onTap: onTap,
       onLongPress: onLongPress,
-      isSelected: selected,
+      selected: selected,
+      selectedTileColor: t.accent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
     );
   }
 }

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'tokens.dart';
 
 /// ui/Field：label + 控件 + 说明 + error（§7.5），错误内联不用 Toast（§5.9）。
@@ -128,13 +126,10 @@ class _AppTextFieldState extends State<AppTextField> {
   @override
   Widget build(BuildContext context) {
     final secure = widget.secure && _obscured;
-    // V2 表单卡内嵌无框行输入：两体系一致，避免在玻璃体系的 88px 端口栏等紧凑行出现双层描边与裁剪。
+    // V2 表单卡内嵌无框行输入：两体系一致，避免在紧凑行等紧凑行出现双层描边与裁剪。
     if (widget.borderless) {
       return _borderlessInput(context, secure);
     }
-    final t = context.tokens;
-    final isSolidGlassField = !widget.dense ||
-        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
     return AppField(
       label: widget.label,
       required: widget.required,
@@ -144,48 +139,7 @@ class _AppTextFieldState extends State<AppTextField> {
           ? _miuixInput(context, secure)
           : AppStyle.isClassic(context)
           ? _classicInput(context, secure)
-          : GlassTextField(
-              controller: widget.controller,
-              placeholder: widget.hint,
-              obscureText: secure,
-              keyboardType: widget.keyboardType,
-              autofocus: widget.autofocus,
-              enabled: widget.enabled,
-              maxLines: widget.secure ? 1 : widget.maxLines,
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
-              // 紧凑搜索栏在页底上呈现通透玻璃井（visual-v2 .search-bar），
-              // 若位于实色卡内（AppSolidScope）自动随祖先退回 solid；常规表单框保持 solid 保障阅读。
-              // 页底静态背景无需 BackdropFilter 实时高斯模糊，归零 blur/frost 消除推页滑动帧掉帧。
-              surfaceStyle: widget.dense ? null : GlassSurfaceStyle.solid,
-              settings: isSolidGlassField
-                  ? null
-                  : glassStaticControlSettings(context),
-              height: widget.dense ? 38 : null,
-              padding: widget.dense
-                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
-                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              iconSpacing: widget.dense ? 8.0 : 10.0,
-              shape: const LiquidRoundedSuperellipse(borderRadius: 12),
-              textStyle: TextStyle(
-                fontFamily: widget.monospace ? 'JetBrains Mono' : null,
-                fontSize: widget.dense ? 13.5 : AppFontSize.body,
-                color: t.foreground,
-              ),
-              placeholderStyle: TextStyle(
-                fontSize: widget.dense ? 13.5 : AppFontSize.body,
-                color: t.mutedForeground,
-              ),
-              prefixIcon: widget.prefix,
-              suffixIcon: widget.secure
-                  ? AppIconButton(
-                      icon: secure ? AppIcons.eye : AppIcons.eyeOff,
-                      size: 36,
-                      iconSize: AppIconSize.sm,
-                      onPressed: () => setState(() => _obscured = !_obscured),
-                    )
-                  : widget.suffix,
-            ),
+          : _classicInput(context, secure),
     );
   }
 

@@ -3,19 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'field.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
 /// ui/Dialog：双体系对话框（§5.9）。
 /// - 经典：V2 .modal-alert 22pt 实色浮层（menuSurface + borderStrong + topGlow）。
-/// - 玻璃：自定义内容用 iOS 27 满磨砂折射液态玻璃托盘居中呈现（支持危险红边与红标题）；
-///   标准确认用 GlassDialog.show（原生 iOS 26/27 alert）。
 Future<T?> showAppDialog<T>(
   BuildContext context, {
   required String title,
@@ -31,7 +27,8 @@ Future<T?> showAppDialog<T>(
   // 32dp 超椭圆圆角、居中 title4 标题、windowDimming 遮罩与随键盘抬升。
   if (AppStyle.isMiuix(context)) {
     final brightness = Theme.of(context).brightness;
-    final mc = MiuixTheme.maybeOf(context)?.colors ??
+    final mc =
+        MiuixTheme.maybeOf(context)?.colors ??
         MiuixThemeData.of(brightness).colors;
     final duration = AppMotion.of(context, const Duration(milliseconds: 260));
     final dismissLabel =
@@ -202,10 +199,7 @@ Future<T?> showAppDialog<T>(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (icon != null) ...[
-            icon,
-            const SizedBox(height: 12),
-          ],
+          if (icon != null) ...[icon, const SizedBox(height: 12)],
           Text(
             title,
             style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
@@ -216,9 +210,8 @@ Future<T?> showAppDialog<T>(
           ),
           const SizedBox(height: AppSpacing.md),
           DefaultTextStyle(
-            style: Theme.of(dialogContext).textTheme.bodySmall!.copyWith(
-              color: t.foreground,
-            ),
+            style: Theme.of(dialogContext).textTheme.bodySmall!
+                .copyWith(color: t.foreground),
             child: content,
           ),
           if (actions.isNotEmpty) ...[
@@ -272,33 +265,20 @@ Future<T?> showAppDialog<T>(
           ),
         );
       }
-      // 玻璃体系：Dialog 外壳透明（保留语义/测试锚点），内层为满磨砂 iOS 27 液态玻璃托盘。
-      const radius = 28.0;
-      Widget platter = GlassContainer(
-        useOwnLayer: true,
-        quality: GlassQuality.premium,
-        settings: glassOverlaySettings(dialogContext),
-        shape: const LiquidRoundedSuperellipse(borderRadius: radius),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: column,
-      );
-      if (borderColor != null) {
-        platter = DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: borderColor, width: 1.2),
-          ),
-          child: platter,
-        );
-      }
       return Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: t.menuSurface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: borderColor ?? t.borderStrong),
+        ),
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
-          child: RepaintBoundary(child: platter),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: column,
+          ),
         ),
       );
     },
@@ -307,7 +287,6 @@ Future<T?> showAppDialog<T>(
 
 /// 确认对话框：删除 / 密钥变更 / 断开传输等（§5.9）。返回是否确认。
 /// - 经典：V2 .modal-alert 居中卡 + 等宽双按钮。
-/// - 玻璃：原生 GlassDialog.show（iOS 26/27 alert platter）。
 Future<bool> showAppConfirm(
   BuildContext context, {
   required String title,
@@ -317,7 +296,8 @@ Future<bool> showAppConfirm(
   bool destructive = false,
 }) async {
   if (AppStyle.isMiuix(context)) {
-    final theme = MiuixTheme.maybeOf(context) ??
+    final theme =
+        MiuixTheme.maybeOf(context) ??
         MiuixThemeData.of(Theme.of(context).brightness);
     final result = await showAppDialog<bool>(
       context,
@@ -346,8 +326,7 @@ Future<bool> showAppConfirm(
               ? AppButtonVariant.danger
               : AppButtonVariant.primary,
           expanded: true,
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).pop(true),
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
         ),
       ],
     );
@@ -382,29 +361,40 @@ Future<bool> showAppConfirm(
               : AppButtonVariant.primary,
           size: AppButtonSize.sm,
           expanded: true,
-          onPressed: () =>
-              Navigator.of(context, rootNavigator: true).pop(true),
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
         ),
       ],
     );
     return result ?? false;
   }
-  final result = await GlassDialog.show<bool>(
-    context: context,
+  final t = context.tokens;
+  final result = await showAppDialog<bool>(
+    context,
     title: title,
-    message: message,
-    settings: glassOverlaySettings(context),
+    titleColor: destructive ? t.destructive : null,
+    borderColor: destructive ? t.destructive.withValues(alpha: 0.45) : null,
     barrierDismissible: !destructive,
+    equalWidthActions: true,
+    content: Text(
+      message,
+      style: TextStyle(color: t.mutedForeground, height: 1.5, fontSize: 13.5),
+    ),
     actions: [
-      GlassDialogAction(
+      AppButton(
         label: cancelLabel ?? 'common.cancel'.tr,
-        onPressed: () => Navigator.of(context).pop(false),
+        variant: AppButtonVariant.secondary,
+        size: AppButtonSize.sm,
+        expanded: true,
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
       ),
-      GlassDialogAction(
+      AppButton(
         label: confirmLabel,
-        isPrimary: !destructive,
-        isDestructive: destructive,
-        onPressed: () => Navigator.of(context).pop(true),
+        variant: destructive
+            ? AppButtonVariant.danger
+            : AppButtonVariant.primary,
+        size: AppButtonSize.sm,
+        expanded: true,
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
       ),
     ],
   );

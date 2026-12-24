@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:xterm/xterm.dart' hide TerminalController;
 
@@ -190,8 +189,8 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         SessionState.failed => t.destructive,
       };
       final sftpAccent = lightSurface
-          ? AppTokens.light.primary
-          : AppTokens.dark.sky;
+          ? AppTokens.classicLight.primary
+          : AppTokens.classicDark.sky;
       return AppHeader(
         title: c.entry.host.displayName,
         subtitle:
@@ -204,9 +203,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         actions: [
           if (isReady)
             Padding(
-              padding: EdgeInsets.only(
-                right: AppStyle.isGlass(context) ? 0 : 4,
-              ),
+              padding: EdgeInsets.only(right: 4),
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
@@ -301,7 +298,11 @@ class _DisconnectBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AppIcon(AppIcons.wifiOff, size: AppIconSize.sm, color: t.destructive),
+            AppIcon(
+              AppIcons.wifiOff,
+              size: AppIconSize.sm,
+              color: t.destructive,
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
@@ -550,9 +551,8 @@ class _AuthCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'session.authRequired'.tr,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: t.mutedForeground,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: t.mutedForeground),
                   ),
                 ],
               ),
@@ -626,15 +626,11 @@ class _AuthCard extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.xl),
             child: cardContent,
           )
-        : RepaintBoundary(
-            child: GlassContainer(
-              useOwnLayer: true,
-              quality: GlassQuality.premium,
-              settings: glassOverlaySettings(context),
-              shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: cardContent,
-            ),
+        : AppSurface(
+            radius: 22,
+            color: t.menuSurface,
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: cardContent,
           );
     return Container(
       color: t.scrim,

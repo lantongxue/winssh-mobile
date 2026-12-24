@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../domain/enums.dart';
 import '../../engine/api.dart';
@@ -31,7 +30,7 @@ import 's3_controller.dart';
 
 export 's3_controller.dart';
 
-/// S3 对象浏览器（手机单栏 + 平板宽栏自适应，深/浅 × 经典/玻璃同源）。
+/// S3 对象浏览器（手机单栏 + 平板宽栏自适应，默认 Material / MIUIX 同源）。
 ///
 /// 沿用 SFTP 触控骨架（面包屑、内联 `..` 返回、多选批量浮条、悬浮新建/上传胶囊），
 /// 针对 S3 去 POSIX 化：无权限位标签、支持根模式全桶只读浏览、当前前缀实时过滤、
@@ -109,7 +108,9 @@ class S3Page extends StatefulWidget {
     }
     final name = entry.name.toLowerCase();
     final dot = name.lastIndexOf('.');
-    final ext = dot >= 0 && dot < name.length - 1 ? name.substring(dot + 1) : '';
+    final ext = dot >= 0 && dot < name.length - 1
+        ? name.substring(dot + 1)
+        : '';
     if (name.startsWith('.env') || _codeExts.contains(ext)) {
       return (AppIcons.fileText, t.teal, t.tealSoft);
     }
@@ -401,10 +402,7 @@ class _S3PageState extends State<S3Page> {
           showBack: true,
           centerTitle: true,
           bordered: true,
-          body: AppEmpty(
-            icon: AppIcons.hardDrive,
-            title: 's3.notFound'.tr,
-          ),
+          body: AppEmpty(icon: AppIcons.hardDrive, title: 's3.notFound'.tr),
         );
       }
 
@@ -549,8 +547,7 @@ class _S3PageState extends State<S3Page> {
                             }
                           },
                         ),
-                      if (!isWide && !AppStyle.isGlass(context))
-                        const SizedBox(width: 4),
+                      if (!isWide) const SizedBox(width: 4),
                       Obx(() {
                         final count = transfers.activeCount;
                         return Center(
@@ -606,7 +603,7 @@ class _S3PageState extends State<S3Page> {
                           ),
                         );
                       }),
-                      if (!AppStyle.isGlass(context)) const SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Builder(
                         builder: (menuContext) => AppIconButton(
                           icon: AppIcons.ellipsisVertical,
@@ -625,10 +622,7 @@ class _S3PageState extends State<S3Page> {
                     children: [
                       IgnorePointer(
                         ignoring: selecting,
-                        child: _S3BreadcrumbBar(
-                          controller: c,
-                          isWide: isWide,
-                        ),
+                        child: _S3BreadcrumbBar(controller: c, isWide: isWide),
                       ),
                       if (!isWide && searchOpen && !selecting)
                         _S3InlineFilterBar(controller: c),
@@ -872,9 +866,7 @@ class _S3CrumbPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(7),
-          border: amber && active
-              ? Border.all(color: t.warningRing)
-              : null,
+          border: amber && active ? Border.all(color: t.warningRing) : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -922,11 +914,7 @@ class _S3InlineFilterBar extends StatelessWidget {
                   controller: c.filterCtrl,
                   hint: 's3.filterHint'.tr,
                   dense: true,
-                  prefix: AppIcon(
-                    AppIcons.search,
-                    size: 14,
-                    color: t.primary,
-                  ),
+                  prefix: AppIcon(AppIcons.search, size: 14, color: t.primary),
                   suffix: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1025,7 +1013,9 @@ class _S3DirectoryBody extends StatelessWidget {
 
       final String metaSummary;
       if (isRootList) {
-        metaSummary = 's3.bucketsCount'.trParams({'n': '${visibleList.length}'});
+        metaSummary = 's3.bucketsCount'.trParams({
+          'n': '${visibleList.length}',
+        });
       } else {
         final dirs = c.visibleDirCount;
         final bytes = c.visibleTotalBytes;
@@ -1162,10 +1152,7 @@ class _S3DirectoryBody extends StatelessWidget {
                         ),
                       ),
                       child: hasCorners
-                          ? ClipRRect(
-                              borderRadius: borderRadius!,
-                              child: inner,
-                            )
+                          ? ClipRRect(borderRadius: borderRadius!, child: inner)
                           : inner,
                     ),
                   );
@@ -1421,10 +1408,7 @@ class _S3EntryRow extends StatelessWidget {
 
 /// 对象详情 + SigV4 预签名临时外链分享弹层（视觉稿 S4）。
 class _S3ObjectDetailSheet extends StatefulWidget {
-  const _S3ObjectDetailSheet({
-    required this.controller,
-    required this.entry,
-  });
+  const _S3ObjectDetailSheet({required this.controller, required this.entry});
 
   final S3Controller controller;
   final S3Entry entry;
@@ -1526,16 +1510,8 @@ class _S3ObjectDetailSheetState extends State<_S3ObjectDetailSheet> {
     final modified = _detail?.modified ?? e.modified;
 
     final rows = <Widget>[
-      _DetailRow(
-        label: 's3.objectKey'.tr,
-        value: e.key,
-        copyable: true,
-      ),
-      _DetailRow(
-        label: 'S3 URI',
-        value: e.s3Uri,
-        copyable: true,
-      ),
+      _DetailRow(label: 's3.objectKey'.tr, value: e.key, copyable: true),
+      _DetailRow(label: 'S3 URI', value: e.s3Uri, copyable: true),
       _DetailRow(
         label: 'sftp.size'.tr,
         value: '${Fmt.bytes(size)} ($size B)',
@@ -1547,11 +1523,7 @@ class _S3ObjectDetailSheetState extends State<_S3ObjectDetailSheet> {
         monospace: true,
       ),
       if (etag != null && etag.isNotEmpty)
-        _DetailRow(
-          label: 'ETag',
-          value: etag,
-          copyable: true,
-        ),
+        _DetailRow(label: 'ETag', value: etag, copyable: true),
       if (modified != null)
         _DetailRow(
           label: 'sftp.modified'.tr,
@@ -1600,7 +1572,9 @@ class _S3ObjectDetailSheetState extends State<_S3ObjectDetailSheet> {
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: t.warning.withValues(alpha: t.isDark ? 0.10 : 0.06),
+                      color: t.warning.withValues(
+                        alpha: t.isDark ? 0.10 : 0.06,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: t.warningRing),
                     ),
@@ -1994,33 +1968,23 @@ class _S3Fab extends StatelessWidget {
         ),
       );
     }
-    return RepaintBoundary(
-      child: GlassButton.custom(
-        onTap: onPressed,
-        label: 'sftp.fabLabel'.tr,
-        style: GlassButtonStyle.prominent,
-        tintColor: t.primary,
-        useOwnLayer: true,
-        quality: GlassQuality.premium,
-        shape: const LiquidRoundedSuperellipse(borderRadius: 24),
-        height: 48,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppIcon(AppIcons.plus, size: 18, color: Colors.white),
-              const SizedBox(width: 7),
-              Text(
-                'sftp.fabLabel'.tr,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: t.primaryButtonShadow,
+      ),
+      child: FloatingActionButton.extended(
+        backgroundColor: t.primarySolid,
+        foregroundColor: t.primaryForeground,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        onPressed: onPressed,
+        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        label: Text(
+          'sftp.fabLabel'.tr,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -2108,14 +2072,27 @@ class _S3BatchBar extends StatelessWidget {
           ),
         );
       }
-      return RepaintBoundary(
-        child: GlassContainer(
-          useOwnLayer: true,
-          quality: GlassQuality.premium,
-          settings: glassOverlaySettings(context),
-          shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+      return Container(
+        height: 58,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: t.menuSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.borderStrong),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
           child: row,
         ),
       );

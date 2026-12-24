@@ -126,7 +126,7 @@ class _HostsPageState extends State<HostsPage> {
                 tooltip: 'edit.newGroup'.tr,
                 onPressed: () => showCreateGroupDialog(context),
               ),
-              if (!AppStyle.isGlass(context)) const SizedBox(width: 6),
+              const SizedBox(width: 6),
             ],
           );
         }),

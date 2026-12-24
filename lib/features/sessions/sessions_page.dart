@@ -15,7 +15,6 @@ import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
-import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/tokens.dart';
 
@@ -111,7 +110,7 @@ class SessionsPage extends StatelessWidget {
             ),
           );
         }),
-        if (!AppStyle.isGlass(context)) const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.xs),
       ],
       body: Obx(() {
         if (sessions.entries.isEmpty) {

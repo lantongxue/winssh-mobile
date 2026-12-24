@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../engine/api.dart';
 import '../../state/hosts_controller.dart';
@@ -16,14 +15,7 @@ import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/tokens.dart';
 
-/// 分组选择底部弹层（遵循 Apple iOS 26/27 Liquid Glass 与 V2 Classic 双体系规范）：
-/// - 液态玻璃体系：外层为磨砂折射 [GlassModalSheet]，内层为无描边实色超椭圆分组卡
-///   （[GlassContainer.card] + [GlassSurfaceStyle.solid]，22pt 连续圆角与 38pt 弹层顶底角同心）
-///   + 原生 [GlassListTile]（系统 label 文本 + 次级主机数 + 系统蓝对勾）+ [GlassDivider]；
-///   底部「新建分组」采用原生 44pt 药丸胶囊 [AppButton]（`GlassButton` solid 柔和中性洗色），
-///   杜绝彩色硬描边与玻璃叠玻璃。
-/// - 经典体系：V2 实色分组卡（`t.card` + `t.cardBorder` + `t.dividerHairline`）+ M3 `ListTile`
-///   + V2 按钮，同一布局与交互路径。
+/// 分组选择底部弹层，复用默认 Material 与 MIUIX 两套控件。
 Future<int?> showGroupPickerSheet(
   BuildContext context, {
   required int? selectedGroupId,
@@ -136,9 +128,10 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
     final style = AppStyle.of(context);
     final isClassic = style == VisualStyle.classic;
     final isMiuix = style == VisualStyle.miuix;
-    final isGlass = style == VisualStyle.glass;
-    final listMaxHeight =
-        (MediaQuery.sizeOf(context).height * 0.44).clamp(160.0, 360.0);
+    final listMaxHeight = (MediaQuery.sizeOf(context).height * 0.44).clamp(
+      160.0,
+      360.0,
+    );
 
     return Obx(() {
       final allGroups = hosts.groups.toList(growable: false);
@@ -151,12 +144,15 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
       final normalizedQuery = _query.trim().toLowerCase();
       final filtered = normalizedQuery.isEmpty
           ? allGroups
-          : allGroups.where((g) {
-              final label = g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name;
-              return label.toLowerCase().contains(normalizedQuery);
-            }).toList(growable: false);
+          : allGroups
+                .where((g) {
+                  final label = g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name;
+                  return label.toLowerCase().contains(normalizedQuery);
+                })
+                .toList(growable: false);
 
-      final canQuickCreateFromSearch = widget.allowCreate &&
+      final canQuickCreateFromSearch =
+          widget.allowCreate &&
           filtered.isEmpty &&
           _query.trim().isNotEmpty &&
           _validateGroupName(_query.trim(), allGroups) == null;
@@ -168,7 +164,6 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
               controller: _createCtrl,
               error: _createError,
               creating: _creating,
-              isClassic: isClassic,
               onChanged: () {
                 if (_createError != null) {
                   setState(() => _createError = null);
@@ -177,8 +172,6 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
               onCancel: _cancelComposer,
               onSubmit: () => _createAndSelect(_createCtrl.text),
             )
-          // 液态玻璃下包一层 AppSolidScope：弹层内动作走 iOS 26/27 原生中性填充胶囊
-          // （tertiarySystemFill + 100 胶囊半径），避免玻璃叠玻璃与彩色硬描边。
           : AppSolidScope(
               child: AppButton(
                 label: 'edit.newGroup'.tr,
@@ -238,7 +231,6 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
                       onQuickCreate: () => _createAndSelect(_query.trim()),
                     )
                   : _GroupedListSurface(
-                      isClassic: isClassic,
                       child: ListView.separated(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
@@ -248,18 +240,17 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
                                 padding: EdgeInsets.only(left: 56, right: 16),
                                 child: MiuixHorizontalDivider(),
                               )
-                            : isClassic
-                            ? Divider(
+                            : Divider(
                                 height: 1,
                                 indent: 52,
                                 endIndent: AppSpacing.lg,
                                 color: t.dividerHairline,
-                              )
-                            : const GlassDivider(indent: 56, endIndent: 16),
+                              ),
                         itemBuilder: (context, index) {
                           final g = filtered[index];
-                          final name =
-                              g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name;
+                          final name = g.name.isEmpty
+                              ? 'hosts.ungrouped'.tr
+                              : g.name;
                           final count = counts[g.id] ?? 0;
                           final subtitle = count == 0
                               ? 'group.empty'.tr
@@ -279,17 +270,12 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
           ),
           if (showBottomCreateSection) ...[
             const SizedBox(height: 12),
-            if (!isGlass)
-              AnimatedSize(
-                duration: AppMotion.of(context, AppMotion.normal),
-                curve: AppMotion.curve,
-                alignment: Alignment.topCenter,
-                child: createSection,
-              )
-            else
-              // GlassModalSheet(detents: {fitted}) 自带内容高度弹簧追踪；直接切换避免与
-              // AnimatedSize 逐帧双重动画叠加。
-              createSection,
+            AnimatedSize(
+              duration: AppMotion.of(context, AppMotion.normal),
+              curve: AppMotion.curve,
+              alignment: Alignment.topCenter,
+              child: createSection,
+            ),
           ],
         ],
       );
@@ -297,32 +283,16 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
   }
 }
 
-/// 弹层内分组列表容器：
-/// - 液态玻璃：原生 [GlassContainer.card]（`solid` 实色面：浅色纯白 / 深色抬升 `#2C2C2E`，
-///   无描边、22pt 连续超椭圆与 38pt 弹层顶底圆角同心，并自动向子行发布 solid 作用域）。
-/// - 经典：V2 16pt 实色卡（`t.card` + 1px `t.cardBorder` + `t.topGlow`）。
+/// 弹层内分组列表容器。
 class _GroupedListSurface extends StatelessWidget {
-  const _GroupedListSurface({
-    required this.isClassic,
-    required this.child,
-  });
+  const _GroupedListSurface({required this.child});
 
-  final bool isClassic;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (AppStyle.isMiuix(context)) {
       return MiuixCard(child: child);
-    }
-    if (!isClassic) {
-      return GlassContainer.card(
-        surfaceStyle: GlassSurfaceStyle.solid,
-        shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      );
     }
     final t = context.tokens;
     return Material(
@@ -343,10 +313,7 @@ class _GroupedListSurface extends StatelessWidget {
   }
 }
 
-/// 单条分组行：
-/// - 液态玻璃：原生 [GlassListTile]（库默认系统 label / secondaryLabel / 触摸高亮），
-///   仅前导珊瑚色文件夹图标与尾随系统蓝对勾，零自定义边框与色块覆盖。
-/// - 经典：[AppListItem]（M3 `ListTile` + 轻柔 `t.accent` 选中底 + 系统蓝对勾）。
+/// 单条分组行。
 class _GroupRow extends StatelessWidget {
   const _GroupRow({
     required this.name,
@@ -374,16 +341,6 @@ class _GroupRow extends StatelessWidget {
         ? AppIcon(AppIcons.check, size: 17, color: t.primary)
         : null;
 
-    if (AppStyle.isGlass(context)) {
-      return GlassListTile(
-        leading: leading,
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: trailing,
-        isSelected: selected,
-        onTap: onTap,
-      );
-    }
     return AppListItem(
       leading: leading,
       title: name,
@@ -395,16 +352,12 @@ class _GroupRow extends StatelessWidget {
   }
 }
 
-/// 弹层内联新建分组卡片：
-/// - 液态玻璃：原生无描边 [GlassContainer.card]（`solid` 22pt 超椭圆）+ 原生凹陷 `GlassTextField`
-///   + 原生中性/主色药丸胶囊 `AppButton`。
-/// - 经典：V2 实色卡片 + 凹陷输入框 + 经典按钮。
+/// 弹层内联新建分组卡片。
 class _InlineGroupComposer extends StatelessWidget {
   const _InlineGroupComposer({
     required this.controller,
     required this.error,
     required this.creating,
-    required this.isClassic,
     required this.onChanged,
     required this.onCancel,
     required this.onSubmit,
@@ -413,7 +366,6 @@ class _InlineGroupComposer extends StatelessWidget {
   final TextEditingController controller;
   final String? error;
   final bool creating;
-  final bool isClassic;
   final VoidCallback onChanged;
   final VoidCallback onCancel;
   final VoidCallback onSubmit;
@@ -471,18 +423,7 @@ class _InlineGroupComposer extends StatelessWidget {
     );
 
     if (AppStyle.isMiuix(context)) {
-      return MiuixCard(
-        insideMargin: const EdgeInsets.all(14),
-        child: form,
-      );
-    }
-    if (!isClassic) {
-      return GlassContainer.card(
-        surfaceStyle: GlassSurfaceStyle.solid,
-        shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-        padding: const EdgeInsets.all(14),
-        child: form,
-      );
+      return MiuixCard(insideMargin: const EdgeInsets.all(14), child: form);
     }
     return Container(
       padding: const EdgeInsets.all(14),

@@ -14,7 +14,6 @@ import '../../ui/icon_button.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/sheet.dart';
-import '../../ui/style.dart';
 import '../../ui/surface.dart';
 import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
@@ -111,7 +110,11 @@ class EasyTierConsolePage extends StatelessWidget {
     );
   }
 
-  Widget _card(BuildContext context, Widget child, {EdgeInsetsGeometry? padding}) {
+  Widget _card(
+    BuildContext context,
+    Widget child, {
+    EdgeInsetsGeometry? padding,
+  }) {
     final t = context.tokens;
     final card = AppSolidScope(
       child: Material(
@@ -126,7 +129,9 @@ class EasyTierConsolePage extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: t.topGlow)),
           ),
-          child: padding == null ? child : Padding(padding: padding, child: child),
+          child: padding == null
+              ? child
+              : Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -178,7 +183,10 @@ class EasyTierConsolePage extends StatelessWidget {
         EasyTierRuntimeState.running => (t.teal, 'easytier.statusRunning'.tr),
         EasyTierRuntimeState.starting => (t.warning, 'easytier.starting'.tr),
         EasyTierRuntimeState.stopping => (t.warning, 'easytier.stopping'.tr),
-        EasyTierRuntimeState.error => (t.destructive, 'easytier.statusError'.tr),
+        EasyTierRuntimeState.error => (
+          t.destructive,
+          'easytier.statusError'.tr,
+        ),
         EasyTierRuntimeState.stopped => (
           t.mutedForeground,
           'easytier.statusStopped'.tr,
@@ -206,9 +214,7 @@ class EasyTierConsolePage extends StatelessWidget {
             ),
           if (running) const SizedBox(width: 6),
           Padding(
-            padding: EdgeInsets.only(
-              right: AppStyle.isGlass(context) ? 0 : AppSpacing.xs,
-            ),
+            padding: EdgeInsets.only(right: AppSpacing.xs),
             child: AppIconButton(
               icon: AppIcons.pencil,
               subtle: true,
@@ -648,10 +654,7 @@ class _MetricCell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: t.mutedForeground),
-        ),
+        Text(label, style: TextStyle(fontSize: 11, color: t.mutedForeground)),
         const SizedBox(height: 2),
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -823,7 +826,11 @@ class _PeerTile extends StatelessWidget {
               runSpacing: 4,
               children: [
                 for (final cidr in peer.proxyCidrs)
-                  AppBadge(label: cidr, tone: AppBadgeTone.sky, monospace: true),
+                  AppBadge(
+                    label: cidr,
+                    tone: AppBadgeTone.sky,
+                    monospace: true,
+                  ),
               ],
             ),
           ],

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'button.dart';
 import 'icon.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/Spinner：liquid glass loading 指示（GlassProgressIndicator.circular）。
+/// ui/Spinner：统一加载指示器。
 class AppSpinner extends StatelessWidget {
   const AppSpinner({super.key, this.size = 20, this.color});
 
@@ -34,10 +33,13 @@ class AppSpinner extends StatelessWidget {
         ),
       );
     }
-    return GlassProgressIndicator.circular(
-      size: size,
-      strokeWidth: 2,
-      color: color,
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: color ?? Theme.of(context).colorScheme.primary,
+      ),
     );
   }
 }
@@ -151,7 +153,7 @@ class _AppSkeletonState extends State<AppSkeleton>
   }
 }
 
-/// ui/Progress：双体系传输进度条（Classic V2 渐变胶囊轨道 / Glass 线性进度）。
+/// ui/Progress：双体系传输进度条（Classic V2 渐变胶囊轨道 / Miuix 线性进度）。
 class AppProgress extends StatelessWidget {
   const AppProgress({
     super.key,
@@ -222,7 +224,12 @@ class AppProgress extends StatelessWidget {
     }
     return SizedBox(
       height: height,
-      child: GlassProgressIndicator.linear(value: value, color: color),
+      child: LinearProgressIndicator(
+        value: value,
+        color: color ?? Theme.of(context).colorScheme.primary,
+        minHeight: height,
+        borderRadius: BorderRadius.circular(AppRadius.full),
+      ),
     );
   }
 }

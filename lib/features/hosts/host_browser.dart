@@ -145,9 +145,7 @@ class _EmptyHostsOnboarding extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: t.card,
                   borderRadius: BorderRadius.circular(22),
-                  border: (t.isGlass || t.isMiuix)
-                      ? null
-                      : Border.all(color: t.cardBorder),
+                  border: t.isMiuix ? null : Border.all(color: t.cardBorder),
                   boxShadow: [
                     BoxShadow(
                       color: t.primary.withValues(
@@ -433,7 +431,7 @@ class _LiveMiniCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final shell = Get.find<ShellController>();
-    final radius = t.isGlass ? 18.0 : 14.0;
+    final radius = t.isMiuix ? 18.0 : 14.0;
     final elapsedMins = DateTime.now().difference(entry.createdAt).inMinutes;
     final statusBadge = elapsedMins < 1
         ? 'session.stateReady'.tr
@@ -448,8 +446,8 @@ class _LiveMiniCard extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
             decoration: BoxDecoration(
-              color: (t.isGlass || t.isMiuix) ? t.card : null,
-              gradient: (t.isGlass || t.isMiuix)
+              color: t.isMiuix ? t.card : null,
+              gradient: t.isMiuix
                   ? null
                   : LinearGradient(
                       begin: Alignment.topLeft,
@@ -718,7 +716,7 @@ class _RackGroupSectionState extends State<_RackGroupSection>
 }
 
 /// 机架分组卡片行外壳：延续机架顶栏的左右描边与底色，末行闭合底部圆角；
-/// 液态玻璃模式无硬描边，仅保留内部分隔细线与同心 22pt 超椭圆。
+/// MIUIX 模式使用无硬描边卡片，并保留内部分隔细线。
 class _RackRowShell extends StatelessWidget {
   const _RackRowShell({
     super.key,
@@ -2818,9 +2816,7 @@ class _BrowserSkeleton extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.card,
           borderRadius: BorderRadius.circular(t.hostCardRadius),
-          border: (t.isGlass || t.isMiuix)
-              ? null
-              : Border.all(color: t.cardBorder),
+          border: t.isMiuix ? null : Border.all(color: t.cardBorder),
         ),
       ),
     );

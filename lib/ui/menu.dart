@@ -5,12 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'theme.dart';
 import 'tokens.dart';
 
@@ -56,8 +54,8 @@ const double _kScreenMargin = 16;
 ///
 /// - 经典：自绘实色浮层（menuSurface + borderStrong + 语义图标 + 分组细线），
 ///   长按传入 [liftPreview] 时目标卡片原地抬升（primaryRing + liftShadow）、页面压暗；
-///   支持从条目起拖 glide 滑选（与玻璃体系同源手势）。
-/// - 玻璃：showGlassContextMenu 库默认折射 platter + 行抬升 morph，同一 scrim / 锚定宽度。
+///   支持从条目起拖 glide 滑选（两套 UI 同源手势）。
+/// - 两套 UI 均使用实色浮层和同一 scrim / 锚定宽度。
 ///
 /// [anchorRect] 缺省取 [context] 的渲染盒（工具栏 ⋯ 按钮 / 列表行）。
 Future<void> showAppMenu(
@@ -72,14 +70,14 @@ Future<void> showAppMenu(
   if (box == null || !box.hasSize) return;
   final targetRect = anchorRect ?? (box.localToGlobal(Offset.zero) & box.size);
   final t = context.tokens;
-  // 玻璃库 glide 与条目 tap 双通道可能同帧触发：动作只执行一次。
+  // 菜单 glide 与条目 tap 双通道可能同帧触发：动作只执行一次。
   var fired = false;
   VoidCallback? guard(VoidCallback? fn) {
     if (fn == null) return null;
     return () {
       if (fired) return;
       fired = true;
-      // 玻璃库 glide 通道在 pointer-up 时会再 pop 一次顶层路由：
+      // 菜单 glide 通道在 pointer-up 时会再 pop 一次顶层路由：
       // 动作延到微任务执行，避免刚_push 的对话框/页面被那次 pop 带走。
       Future.microtask(fn);
     };
@@ -115,40 +113,6 @@ Future<void> showAppMenu(
     );
     return;
   }
-  await showGlassContextMenu<void>(
-    context: context,
-    targetRect: targetRect,
-    menuWidth: _kMenuWidth,
-    settings: glassOverlaySettings(context),
-    barrierColor: t.scrim,
-    previewChild: liftPreview,
-    rowCorners: liftCorners,
-    backgroundColor: liftPreview == null ? null : t.card,
-    originSlotColor: liftPreview == null ? null : t.background,
-    actions: [
-      for (final e in entries) ...[
-        if (e.separatorBefore) const GlassMenuDivider(),
-        GlassContextMenuAction(
-          icon: e.icon == null
-              ? null
-              : AppIcon(
-                  e.icon!,
-                  size: 18,
-                  color: e.danger
-                      ? t.destructive
-                      : (e.iconColor ?? t.mutedForeground),
-                ),
-          isDestructive: e.danger,
-          isSelected: e.checked,
-          trailing: e.checked
-              ? AppIcon(AppIcons.check, size: 16, color: t.primary)
-              : null,
-          onPressed: guard(e.onTap),
-          child: Text(e.label),
-        ),
-      ],
-    ],
-  );
 }
 
 /// 经典体系自绘菜单路由：scrim + 抬升卡片 + 锚定浮层同页合成，
@@ -262,7 +226,7 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
     _route.guard(e.onTap)?.call();
   }
 
-  /// 从菜单条目起拖滑过条目 glide 选中（与玻璃库同一手势语义；
+  /// 从菜单条目起拖滑过条目 glide 选中（与菜单交互同一手势语义；
   /// Navigator.push 会取消长按原指针，故按住原指针的滑动不跨路由存活）。
   /// 普通点按由条目 / scrim 自己的 GestureDetector 处理，_popped 防重入。
   void _handlePointer(PointerEvent event) {
@@ -314,11 +278,12 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
     final spaceAbove = target.top - topSafe;
     final below =
         spaceBelow >= panel.height + _kAnchorGap || spaceBelow >= spaceAbove;
-    final top = (below
-            ? target.bottom + _kAnchorGap
-            : target.top - _kAnchorGap - panel.height)
-        .clamp(topSafe, math.max(topSafe, bottomSafe - panel.height))
-        .toDouble();
+    final top =
+        (below
+                ? target.bottom + _kAnchorGap
+                : target.top - _kAnchorGap - panel.height)
+            .clamp(topSafe, math.max(topSafe, bottomSafe - panel.height))
+            .toDouble();
     final left = target.left
         .clamp(
           _kScreenMargin,
@@ -336,8 +301,8 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
     final panelSize = _measured ?? Size(_kMenuWidth, _estimatedHeight);
     final rect = _place(screen, padding, panelSize);
     final below = rect.top >= _route.targetRect.bottom;
-    final maxHeight = screen.height - padding.top - padding.bottom -
-        _kScreenMargin * 2;
+    final maxHeight =
+        screen.height - padding.top - padding.bottom - _kScreenMargin * 2;
 
     return AnimatedBuilder(
       animation: widget.animation,
@@ -685,9 +650,7 @@ class _MiuixMenuItem extends StatelessWidget {
     final iconTint = e.danger
         ? mc.error
         : (e.checked ? mc.primary : (e.iconColor ?? mc.onSurfaceContainer));
-    final topPad = isFirst
-        ? 16.0
-        : MiuixDropdownDefaults.middleVerticalPadding;
+    final topPad = isFirst ? 16.0 : MiuixDropdownDefaults.middleVerticalPadding;
     final bottomPad = isLast
         ? 16.0
         : MiuixDropdownDefaults.middleVerticalPadding;

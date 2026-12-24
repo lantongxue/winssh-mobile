@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'tokens.dart';
 
-/// ui/IconButton：双体系图标按钮（Classic M3/V2 subtle/primary/tinted 胶囊 /
-/// Glass GlassIconButton）。
+/// ui/IconButton：双体系图标按钮（Classic M3/V2 与 HyperOS 原生控件）。
 /// - [subtle]：V2 页头 34×34 10pt 圆角轻底描边动作钮（新建分组 / 传输队列等）。
-/// - [primary]：V2 主色调强调动作钮（页头 / 侧栏 `+` 新建主机，玻璃态走 prominent）。
+/// - [primary]：V2 主色调强调动作钮（页头 / 侧栏 `+` 新建主机，默认态使用 prominent）。
 /// - [tinted]：柔和主色底实色图标钮（已完成传输分享等，避免外层套盒产生双层轮廓）。
 class AppIconButton extends StatelessWidget {
   const AppIconButton({
@@ -56,8 +53,8 @@ class AppIconButton extends StatelessWidget {
           : (size < MiuixIconButtonDefaults.minWidth
                 ? size
                 : MiuixIconButtonDefaults.minWidth);
-      final resolvedIconSize = (primary || tinted || subtle) &&
-              iconSize == AppIconSize.md
+      final resolvedIconSize =
+          (primary || tinted || subtle) && iconSize == AppIconSize.md
           ? 18.0
           : iconSize;
       final btn = Center(
@@ -141,35 +138,52 @@ class AppIconButton extends StatelessWidget {
         ),
       );
     }
-    final glassSize = (subtle || primary) ? 36.0 : size;
-    final resolvedIconSize = primary
-        ? (iconSize == AppIconSize.md ? 18.0 : iconSize)
-        : (subtle ? 17.0 : iconSize);
-    final isSolid = tinted ||
-        InheritedGlassSurfaceStyle.maybeOf(context) == GlassSurfaceStyle.solid;
-    final hasBarDefault = DefaultButtonSettings.of(context) != null;
-    final button = Center(
-      widthFactor: 1,
-      heightFactor: 1,
-      child: GlassIconButton(
-        icon: AppIcon(icon, size: resolvedIconSize),
-        onPressed: onPressed,
-        size: glassSize,
-        iconSize: resolvedIconSize,
-        style: primary ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
-        settings: (isSolid || hasBarDefault)
-            ? null
-            : glassStaticControlSettings(context),
-        tintColor: primary ? t.primary : null,
-        color: tinted ? t.primaryContainer : null,
-        surfaceStyle: tinted ? GlassSurfaceStyle.solid : null,
-        iconColor: primary
-            ? Colors.white
-            : (tinted ? (color ?? t.primary) : color),
-        semanticLabel: tooltip,
+    // 仅保留经典 Material 与 HyperOS 两套视觉体系。
+    final boxSize = (primary || tinted || subtle)
+        ? (size < 38 ? size : 34.0)
+        : size;
+    final bg = primary
+        ? t.primarySolid
+        : (tinted ? t.primaryContainer : t.muted);
+    final fg = primary
+        ? t.primaryForeground
+        : (tinted ? (color ?? t.primary) : (color ?? t.mutedForeground));
+    final side = primary
+        ? BorderSide.none
+        : BorderSide(
+            color: tinted ? t.primary.withValues(alpha: 0.25) : t.border,
+          );
+    final resolvedIconSize = (primary || subtle) && iconSize == AppIconSize.md
+        ? 17.0
+        : iconSize;
+    final btn = Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: side,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: SizedBox(
+          width: boxSize,
+          height: boxSize,
+          child: Center(
+            child: AppIcon(icon, size: resolvedIconSize, color: fg),
+          ),
+        ),
       ),
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
+    final decorated = primary && onPressed != null
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: t.primaryButtonShadow,
+            ),
+            child: btn,
+          )
+        : btn;
+    final result = Center(widthFactor: 1, heightFactor: 1, child: decorated);
+    return tooltip == null ? result : Tooltip(message: tooltip!, child: result);
   }
 }

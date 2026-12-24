@@ -38,7 +38,6 @@ class SettingsPage extends StatelessWidget {
 
   String _styleLabel(VisualStyle style) => switch (style) {
     VisualStyle.classic => 'settings.styleClassic'.tr,
-    VisualStyle.glass => 'settings.styleGlass'.tr,
     VisualStyle.miuix => 'settings.styleMiuix'.tr,
   };
 
@@ -237,9 +236,9 @@ class SettingsPage extends StatelessWidget {
                           MiuixText(
                             'settings.syncHeroDesc'.tr,
                             style: MiuixTheme.of(context).textStyles.body2,
-                            color: MiuixTheme.of(
-                              context,
-                            ).colors.onSurfaceVariantSummary,
+                            color: MiuixTheme.of(context)
+                                .colors
+                                .onSurfaceVariantSummary,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -258,88 +257,88 @@ class SettingsPage extends StatelessWidget {
             )
           else
             Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              2,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: AppSolidScope(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  onTap: () => shell.push(Routes.backup),
-                  child: Ink(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          t.sky.withValues(alpha: t.isDark ? 0.14 : 0.12),
-                          t.primary.withValues(alpha: t.isDark ? 0.12 : 0.10),
-                          t.teal.withValues(alpha: t.isDark ? 0.10 : 0.08),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                2,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: AppSolidScope(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    onTap: () => shell.push(Routes.backup),
+                    child: Ink(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            t.sky.withValues(alpha: t.isDark ? 0.14 : 0.12),
+                            t.primary.withValues(alpha: t.isDark ? 0.12 : 0.10),
+                            t.teal.withValues(alpha: t.isDark ? 0.10 : 0.08),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(
+                          color: t.primary.withValues(alpha: 0.28),
+                        ),
+                        boxShadow: t.cardShadow,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: t.card.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: t.cardBorder),
+                            ),
+                            child: SvgPicture.asset('assets/logo.svg'),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'settings.syncHeroTitle'.tr,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'settings.syncHeroDesc'.tr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: t.mutedForeground,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AppButton(
+                            label: 'settings.syncAction'.tr,
+                            size: AppButtonSize.sm,
+                            onPressed: () => shell.push(Routes.backup),
+                          ),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(
-                        color: t.primary.withValues(alpha: 0.28),
-                      ),
-                      boxShadow: t.cardShadow,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: t.card.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(color: t.cardBorder),
-                          ),
-                          child: SvgPicture.asset('assets/logo.svg'),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'settings.syncHeroTitle'.tr,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'settings.syncHeroDesc'.tr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: t.mutedForeground,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        AppButton(
-                          label: 'settings.syncAction'.tr,
-                          size: AppButtonSize.sm,
-                          onPressed: () => shell.push(Routes.backup),
-                        ),
-                      ],
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           AppGroup(
             title: 'settings.appearance'.tr,
             children: [
@@ -381,9 +380,8 @@ class SettingsPage extends StatelessWidget {
                     iconColor: t.sky,
                     value: SettingsController.visualStyle.value,
                     options: [
-                      (VisualStyle.classic, 'settings.styleClassic'.tr, null),
-                      (VisualStyle.glass, 'settings.styleGlass'.tr, null),
                       (VisualStyle.miuix, 'settings.styleMiuix'.tr, null),
+                      (VisualStyle.classic, 'settings.styleClassic'.tr, null),
                     ],
                     onSelected: s.setVisualStyle,
                   ),
@@ -409,10 +407,7 @@ class SettingsPage extends StatelessWidget {
               Obx(() {
                 final scheme = TerminalSchemes.find(s.terminalScheme.value);
                 return AppListItem(
-                  leading: _SettingIcon(
-                    icon: AppIcons.palette,
-                    color: t.teal,
-                  ),
+                  leading: _SettingIcon(icon: AppIcons.palette, color: t.teal),
                   title: 'settings.scheme'.tr,
                   trailing: _valueTrailing(
                     context,
@@ -428,10 +423,7 @@ class SettingsPage extends StatelessWidget {
               }),
               Obx(
                 () => AppListItem(
-                  leading: _SettingIcon(
-                    icon: AppIcons.history,
-                    color: t.sky,
-                  ),
+                  leading: _SettingIcon(icon: AppIcons.history, color: t.sky),
                   title: 'settings.scrollback'.tr,
                   trailing: _valueTrailing(
                     context,
@@ -519,10 +511,7 @@ class SettingsPage extends StatelessWidget {
             title: 'settings.backup'.tr,
             children: [
               AppListItem(
-                leading: _SettingIcon(
-                  icon: AppIcons.archive,
-                  color: t.primary,
-                ),
+                leading: _SettingIcon(icon: AppIcons.archive, color: t.primary),
                 title: 'settings.backupManage'.tr,
                 subtitle: 'settings.backupDesc'.tr,
                 trailing: _chevron(t),
@@ -578,7 +567,8 @@ class SettingsPage extends StatelessWidget {
                 Obx(() {
                   final updater = Get.find<UpdateController>();
                   final update = updater.availableUpdate.value;
-                  final showBadge = updater.hasUnacknowledgedUpdate && update != null;
+                  final showBadge =
+                      updater.hasUnacknowledgedUpdate && update != null;
                   return AppListItem(
                     leading: _SettingIcon(
                       icon: AppIcons.info,

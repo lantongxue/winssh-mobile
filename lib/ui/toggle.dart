@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
 import 'tokens.dart';
 
-/// ui/Switch：liquid glass 开关（GlassSwitch），ON = 系统绿（库默认），双端同一观感。
-/// 弹簧跳转动效；玻璃瞬态（仅拨动时），可安全置于实色分组行内。
+/// ui/Switch：Material / Miuix 开关，双端同一交互。
+/// 弹簧跳转动效，可安全置于实色分组行内。
 class AppSwitch extends StatelessWidget {
   const AppSwitch({super.key, required this.value, this.onChanged});
 
@@ -26,11 +25,11 @@ class AppSwitch extends StatelessWidget {
         enabled: onChanged != null,
       );
     }
-    // 经典体系：M3 Switch（ON = primary，拇指放大），区别玻璃 ON = 系统绿。
+    // 经典体系：M3 Switch（ON = primary，拇指放大）。
     if (AppStyle.isClassic(context)) {
       return Switch(value: value, onChanged: onChanged);
     }
-    return GlassSwitch(value: value, onChanged: onChanged);
+    return Switch(value: value, onChanged: onChanged);
   }
 }
 

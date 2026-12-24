@@ -3,7 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'icons.dart';
 import 'tokens.dart';
 
-/// ui/Icon：原生 Cupertino 图标（liquid glass 默认观感，双端同源图标字体）。
+/// ui/Icon：原生 Cupertino 图标（双端同源图标字体）。
 /// 页面/封装仍经 [AppIcons] 名字引用；此处单点映射到 CupertinoIcons。
 /// 颜色默认继承环境 IconTheme（不再注入品牌色）。
 class AppIcon extends StatelessWidget {

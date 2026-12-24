@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon.dart';
 import 'icons.dart';
 import 'style.dart';
-import 'surface.dart';
 import 'tokens.dart';
 
 enum AppToastType { success, error, info }
 
-/// ui/Toast：liquid glass 短反馈不打断（§5.9，GlassToast 瞬态玻璃浮层）。
-/// 图标用 Cupertino 字形，语义色由 GlassToastType 原生驱动；双端同一形态。
+/// ui/Toast：短反馈不打断当前操作。
+/// 图标使用 Cupertino 字形，语义色按消息类型驱动。
 abstract final class AppToast {
   /// HyperOS 体系全局 Snackbar 队列，由 [AppMiuixToastHost] 挂载消费。
   static final MiuixSnackbarHostState _miuixSnackbarState =
@@ -54,10 +52,10 @@ abstract final class AppToast {
       );
       return;
     }
-    final (icon, glassType) = switch (type) {
-      AppToastType.success => (AppIcons.circleCheck, GlassToastType.success),
-      AppToastType.error => (AppIcons.circleAlert, GlassToastType.error),
-      AppToastType.info => (AppIcons.info, GlassToastType.info),
+    final icon = switch (type) {
+      AppToastType.success => AppIcons.circleCheck,
+      AppToastType.error => AppIcons.circleAlert,
+      AppToastType.info => AppIcons.info,
     };
     // 经典体系：V2 悬浮胶囊 toast（menuSurface + borderStrong 描边，visual-v2 .toast）。
     if (AppStyle.isClassic(context)) {
@@ -97,19 +95,25 @@ abstract final class AppToast {
       );
       return;
     }
-    // 液态玻璃体系：顶部悬浮胶囊（visual-v2 .toast），避免与底栏 FloatingDock / 终端扩展键栏重叠。
-    GlassToast.show(
-      context,
-      message: message,
-      type: glassType,
-      icon: AppIcon(icon, size: AppIconSize.sm),
-      position: GlassToastPosition.top,
-      settings: glassOverlaySettings(context),
-      duration: const Duration(milliseconds: 2200),
+    // 视觉值异常时也回退到 Material SnackBar。
+    final t = AppTokens.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: t.menuSurface,
+        duration: const Duration(milliseconds: 2200),
+        content: Row(
+          children: [
+            AppIcon(icon, size: AppIconSize.sm, color: t.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: Text(message)),
+          ],
+        ),
+      ),
     );
   }
 
-  /// GlassToast 经 Overlay.of(context) 插入。新版 Overlay.of 基于
+  /// Toast 经 Overlay.of(context) 插入。新版 Overlay.of 基于
   /// _RenderTheaterMarker（位于 entry 内容层），Navigator / _Theater / entry
   /// 自身 context 均在 marker 之上而不可用。自根 Navigator 向下钻取首个
   /// Overlay.maybeOf 命中的 context（即 marker 之下的页面内容），稳健且

@@ -2404,7 +2404,7 @@ class HostEditPage extends StatelessWidget {
             ),
           ),
         ),
-        if (!AppStyle.isGlass(context)) const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.xs),
       ],
       body: ListView(
         padding: const EdgeInsets.fromLTRB(

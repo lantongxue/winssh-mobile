@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../engine/api.dart';
 import '../../routes.dart';
@@ -546,14 +545,27 @@ class _TransfersBatchBar extends StatelessWidget {
         );
       }
 
-      return RepaintBoundary(
-        child: GlassContainer(
-          useOwnLayer: true,
-          quality: GlassQuality.premium,
-          settings: glassOverlaySettings(context),
-          shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+      return Container(
+        height: 58,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: t.menuSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.borderStrong),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
           child: row,
         ),
       );

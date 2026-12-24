@@ -63,23 +63,20 @@ class _GalleryPageState extends State<GalleryPage> {
       title: 'ui Gallery',
       showBack: true,
       actions: [
-        // 视觉体系循环切换（§7.7）：classic → glass → miuix，全组件即时对照。
-        Obx(
-          () {
-            final cur = SettingsController.visualStyle.value;
-            final next = VisualStyle
-                .values[(cur.index + 1) % VisualStyle.values.length];
-            return AppIconButton(
-              icon: switch (cur) {
-                VisualStyle.classic => AppIcons.zap,
-                VisualStyle.glass => AppIcons.grid,
-                VisualStyle.miuix => AppIcons.layers,
-              },
-              tooltip: 'visual style (${cur.name})',
-              onPressed: () => settings.setVisualStyle(next),
-            );
-          },
-        ),
+        // 视觉体系循环切换（§7.7）：classic → miuix，全组件即时对照。
+        Obx(() {
+          final cur = SettingsController.visualStyle.value;
+          final next =
+              VisualStyle.values[(cur.index + 1) % VisualStyle.values.length];
+          return AppIconButton(
+            icon: switch (cur) {
+              VisualStyle.classic => AppIcons.zap,
+              VisualStyle.miuix => AppIcons.layers,
+            },
+            tooltip: 'visual style (${cur.name})',
+            onPressed: () => settings.setVisualStyle(next),
+          );
+        }),
         Obx(
           () => AppIconButton(
             icon: settings.themeMode.value == ThemeMode.dark
@@ -419,7 +416,7 @@ class _GalleryPageState extends State<GalleryPage> {
                 onTap: (_) {},
                 body: Center(
                   child: Text(
-                    'Glass surface dock preview',
+                    'Dock surface preview',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

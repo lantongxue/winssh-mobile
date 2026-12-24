@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../domain/webdav.dart';
 import '../../engine/api.dart';
@@ -30,7 +29,7 @@ import 'webdav_controller.dart';
 
 export 'webdav_controller.dart';
 
-/// WebDAV 文件浏览器（手机单栏 + 平板宽栏自适应，经典 / 液态玻璃 / HyperOS 同源）。
+/// WebDAV 文件浏览器（手机单栏 + 平板宽栏自适应，默认 Material / MIUIX 同源）。
 ///
 /// 沿用 SFTP / S3 触控骨架（面包屑、内联 `..` 返回、多选批量浮条、悬浮新建/上传胶囊），
 /// 面向真实 WebDAV 目录树（MKCOL / MOVE / DELETE / PROPFIND / 流式上传下载），
@@ -270,11 +269,7 @@ class _WebdavPageState extends State<WebdavPage> {
     ]);
   }
 
-  void _showEntryMenu(
-    BuildContext context,
-    WebdavController c,
-    WebdavEntry e,
-  ) {
+  void _showEntryMenu(BuildContext context, WebdavController c, WebdavEntry e) {
     final t = context.tokens;
     showAppMenu(context, [
       if (e.isFile)
@@ -402,10 +397,7 @@ class _WebdavPageState extends State<WebdavPage> {
           showBack: true,
           centerTitle: true,
           bordered: true,
-          body: AppEmpty(
-            icon: AppIcons.cloud,
-            title: 'webdav.notFound'.tr,
-          ),
+          body: AppEmpty(icon: AppIcons.cloud, title: 'webdav.notFound'.tr),
         );
       }
 
@@ -546,8 +538,7 @@ class _WebdavPageState extends State<WebdavPage> {
                             }
                           },
                         ),
-                      if (!isWide && !AppStyle.isGlass(context))
-                        const SizedBox(width: 4),
+                      if (!isWide) const SizedBox(width: 4),
                       Obx(() {
                         final count = transfers.activeCount;
                         return Center(
@@ -603,7 +594,7 @@ class _WebdavPageState extends State<WebdavPage> {
                           ),
                         );
                       }),
-                      if (!AppStyle.isGlass(context)) const SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Builder(
                         builder: (menuContext) => AppIconButton(
                           icon: AppIcons.ellipsisVertical,
@@ -658,10 +649,7 @@ class _WebdavPageState extends State<WebdavPage> {
 }
 
 class _WebdavBreadcrumbBar extends StatefulWidget {
-  const _WebdavBreadcrumbBar({
-    required this.controller,
-    required this.isWide,
-  });
+  const _WebdavBreadcrumbBar({required this.controller, required this.isWide});
 
   final WebdavController controller;
   final bool isWide;
@@ -901,11 +889,7 @@ class _WebdavInlineFilterBar extends StatelessWidget {
                   controller: c.filterCtrl,
                   hint: 'webdav.filterHint'.tr,
                   dense: true,
-                  prefix: AppIcon(
-                    AppIcons.search,
-                    size: 14,
-                    color: t.primary,
-                  ),
+                  prefix: AppIcon(AppIcons.search, size: 14, color: t.primary),
                   suffix: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1122,10 +1106,7 @@ class _WebdavDirectoryBody extends StatelessWidget {
                         ),
                       ),
                       child: hasCorners
-                          ? ClipRRect(
-                              borderRadius: borderRadius!,
-                              child: inner,
-                            )
+                          ? ClipRRect(borderRadius: borderRadius!, child: inner)
                           : inner,
                     ),
                   );
@@ -1162,9 +1143,7 @@ class _WebdavEntryRow extends StatelessWidget {
     final e = entry;
     final (icon, color, bg) = WebdavPage.visualTypeOf(e, t);
     final extBadge = e.extensionBadge;
-    final mtime = e.modified != null
-        ? Fmt.relativeTime(e.modified!)
-        : '';
+    final mtime = e.modified != null ? Fmt.relativeTime(e.modified!) : '';
 
     final String subtitle;
     if (e.isDir) {
@@ -1313,10 +1292,7 @@ class _WebdavEntryRow extends StatelessWidget {
 
 /// WebDAV 文件/目录详情弹层（平板居中限宽 + 底部操作栏固定不裁剪）。
 class _WebdavDetailSheet extends StatefulWidget {
-  const _WebdavDetailSheet({
-    required this.controller,
-    required this.entry,
-  });
+  const _WebdavDetailSheet({required this.controller, required this.entry});
 
   final WebdavController controller;
   final WebdavEntry entry;
@@ -1370,16 +1346,8 @@ class _WebdavDetailSheetState extends State<_WebdavDetailSheet> {
     final fullUrl = c.entryUrl(e);
 
     final rows = <Widget>[
-      _DetailRow(
-        label: 'sftp.fullPath'.tr,
-        value: e.path,
-        copyable: true,
-      ),
-      _DetailRow(
-        label: 'webdav.url'.tr,
-        value: fullUrl,
-        copyable: true,
-      ),
+      _DetailRow(label: 'sftp.fullPath'.tr, value: e.path, copyable: true),
+      _DetailRow(label: 'webdav.url'.tr, value: fullUrl, copyable: true),
       if (e.isFile) ...[
         _DetailRow(
           label: 'sftp.size'.tr,
@@ -1393,11 +1361,7 @@ class _WebdavDetailSheetState extends State<_WebdavDetailSheet> {
         ),
       ],
       if (etag != null && etag.isNotEmpty)
-        _DetailRow(
-          label: 'ETag',
-          value: etag,
-          copyable: true,
-        ),
+        _DetailRow(label: 'ETag', value: etag, copyable: true),
       if (modified != null)
         _DetailRow(
           label: 'sftp.modified'.tr,
@@ -1677,33 +1641,23 @@ class _WebdavFab extends StatelessWidget {
         ),
       );
     }
-    return RepaintBoundary(
-      child: GlassButton.custom(
-        onTap: onPressed,
-        label: 'sftp.fabLabel'.tr,
-        style: GlassButtonStyle.prominent,
-        tintColor: t.primary,
-        useOwnLayer: true,
-        quality: GlassQuality.premium,
-        shape: const LiquidRoundedSuperellipse(borderRadius: 24),
-        height: 48,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppIcon(AppIcons.plus, size: 18, color: Colors.white),
-              const SizedBox(width: 7),
-              Text(
-                'sftp.fabLabel'.tr,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: t.primaryButtonShadow,
+      ),
+      child: FloatingActionButton.extended(
+        backgroundColor: t.primarySolid,
+        foregroundColor: t.primaryForeground,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        onPressed: onPressed,
+        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        label: Text(
+          'sftp.fabLabel'.tr,
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -1791,14 +1745,27 @@ class _WebdavBatchBar extends StatelessWidget {
           ),
         );
       }
-      return RepaintBoundary(
-        child: GlassContainer(
-          useOwnLayer: true,
-          quality: GlassQuality.premium,
-          settings: glassOverlaySettings(context),
-          shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+      return Container(
+        height: 58,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: t.menuSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.borderStrong),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
           child: row,
         ),
       );

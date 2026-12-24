@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
@@ -526,7 +525,7 @@ class SftpPage extends StatelessWidget {
                       ),
                     );
                   }),
-                  if (!AppStyle.isGlass(context)) const SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Builder(
                     builder: (menuContext) => AppIconButton(
                       icon: AppIcons.ellipsisVertical,
@@ -1099,7 +1098,7 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-/// V2 SFTP 悬浮新建/上传胶囊（Classic 实色主按钮 / Glass 折射 prominent 液态玻璃胶囊）。
+/// V2 SFTP 悬浮新建/上传胶囊。
 class _SftpFab extends StatelessWidget {
   const _SftpFab({required this.label, required this.onPressed});
 
@@ -1154,40 +1153,30 @@ class _SftpFab extends StatelessWidget {
         ),
       );
     }
-    return RepaintBoundary(
-      child: GlassButton.custom(
-        onTap: onPressed,
-        label: label,
-        style: GlassButtonStyle.prominent,
-        tintColor: t.primary,
-        useOwnLayer: true,
-        quality: GlassQuality.premium,
-        shape: const LiquidRoundedSuperellipse(borderRadius: 24),
-        height: 48,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AppIcon(AppIcons.plus, size: 18, color: Colors.white),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: t.primaryButtonShadow,
+      ),
+      child: FloatingActionButton.extended(
+        backgroundColor: t.primarySolid,
+        foregroundColor: t.primaryForeground,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        onPressed: onPressed,
+        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 }
 
-/// V2 悬浮批量操作胶囊（visual-v2 .batch-dock：Classic 实色浮条 / Glass 满磨砂液态玻璃浮条）。
+/// V2 悬浮批量操作胶囊。
 class _BatchBar extends StatelessWidget {
   const _BatchBar(this.c);
 
@@ -1276,14 +1265,27 @@ class _BatchBar extends StatelessWidget {
           ),
         );
       }
-      return RepaintBoundary(
-        child: GlassContainer(
-          useOwnLayer: true,
-          quality: GlassQuality.premium,
-          settings: glassOverlaySettings(context),
-          shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+      return Container(
+        height: 58,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: t.menuSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.borderStrong),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: t.isDark ? 0.42 : 0.14),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border(top: BorderSide(color: t.topGlow)),
+          ),
           child: row,
         ),
       );

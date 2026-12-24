@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'field.dart';
 import 'icon.dart';
@@ -24,7 +23,7 @@ class AppSelectOption<T> {
   final String? icon;
 }
 
-/// ui/Select：liquid glass 选择井（GlassPicker + solid）+ 统一 sheet 选择
+/// ui/Select：Material 与 Miuix 选择控件 + 统一 sheet 选择
 ///（§7.0：不用平台原生 Select 弹层，双端同一 sheet 形态）。
 class AppSelect<T> extends StatelessWidget {
   const AppSelect({
@@ -139,49 +138,38 @@ class AppSelect<T> extends StatelessWidget {
       return AppField(label: label, error: error, child: picker);
     }
     // 经典体系（V2 现代极简）：凹陷选择井（12 圆角 + t.muted 底 + 1px t.border 描边）。
-    picker = AppStyle.isClassic(context)
-        ? InkWell(
-            onTap: enabled ? () => _open(context) : null,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              decoration: BoxDecoration(
-                color: t.muted,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: t.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      selected?.label ?? hint ?? 'Select',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppFontSize.body,
-                        color: selected == null
-                            ? t.mutedForeground
-                            : t.foreground,
-                      ),
-                    ),
-                  ),
-                  AppIcon(
-                    AppIcons.chevronDown,
-                    size: AppIconSize.sm,
-                    color: t.mutedForeground,
-                  ),
-                ],
+    picker = InkWell(
+      onTap: enabled ? () => _open(context) : null,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: t.muted,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: t.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                selected?.label ?? hint ?? 'Select',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppFontSize.body,
+                  color: selected == null ? t.mutedForeground : t.foreground,
+                ),
               ),
             ),
-          )
-        : GlassPicker(
-            value: selected?.label,
-            placeholder: hint ?? 'Select',
-            onTap: enabled ? () => _open(context) : null,
-            height: 48,
-            surfaceStyle: GlassSurfaceStyle.solid,
-            icon: AppIcon(AppIcons.chevronDown, size: AppIconSize.sm),
-          );
+            AppIcon(
+              AppIcons.chevronDown,
+              size: AppIconSize.sm,
+              color: t.mutedForeground,
+            ),
+          ],
+        ),
+      ),
+    );
     if (error != null) {
       picker = Container(
         decoration: BoxDecoration(

@@ -1,19 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'icon_button.dart';
 import 'icons.dart';
 import 'style.dart';
-import 'surface.dart';
-import 'theme.dart';
 import 'tokens.dart';
 
-/// ui/AppHeader：双体系页头（Classic 现代极简 / Glass 液态玻璃），
+/// ui/AppHeader：双体系页头（Classic 现代极简 / Miuix HyperOS），
 /// 支持返回/自定义 leading、标题旁徽标（titleTrailing）、副标题前状态点（subtitleLeading）、
 /// 居中标题（centerTitle）与 V2 底部 1px 细分隔线（bordered）。
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -107,8 +103,9 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
           );
     final titleColumn = Column(
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment:
-          centerTitle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: centerTitle
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         titleRow,
         if (subtitleWidget != null) ...[
@@ -141,8 +138,9 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                 : Brightness.light);
       final miuixTheme = MiuixThemeData.of(
         headerBrightness,
-        fontWeightAdjustment:
-            (MediaQuery.maybeBoldTextOf(context) ?? false) ? 100 : 0,
+        fontWeightAdjustment: (MediaQuery.maybeBoldTextOf(context) ?? false)
+            ? 100
+            : 0,
       );
       final mc = miuixTheme.colors;
       final subColor = foregroundColor != null
@@ -227,7 +225,10 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
               ? null
               : (bottomParts.length == 1
                     ? bottomParts.first
-                    : Column(mainAxisSize: MainAxisSize.min, children: bottomParts)),
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: bottomParts,
+                      )),
         );
       }
       if (headerBrightness != currentBrightness ||
@@ -264,67 +265,27 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
       );
     }
 
-    // 玻璃体系：body 不滚到页头下方（extendBody:false），页头按钮背后是静态底色/环境光晕；
-    // 1. surfaceStyle 设为 transparent 跳过全宽 scroll-under 高斯模糊；
-    // 2. groupBackdrop: false + 局部 GlassTheme(standard) + buttonSettings(blur:0, frost:0)
-    //    避免 GlassAppBar 默认 GlassIsolationScope(premium) 引发的推页首帧 toImageSync 阻塞、
-    //    60+ 切片 FrostRows 与逐帧全屏 BackdropFilter 拷屏，同时保留 iOS 27 玻璃质感/高光/阴影。
-    // 3. 显式指定不同明暗的页头底色（如浅色主题下的恒深终端页头）时同步覆写明暗。
-    final currentBrightness = GlassTheme.brightnessOf(context);
-    final headerBrightness = backgroundColor == null
-        ? currentBrightness
-        : (backgroundColor!.computeLuminance() < 0.5
-              ? Brightness.dark
-              : Brightness.light);
-    final brightnessOverridden = headerBrightness != currentBrightness;
-    final glassData = GlassTheme.maybeOf(context)?.data ?? buildGlassTheme();
-    var barThemeData = glassData.copyWith(
-      light: glassData.light.copyWith(quality: GlassQuality.standard),
-      dark: glassData.dark.copyWith(quality: GlassQuality.standard),
-    );
-    if (brightnessOverridden) {
-      barThemeData = barThemeData.copyWith(brightness: headerBrightness);
-    }
-
-    Widget bar = GlassAppBar(
+    return AppBar(
       centerTitle: centerTitle,
       toolbarHeight: toolbarH,
-      padding: EdgeInsets.symmetric(
-        horizontal: effectiveLeading == null ? AppSpacing.lg : AppSpacing.md,
-      ),
-      surfaceStyle: GlassAppBarSurfaceStyle.transparent,
-      groupBackdrop: false,
-      buttonSettings: glassStaticControlSettings(
-        context,
-        brightness: headerBrightness,
-      ),
-      backgroundColor: backgroundColor ?? const Color(0x00000000),
-      backdropTint: backgroundColor,
+      backgroundColor: backgroundColor ?? t.background,
+      foregroundColor: fg,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
       leading: effectiveLeading,
+      leadingWidth: leadingWidth,
+      titleSpacing: effectiveLeading == null ? AppSpacing.lg : 4,
       title: titleColumn,
-      actions: actions,
+      actions: actions.isEmpty
+          ? null
+          : [...actions, const SizedBox(width: AppSpacing.sm)],
       bottom: bordered
           ? PreferredSize(
               preferredSize: const Size.fromHeight(1),
-              child: Container(
-                height: 1,
-                color: backgroundColor != null &&
-                        backgroundColor!.computeLuminance() < 0.5
-                    ? const Color(0x1AFFFFFF)
-                    : t.dividerHairline,
-              ),
+              child: Container(height: 1, color: t.border),
             )
           : null,
     );
-
-    if (brightnessOverridden) {
-      bar = CupertinoTheme(
-        data: CupertinoTheme.of(context).copyWith(
-          brightness: headerBrightness,
-        ),
-        child: bar,
-      );
-    }
-    return GlassTheme(data: barThemeData, child: bar);
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'style.dart';
 import 'tokens.dart';
@@ -12,8 +11,8 @@ class AppSegment<T> {
   final String label;
 }
 
-/// ui/SegmentedControl：liquid glass 分段（GlassSegmentedControl），
-/// 流体玻璃指示器 + 原生 jelly 物理（§7.0 两端一致）。玻璃瞬态，可置于实色面内。
+/// ui/SegmentedControl：Material 与 Miuix 分段控件，
+/// 统一指示器与 jelly 物理（§7.0 两端一致），可置于实色面内。
 class AppSegmentedControl<T> extends StatelessWidget {
   const AppSegmentedControl({
     super.key,
@@ -71,15 +70,28 @@ class AppSegmentedControl<T> extends StatelessWidget {
         ),
       );
     }
-    return GlassSegmentedControl(
-      height: height,
-      segments: [for (final s in segments) GlassSegment(label: s.label)],
-      selectedIndex: index < 0 ? 0 : index,
-      onSegmentSelected: (i) {
-        if (i >= 0 && i < segments.length && segments[i].value != value) {
-          onChanged(segments[i].value);
-        }
+    final t = context.tokens;
+    final selected = index < 0 ? segments.first.value : value;
+    return SegmentedButton<T>(
+      segments: [
+        for (final s in segments)
+          ButtonSegment(value: s.value, label: Text(s.label)),
+      ],
+      selected: {selected},
+      showSelectedIcon: false,
+      onSelectionChanged: (set) {
+        if (set.isNotEmpty && set.first != value) onChanged(set.first);
       },
+      style: SegmentedButton.styleFrom(
+        backgroundColor: t.muted,
+        foregroundColor: t.mutedForeground,
+        selectedBackgroundColor: t.primaryContainer,
+        selectedForegroundColor: t.onPrimaryContainer,
+        side: BorderSide(color: t.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+        minimumSize: Size(0, height),
+        maximumSize: Size(double.infinity, height),
+      ),
     );
   }
 }

@@ -4,9 +4,9 @@ import 'style.dart';
 
 /// 设计 token 单源（visual-v2.html / design §7.2）：两视觉体系超集。
 ///
-/// - 体系 A「现代极简」（[classicDark] Obsidian Craft / [classicLight] Ceramic Daylight，默认）：
+/// - 体系 A「现代极简」（[classicDark] Obsidian Craft / [classicLight] Ceramic Daylight，可选）：
 ///   承袭桌面端 WinSSH Pro 中性黑曜石层次与 palette.rs 语义色。
-/// - 体系 B「液态玻璃」（[light] / [dark]，可选）：iOS 系统默认色 + liquid_glass_widgets 折射托盘。
+/// - 体系 B「HyperOS」（[miuixLight] / [miuixDark]，默认）：flutter_miuix 原版语义色。
 ///
 /// 颜色集中在本文件与 [AppSpacing]/[AppRadius]，页面一律引用 token，不写字面值。
 /// 深浅两套完整定义，默认跟随系统；终端面默认恒深（§7.4）。
@@ -115,7 +115,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     final isLight = brightness == Brightness.light;
     return switch (style) {
       VisualStyle.classic => isLight ? classicLight : classicDark,
-      VisualStyle.glass => isLight ? light : dark,
       VisualStyle.miuix => isLight ? miuixLight : miuixDark,
     };
   }
@@ -215,100 +214,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     inverseOnSurface: Color(0xFF000000),
   );
 
-  // ---- 体系 B「液态玻璃」：iOS 系统默认色（现状保留） ----
-  static const AppTokens light = AppTokens(
-    background: Color(0xFFF2F2F7), // systemGroupedBackground
-    foreground: Color(0xFF000000), // label
-    card: Color(0xFFFFFFFF), // secondarySystemGroupedBackground
-    popover: Color(0xFFFFFFFF),
-    primary: Color(0xFF007AFF), // systemBlue
-    primaryForeground: Color(0xFFFFFFFF),
-    secondary: Color(0xFFE5E5EA), // systemGray5
-    muted: Color(0xFFF2F2F7), // systemGray6
-    mutedForeground: Color(0x993C3C43), // secondaryLabel
-    accent: Color(0x1A007AFF), // systemBlue 10%
-    destructive: Color(0xFFFF3B30), // systemRed
-    destructiveForeground: Color(0xFFFFFFFF),
-    border: Color(0x493C3C43), // separator
-    input: Color(0x493C3C43),
-    ring: Color(0xFF007AFF),
-    success: Color(0xFF34C759), // systemGreen
-    warning: Color(0xFFFF9500), // systemOrange
-    teal: Color(0xFF0F9D7E),
-    magenta: Color(0xFFD6247C),
-    coral: Color(0xFFC26B4E),
-    sky: Color(0xFF0284C7),
-    terminalBg: Color(0xFF000000),
-    terminalFg: Color(0xFFE5E5E5),
-    terminalChrome: Color(0xFF13141A),
-    keycapBg: Color(0xFF23242E),
-    keycapBorder: Color(0x17FFFFFF),
-    previewBg: Color(0xFF0B0C10),
-    // 玻璃体系 container/surface 映射（§7.7），保证既有页面观感不变。
-    primaryContainer: Color(0x1A007AFF),
-    onPrimaryContainer: Color(0xFF007AFF),
-    secondaryContainer: Color(0xFFE5E5EA),
-    onSecondaryContainer: Color(0xFF000000),
-    surfaceContainerLow: Color(0xFFFFFFFF),
-    surfaceContainer: Color(0xFFE5E5EA),
-    surfaceContainerHigh: Color(0xFFFFFFFF),
-    surfaceContainerHighest: Color(0xFFE5E5EA),
-    successContainer: Color(0x2E34C759),
-    onSuccessContainer: Color(0xFF34C759),
-    warningContainer: Color(0x2EFF9500),
-    onWarningContainer: Color(0xFFFF9500),
-    destructiveContainer: Color(0x2EFF3B30),
-    onDestructiveContainer: Color(0xFFFF3B30),
-    inverseSurface: Color(0xFF000000),
-    inverseOnSurface: Color(0xFFF2F2F7),
-  );
-
-  static const AppTokens dark = AppTokens(
-    background: Color(0xFF000000), // systemGroupedBackground
-    foreground: Color(0xFFFFFFFF), // label
-    card: Color(0xFF1C1C1E), // secondarySystemGroupedBackground
-    popover: Color(0xFF2C2C2E),
-    primary: Color(0xFF0A84FF), // systemBlue (dark)
-    primaryForeground: Color(0xFFFFFFFF),
-    secondary: Color(0xFF2C2C2E), // systemGray5
-    muted: Color(0xFF1C1C1E), // systemGray6
-    mutedForeground: Color(0x99EBEBF5), // secondaryLabel
-    accent: Color(0x260A84FF), // systemBlue 15%
-    destructive: Color(0xFFFF453A), // systemRed (dark)
-    destructiveForeground: Color(0xFFFFFFFF),
-    border: Color(0x99545458), // separator
-    input: Color(0x99545458),
-    ring: Color(0xFF0A84FF),
-    success: Color(0xFF30D158), // systemGreen (dark)
-    warning: Color(0xFFFF9F0A), // systemOrange (dark)
-    teal: Color(0xFF43C1A0),
-    magenta: Color(0xFFE42B87),
-    coral: Color(0xFFD9886A),
-    sky: Color(0xFF38BDF8),
-    terminalBg: Color(0xFF000000),
-    terminalFg: Color(0xFFE5E5E5),
-    terminalChrome: Color(0xFF13141A),
-    keycapBg: Color(0xFF23242E),
-    keycapBorder: Color(0x17FFFFFF),
-    previewBg: Color(0xFF0B0C10),
-    primaryContainer: Color(0x260A84FF),
-    onPrimaryContainer: Color(0xFF0A84FF),
-    secondaryContainer: Color(0xFF2C2C2E),
-    onSecondaryContainer: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFF1C1C1E),
-    surfaceContainer: Color(0xFF2C2C2E),
-    surfaceContainerHigh: Color(0xFF2C2C2E),
-    surfaceContainerHighest: Color(0xFF2C2C2E),
-    successContainer: Color(0x2E30D158),
-    onSuccessContainer: Color(0xFF30D158),
-    warningContainer: Color(0x2EFF9F0A),
-    onWarningContainer: Color(0xFFFF9F0A),
-    destructiveContainer: Color(0x2EFF453A),
-    onDestructiveContainer: Color(0xFFFF453A),
-    inverseSurface: Color(0xFFFFFFFF),
-    inverseOnSurface: Color(0xFF000000),
-  );
-
   // ---- 体系 A「现代极简」（默认 · V2 Ceramic Daylight / Obsidian Craft） ----
   static const AppTokens classicLight = AppTokens(
     background: Color(0xFFF3F4F8), // ceramic canvas
@@ -403,35 +308,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
   );
 
   static AppTokens of(BuildContext context) =>
-      Theme.of(context).extension<AppTokens>() ?? AppTokens.light;
+      Theme.of(context).extension<AppTokens>() ?? AppTokens.miuixLight;
 
   /// V2 衍生语义辅助色（不改动既有静态 token 契约）。
   bool get isDark => background.computeLuminance() < 0.5;
 
-  /// 是否处于液态玻璃体系（区分 iOS 系统色表与经典黑曜/陶瓷色表）。
-  bool get isGlass =>
-      primary == const Color(0xFF007AFF) ||
-      primary == const Color(0xFF0A84FF);
-
-  /// 是否处于 HyperOS（miuix）体系（小米蓝主色哨兵，同 [isGlass] 判定方式）。
+  /// 是否处于 HyperOS（miuix）体系。
   bool get isMiuix =>
-      primary == const Color(0xFF3482FF) ||
-      primary == const Color(0xFF277AF7);
+      primary == const Color(0xFF3482FF) || primary == const Color(0xFF277AF7);
 
-  /// V2 卡片外描边：经典用精确 border；玻璃体系用轻盈细线替代 60% 灰系统分隔线；
-  /// HyperOS 卡片无描边（靠卡面与页面底色反差建立层次）。
-  Color get cardBorder => isMiuix
-      ? const Color(0x00000000)
-      : isGlass
-      ? (isDark ? const Color(0x1CFFFFFF) : const Color(0x14000000))
-      : border;
+  /// V2 卡片外描边，HyperOS 卡片无描边。
+  Color get cardBorder => isMiuix ? const Color(0x00000000) : border;
 
-  /// V2 内凹次表面（指纹框 / 密钥摘要卡 / 面包屑槽 / 平板侧栏底）：
-  /// 保证玻璃暗色（card 与 muted 同色）下仍有清晰层级反差。
+  /// V2 内凹次表面（指纹框 / 密钥摘要卡 / 面包屑槽 / 平板侧栏底）。
   Color get recessed => isMiuix
       ? (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF0F0F0))
-      : isGlass
-      ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
       : (isDark ? const Color(0xFF0C0C10) : const Color(0xFFEEF0F5));
 
   /// V2 主按钮轻光晕投影（经典深/浅主操作按钮，visual-v2 .btn-primary）。
@@ -444,7 +335,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     ),
   ];
 
-  /// V2 主实心按钮色（深色 #2563EB、浅色 #1D5FD6，玻璃体系沿用 primary）。
+  /// V2 主实心按钮色。
   Color get primarySolid =>
       primary == const Color(0xFF3B82F6) ? const Color(0xFF2563EB) : primary;
 
@@ -469,17 +360,15 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   /// V2 上下文菜单 / 弹层面：HyperOS 取 MiuixColors.background（浅纯白 / 深 #242424）；
   /// 其余体系深色黑曜浮层 / 浅色陶瓷白。
-  Color get menuSurface => isMiuix
-      ? card
-      : (isDark ? muted : surfaceContainerHigh);
+  Color get menuSurface =>
+      isMiuix ? card : (isDark ? muted : surfaceContainerHigh);
 
   /// V2 弹层外描边（--border-strong），比卡片描边重一档。
   Color get borderStrong =>
       isDark ? const Color(0x21FFFFFF) : const Color(0x240F172A);
 
   /// V2 菜单项按压 / 悬停井底（--well）。
-  Color get well =>
-      isDark ? const Color(0x0CFFFFFF) : const Color(0x0C0F172A);
+  Color get well => isDark ? const Color(0x0CFFFFFF) : const Color(0x0C0F172A);
 
   /// V2 长按抬升 scrim：HyperOS 取 MiuixColors.windowDimming（浅 30% / 深 60%）。
   Color get scrim => isMiuix
@@ -517,25 +406,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get warningSoft => warning.withValues(alpha: isDark ? 0.16 : 0.14);
   Color get warningRing => warning.withValues(alpha: isDark ? 0.38 : 0.30);
 
-  /// V3 主机机架分组卡圆角：液态玻璃 22pt 同心超椭圆 / 经典 16pt 精密卡片。
-  double get hostCardRadius => isGlass ? 22.0 : AppRadius.lg;
+  /// V3 主机机架分组卡圆角。
+  double get hostCardRadius => AppRadius.lg;
 
   /// V3 一体化机架分组顶栏底色：比正文卡面微抬/微暖一档，界定模块边界。
   Color get cardHeader => isMiuix
       ? (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFAFAFA))
-      : isGlass
-      ? (isDark ? const Color(0xFF232327) : const Color(0xFFFAFAFC))
       : (isDark ? const Color(0xFF16161F) : const Color(0xFFF8F9FC));
 
   /// V3 活跃会话微卡内嵌终端尾输出槽底色。
   Color get termMiniBg => isMiuix
       ? (isDark ? const Color(0xFF141414) : const Color(0xFFF2F2F2))
-      : isGlass
-      ? (isDark ? const Color(0xFF121215) : const Color(0xFFF2F2F7))
       : (isDark ? const Color(0xFF0A0B0E) : const Color(0xFFF1F4F9));
 
   /// V3 低存在感元信息前景色（相对时间 / 密码图标 / 折叠箭头）。
-  Color get faintForeground => (isGlass || isMiuix)
+  Color get faintForeground => isMiuix
       ? mutedForeground.withValues(alpha: 0.72)
       : (isDark ? const Color(0xFF555767) : const Color(0xFF94A3B8));
 
@@ -545,7 +430,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
     final Color fg;
     if (p.contains('ubuntu')) {
       fg = isDark ? const Color(0xFFF97316) : const Color(0xFFEA580C);
-    } else if (p.contains('debian') || p.contains('redhat') || p.contains('rhel')) {
+    } else if (p.contains('debian') ||
+        p.contains('redhat') ||
+        p.contains('rhel')) {
       fg = isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48);
     } else if (p.contains('alpine')) {
       fg = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
@@ -696,7 +583,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
       keycapBg: Color.lerp(keycapBg, other.keycapBg, t)!,
       keycapBorder: Color.lerp(keycapBorder, other.keycapBorder, t)!,
       previewBg: Color.lerp(previewBg, other.previewBg, t)!,
-      primaryContainer: Color.lerp(primaryContainer, other.primaryContainer, t)!,
+      primaryContainer: Color.lerp(
+        primaryContainer,
+        other.primaryContainer,
+        t,
+      )!,
       onPrimaryContainer: Color.lerp(
         onPrimaryContainer,
         other.onPrimaryContainer,
@@ -717,7 +608,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
         other.surfaceContainerLow,
         t,
       )!,
-      surfaceContainer: Color.lerp(surfaceContainer, other.surfaceContainer, t)!,
+      surfaceContainer: Color.lerp(
+        surfaceContainer,
+        other.surfaceContainer,
+        t,
+      )!,
       surfaceContainerHigh: Color.lerp(
         surfaceContainerHigh,
         other.surfaceContainerHigh,
@@ -728,13 +623,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
         other.surfaceContainerHighest,
         t,
       )!,
-      successContainer: Color.lerp(successContainer, other.successContainer, t)!,
+      successContainer: Color.lerp(
+        successContainer,
+        other.successContainer,
+        t,
+      )!,
       onSuccessContainer: Color.lerp(
         onSuccessContainer,
         other.onSuccessContainer,
         t,
       )!,
-      warningContainer: Color.lerp(warningContainer, other.warningContainer, t)!,
+      warningContainer: Color.lerp(
+        warningContainer,
+        other.warningContainer,
+        t,
+      )!,
       onWarningContainer: Color.lerp(
         onWarningContainer,
         other.onWarningContainer,
@@ -751,7 +654,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
         t,
       )!,
       inverseSurface: Color.lerp(inverseSurface, other.inverseSurface, t)!,
-      inverseOnSurface: Color.lerp(inverseOnSurface, other.inverseOnSurface, t)!,
+      inverseOnSurface: Color.lerp(
+        inverseOnSurface,
+        other.inverseOnSurface,
+        t,
+      )!,
     );
   }
 }

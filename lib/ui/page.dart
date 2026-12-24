@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'header.dart';
 import 'style.dart';
@@ -43,10 +42,9 @@ class AppCupertinoTransition extends CustomTransition {
   }
 }
 
-/// ui/AppPage：页面骨架（Classic Scaffold / Glass GlassScaffold）。
+/// ui/AppPage：页面骨架（Material Scaffold / MiuixScaffold）。
 /// extendBody:false → body 排在页头之下、底栏之上（与原生 Scaffold 同布局，
-/// 页面内容不被玻璃页头遮挡）；关闭 GlassScaffold edgeFade（extendBody:false 下
-/// 内容本就不穿越页头，跳过全宽 18px 边缘模糊着色器以保障 120fps）。
+/// 页面内容不被页头遮挡，页面主体保持实色背景。
 class AppPage extends StatelessWidget {
   const AppPage({
     super.key,
@@ -138,7 +136,7 @@ class AppPage extends StatelessWidget {
         ),
       );
     }
-    // 经典体系：M3 Scaffold + 实色页头；布局/安全区与玻璃体系一致。
+    // 经典体系：M3 Scaffold + 实色页头；布局/安全区与 Miuix 体系一致。
     if (AppStyle.isClassic(context)) {
       return RepaintBoundary(
         child: Scaffold(
@@ -150,74 +148,13 @@ class AppPage extends StatelessWidget {
         ),
       );
     }
-    final bgColor = backgroundColor ?? t.background;
-    // 液态玻璃体系在标准页面背景上铺设极淡右上角环境径向光晕（visual-v2 .app-surface::before），
-    // 单次静态绘制（RepaintBoundary 缓存纹理）零 BackdropFilter 开销，让页头按钮、Dock 与浮层有真实色彩深度。
-    // 必须先以不透明 ColoredBox(color: bgColor) 打底再叠渐变：BoxDecoration 同时传 color 与
-    // gradient 时 Paint.shader 会覆盖 Paint.color，导致页面背景退化为全透明、推页时透出底层页面残影。
-    // 显式指定 backgroundColor（如终端深黑画布）时不叠加光晕。
-    final Widget? ambientBg = backgroundColor != null
-        ? null
-        : RepaintBoundary(
-            child: ColoredBox(
-              color: bgColor,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.72, -0.88),
-                    radius: 1.05,
-                    colors: t.isDark
-                        ? const [
-                            Color(0x2238BDF8),
-                            Color(0x128B5CF6),
-                            Color(0x00000000),
-                          ]
-                        : const [
-                            Color(0x1C38BDF8),
-                            Color(0x0E8B5CF6),
-                            Color(0x00000000),
-                          ],
-                    stops: const [0.0, 0.42, 0.78],
-                  ),
-                ),
-              ),
-            ),
-          );
-    // 外层 RepaintBoundary 隔离 CupertinoPageTransition.DecoratedBoxTransition
-    // 逐帧阴影动画引发的全页重绘；transitionCornerRadius: 0.0 关闭推页期间
-    // GlassPageTransitionClip 的全屏抗锯齿超椭圆裁切与 MaskFilter.blur 阴影重绘。
     return RepaintBoundary(
-      child: GlassScaffold(
-        background: ambientBg,
+      child: Scaffold(
         backgroundColor: backgroundColor ?? t.background,
-        // 禁用无意义的全屏 toImageSync 纹理采样 ticker（纯色/静态背景无需逐帧拷屏）。
-        enableBackgroundSampling: false,
-        transitionCornerRadius: 0.0,
-        extendBody: false,
-        edgeFade: false,
-        appBarHeight: header.preferredSize.height,
         appBar: header,
-        bottomBar: bottomNavigationBar,
-        // GlassScaffold 为 Cupertino 基座，无 Material 祖先；透明 Material 兜底
-        // 供页面内残留 Material 控件（InkWell 等）正常工作，不改玻璃观感。
-        body: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              SafeArea(top: false, bottom: safeBottom, child: body),
-              if (floatingActionButton != null)
-                Positioned(
-                  right: AppSpacing.lg,
-                  bottom: AppSpacing.lg,
-                  child: SafeArea(
-                    top: false,
-                    bottom: safeBottom,
-                    child: floatingActionButton!,
-                  ),
-                ),
-            ],
-          ),
-        ),
+        bottomNavigationBar: bottomNavigationBar,
+        floatingActionButton: floatingActionButton,
+        body: SafeArea(top: false, bottom: safeBottom, child: body),
       ),
     );
   }
