@@ -8,6 +8,8 @@ import '../../routes.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/downloads_controller.dart';
 import '../../state/settings_controller.dart';
+import '../../state/update_controller.dart';
+import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/floating_dock.dart';
 import '../../ui/icon.dart';
@@ -572,15 +574,44 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.about'.tr,
             children: [
-              AppListItem(
-                leading: _SettingIcon(
-                  icon: AppIcons.info,
-                  color: t.mutedForeground,
+              if (Get.isRegistered<UpdateController>())
+                Obx(() {
+                  final updater = Get.find<UpdateController>();
+                  final update = updater.availableUpdate.value;
+                  final showBadge = updater.hasUnacknowledgedUpdate && update != null;
+                  return AppListItem(
+                    leading: _SettingIcon(
+                      icon: AppIcons.info,
+                      color: t.mutedForeground,
+                    ),
+                    title: 'settings.aboutWinSSH'.tr,
+                    trailing: showBadge
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppBadge(
+                                label: 'v${update.version}',
+                                tone: AppBadgeTone.primary,
+                                monospace: true,
+                              ),
+                              const SizedBox(width: 4),
+                              _chevron(t),
+                            ],
+                          )
+                        : _chevron(t),
+                    onTap: () => shell.push(Routes.about),
+                  );
+                })
+              else
+                AppListItem(
+                  leading: _SettingIcon(
+                    icon: AppIcons.info,
+                    color: t.mutedForeground,
+                  ),
+                  title: 'settings.aboutWinSSH'.tr,
+                  trailing: _chevron(t),
+                  onTap: () => shell.push(Routes.about),
                 ),
-                title: 'settings.aboutWinSSH'.tr,
-                trailing: _chevron(t),
-                onTap: () => shell.push(Routes.about),
-              ),
               if (kDebugMode)
                 AppListItem(
                   leading: _SettingIcon(icon: AppIcons.grid, color: t.magenta),

@@ -115,6 +115,31 @@ void main() {
       expect(xml.contains('android:name=".EasyTierVpnService"'), isTrue);
       expect(xml.contains('android.permission.BIND_VPN_SERVICE'), isTrue);
     });
+
+    test('main 清单声明 REQUEST_INSTALL_PACKAGES 与 UpdateFileProvider', () {
+      final xml = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
+      expect(
+        _hasAndroidPermission(
+          xml,
+          'android.permission.REQUEST_INSTALL_PACKAGES',
+        ),
+        isTrue,
+      );
+      expect(xml.contains('android:name=".UpdateFileProvider"'), isTrue);
+      expect(
+        xml.contains('android:authorities="\${applicationId}.update_provider"'),
+        isTrue,
+      );
+      expect(xml.contains('@xml/update_file_paths'), isTrue);
+
+      final pathsXml = File(
+        'android/app/src/main/res/xml/update_file_paths.xml',
+      );
+      expect(pathsXml.existsSync(), isTrue);
+      expect(pathsXml.readAsStringSync().contains('updates/'), isTrue);
+    });
   });
 
   group('iOS Info.plist', () {
@@ -168,6 +193,18 @@ void main() {
         expect(xml.contains('packet-tunnel-provider'), isTrue, reason: p);
         expect(xml.contains('group.net.winssh.app'), isTrue, reason: p);
       }
+    });
+
+    test('iOS Runner 注册 AppUpdaterBridge.swift', () {
+      expect(File('ios/Runner/AppUpdaterBridge.swift').existsSync(), isTrue);
+      final appDelegate = File(
+        'ios/Runner/AppDelegate.swift',
+      ).readAsStringSync();
+      expect(appDelegate.contains('AppUpdaterBridge'), isTrue);
+      final pbxproj = File(
+        'ios/Runner.xcodeproj/project.pbxproj',
+      ).readAsStringSync();
+      expect(pbxproj.contains('AppUpdaterBridge.swift in Sources'), isTrue);
     });
   });
 }

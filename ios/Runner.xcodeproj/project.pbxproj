@@ -14,6 +14,7 @@
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		E70100012F00000100E70001 /* EasyTierVpnBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70100022F00000100E70001 /* EasyTierVpnBridge.swift */; };
+		E70100042F00000100E70001 /* AppUpdaterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70100052F00000100E70001 /* AppUpdaterBridge.swift */; };
 		E70200012F00000100E70001 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70200022F00000100E70001 /* PacketTunnelProvider.swift */; };
 		E70200032F00000100E70001 /* EasyTierTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E70200102F00000100E70001 /* EasyTierTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -81,6 +82,7 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E70100022F00000100E70001 /* EasyTierVpnBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasyTierVpnBridge.swift; sourceTree = "<group>"; };
+		E70100052F00000100E70001 /* AppUpdaterBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdaterBridge.swift; sourceTree = "<group>"; };
 		E70100032F00000100E70001 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		E70200022F00000100E70001 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
 		E70200042F00000100E70001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				E70100022F00000100E70001 /* EasyTierVpnBridge.swift */,
+				E70100052F00000100E70001 /* AppUpdaterBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -363,6 +366,7 @@
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				E70100012F00000100E70001 /* EasyTierVpnBridge.swift in Sources */,
+				E70100042F00000100E70001 /* AppUpdaterBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);

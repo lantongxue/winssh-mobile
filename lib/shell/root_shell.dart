@@ -9,6 +9,7 @@ import '../state/hosts_controller.dart';
 import '../state/sessions_controller.dart';
 import '../state/settings_controller.dart';
 import '../state/transfers_controller.dart';
+import '../state/update_controller.dart';
 import '../ui/tokens.dart';
 import 'compact_shell.dart';
 import 'regular_shell.dart';
@@ -27,6 +28,9 @@ class RootBinding extends Bindings {
       Get.put(DownloadsController(), permanent: true);
     }
     Get.put(BackupSyncController(), permanent: true);
+    if (!Get.isRegistered<UpdateController>()) {
+      Get.put(UpdateController(), permanent: true);
+    }
     Get.put(ShellController(), permanent: true);
   }
 }

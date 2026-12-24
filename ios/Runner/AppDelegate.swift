@@ -15,5 +15,8 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "EasyTierVpnBridge") {
       EasyTierVpnBridge.shared.register(with: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppUpdaterBridge") {
+      AppUpdaterBridge.shared.register(with: registrar.messenger())
+    }
   }
 }
