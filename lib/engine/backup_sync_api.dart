@@ -98,6 +98,8 @@ class DartBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<void> configSet(BackupConfig config) async {
+    // 远程备份始终使用加密容器。旧版本可能写入 encrypt=false，保存时统一迁移。
+    config = config.copyWith(encrypt: true);
     _dbService.db.execute(
       'INSERT INTO settings (key, value) VALUES (?, ?) '
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
@@ -142,6 +144,9 @@ class DartBackupSyncApi implements BackupSyncApi {
 
   @override
   Future<String> backupNow(BackupConfig config) async {
+    if (!config.encrypt || config.password.trim().isEmpty) {
+      throw const EngineException('备份必须设置加密密码');
+    }
     final tempDir = (await _tempDir()).path;
 
     // 1. 导出 .wspbak 到临时文件
@@ -499,7 +504,8 @@ class DartBackupSyncApi implements BackupSyncApi {
       protocol: protocol,
       intervalMins: (map['interval_mins'] as num?)?.toInt() ?? 60,
       retentionCount: (map['retention_count'] as num?)?.toInt() ?? 10,
-      encrypt: (map['encrypt'] as bool?) ?? false,
+      // 兼容旧配置，但远程备份现在始终强制加密。
+      encrypt: true,
       password: (map['password'] as String?) ?? '',
       webdav: WebdavConfig(
         endpoint: (webdavMap['endpoint'] as String?) ?? '',

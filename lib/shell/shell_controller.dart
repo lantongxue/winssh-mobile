@@ -264,7 +264,7 @@ class ShellController extends GetxController {
   }
 
   void openBackup() {
-    Get.toNamed(Routes.backup, id: _currentNavId);
+    Get.toNamed(Routes.backupSync, id: _currentNavId);
   }
 
   /// 当前栈内 push 二级页（设置子页等）。

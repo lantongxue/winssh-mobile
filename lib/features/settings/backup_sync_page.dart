@@ -96,9 +96,10 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
       final presets = await api.s3Presets();
       if (!mounted) return;
       setState(() {
-        _config = config;
+        // 兼容旧版本配置，但界面始终按强制加密处理。
+        _config = config.copyWith(encrypt: true);
         _presets = presets;
-        _fillControllers(config);
+        _fillControllers(_config);
         _loading = false;
       });
     } on EngineUnavailableException {
@@ -128,6 +129,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
 
   /// 表单 → 配置（引擎侧对空白做 trim，这里先收拾干净）。
   BackupConfig _formConfig() => _config.copyWith(
+    encrypt: true,
     webdav: WebdavConfig(
       endpoint: _webdavEndpoint.text.trim(),
       root: _webdavRoot.text.trim(),
@@ -186,16 +188,9 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
 
   Future<void> _backupNow() async {
     final config = _formConfig();
-    // 明文上传引导（§8）：备份含全部凭据，默认引导加密。
-    if (!config.encrypt || config.password.isEmpty) {
-      final ok = await showAppConfirm(
-        context,
-        title: 'backupSync.plaintextTitle'.tr,
-        message: 'backupSync.plaintextMessage'.tr,
-        confirmLabel: 'backupSync.uploadAnyway'.tr,
-        destructive: true,
-      );
-      if (!ok || !mounted) return;
+    if (config.password.isEmpty) {
+      AppToast.error('backupSync.passwordRequired'.tr);
+      return;
     }
     setState(() => _busy = true);
     try {
@@ -359,6 +354,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
 
   @override
   Widget build(BuildContext context) {
+    final canBackup = _encryptPassword.text.trim().isNotEmpty;
     return AppPage(
       title: 'backupSync.title'.tr,
       showBack: true,
@@ -389,6 +385,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
                         label: 'backupSync.now'.tr,
                         icon: AppIcons.upload,
                         loading: _busy,
+                        disabled: !canBackup,
                         onPressed: _backupNow,
                       ),
                     ),
@@ -408,7 +405,7 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     required String title,
     String? subtitle,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    ValueChanged<bool>? onChanged,
   }) {
     final t = context.tokens;
     return Row(
@@ -437,6 +434,8 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
     required String label,
     String? hint,
     bool secure = false,
+    bool required = false,
+    ValueChanged<String>? onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -445,7 +444,11 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
         label: label,
         hint: hint,
         secure: secure,
-        onChanged: (_) => _scheduleSave(),
+        required: required,
+        onChanged: (value) {
+          _scheduleSave();
+          onChanged?.call(value);
+        },
       ),
     );
   }
@@ -635,22 +638,19 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
           ),
           _switchRow(
             title: 'backupSync.encrypt'.tr,
-            value: _config.encrypt,
-            onChanged: (v) {
-              setState(() => _config = _config.copyWith(encrypt: v));
-              _dirty = true;
-              unawaited(_persist());
-            },
+            subtitle: 'backupSync.encryptRequired'.tr,
+            value: true,
+            onChanged: null,
           ),
-          if (_config.encrypt) ...[
-            const SizedBox(height: AppSpacing.md),
-            _field(
-              _encryptPassword,
-              label: 'backupSync.encryptPassword'.tr,
-              hint: 'backupSync.encryptPasswordHint'.tr,
-              secure: true,
-            ),
-          ],
+          const SizedBox(height: AppSpacing.md),
+          _field(
+            _encryptPassword,
+            label: 'backupSync.encryptPassword'.tr,
+            hint: 'backupSync.encryptPasswordHint'.tr,
+            secure: true,
+            required: true,
+            onChanged: (_) => setState(() {}),
+          ),
         ],
       ),
     );

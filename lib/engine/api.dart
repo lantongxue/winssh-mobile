@@ -850,7 +850,7 @@ class BackupConfig {
     this.protocol = BackupProtocol.webdav,
     this.intervalMins = 60,
     this.retentionCount = 10,
-    this.encrypt = false,
+    this.encrypt = true,
     this.password = '',
     this.webdav = const WebdavConfig(),
     this.s3 = const S3Config(),

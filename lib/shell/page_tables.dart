@@ -6,7 +6,6 @@ import '../features/hosts/hosts_page.dart';
 import '../features/s3/s3_page.dart';
 import '../features/sessions/sessions_page.dart';
 import '../features/settings/about_page.dart';
-import '../features/settings/backup_page.dart';
 import '../features/settings/backup_sync_page.dart';
 import '../features/settings/downloads_page.dart';
 import '../features/settings/keys_page.dart';
@@ -32,7 +31,8 @@ List<GetPage> hostTabPages() => [
   _ftpPage(),
   _transfersPage(),
   GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
-  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  // 保留旧路径作为兼容别名，但不再提供本地导出/导入页。
+  GetPage(name: Routes.backup, page: () => const BackupSyncPage()),
   GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
 ];
 
@@ -54,7 +54,8 @@ List<GetPage> settingsTabPages() => [
   GetPage(name: Routes.settings, page: () => const SettingsPage()),
   GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
   GetPage(name: Routes.keys, page: () => const KeysPage()),
-  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  // 保留旧路径作为兼容别名，但不再提供本地导出/导入页。
+  GetPage(name: Routes.backup, page: () => const BackupSyncPage()),
   GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
   GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
   GetPage(name: Routes.about, page: () => const AboutPage()),
@@ -76,7 +77,8 @@ List<GetPage> contentPages() => [
   GetPage(name: Routes.settings, page: () => const SettingsPage()),
   GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
   GetPage(name: Routes.keys, page: () => const KeysPage()),
-  GetPage(name: Routes.backup, page: () => const BackupPage()),
+  // 保留旧路径作为兼容别名，但不再提供本地导出/导入页。
+  GetPage(name: Routes.backup, page: () => const BackupSyncPage()),
   GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
   GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
   GetPage(name: Routes.about, page: () => const AboutPage()),

@@ -208,7 +208,7 @@ class SettingsPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
               child: MiuixCard(
                 insideMargin: const EdgeInsets.all(14),
-                onPressed: () => shell.push(Routes.backup),
+                onPressed: () => shell.push(Routes.backupSync),
                 feedbackType: MiuixPressFeedbackType.sink,
                 child: Row(
                   children: [
@@ -249,7 +249,7 @@ class SettingsPage extends StatelessWidget {
                     AppButton(
                       label: 'settings.syncAction'.tr,
                       size: AppButtonSize.sm,
-                      onPressed: () => shell.push(Routes.backup),
+                      onPressed: () => shell.push(Routes.backupSync),
                     ),
                   ],
                 ),
@@ -268,7 +268,7 @@ class SettingsPage extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
-                    onTap: () => shell.push(Routes.backup),
+                    onTap: () => shell.push(Routes.backupSync),
                     child: Ink(
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
@@ -330,7 +330,7 @@ class SettingsPage extends StatelessWidget {
                           AppButton(
                             label: 'settings.syncAction'.tr,
                             size: AppButtonSize.sm,
-                            onPressed: () => shell.push(Routes.backup),
+                            onPressed: () => shell.push(Routes.backupSync),
                           ),
                         ],
                       ),
@@ -510,13 +510,6 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.backup'.tr,
             children: [
-              AppListItem(
-                leading: _SettingIcon(icon: AppIcons.archive, color: t.primary),
-                title: 'settings.backupManage'.tr,
-                subtitle: 'settings.backupDesc'.tr,
-                trailing: _chevron(t),
-                onTap: () => shell.push(Routes.backup),
-              ),
               AppListItem(
                 leading: _SettingIcon(icon: AppIcons.cloud, color: t.sky),
                 title: 'settings.backupSync'.tr,
