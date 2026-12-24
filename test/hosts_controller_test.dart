@@ -142,7 +142,7 @@ void main() {
     expect(c.byId(row.id)!.passthrough, row.passthrough);
   });
 
-  test('recordConnect orders recently connected first', () async {
+  test('recordConnect keeps the manual host order', () async {
     final c = await loaded();
     final a = await c.create(
       const HostRow(id: '', name: 'Aaa', user: 'u', hostname: 'a.example.com'),
@@ -152,7 +152,7 @@ void main() {
     );
     expect(c.filtered.map((h) => h.name), ['Aaa', 'Bbb']);
     await c.recordConnect(b.id);
-    expect(c.filtered.first.id, b.id);
+    expect(c.filtered.map((h) => h.name), ['Aaa', 'Bbb']);
     expect(c.lastConnectedMs(a.id), isNull);
   });
 

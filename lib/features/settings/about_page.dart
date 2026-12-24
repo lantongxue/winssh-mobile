@@ -26,6 +26,8 @@ class AboutPage extends StatelessWidget {
 
   static const String feedbackUrl =
       'https://github.com/lantongxue/winssh-mobile/issues';
+  static const String sourceUrl = 'https://github.com/lantongxue/winssh-mobile';
+  static const String websiteUrl = 'https://winssh.net';
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +180,38 @@ class AboutPage extends StatelessWidget {
                   AppToast.success('about.feedbackCopied'.tr);
                 },
               ),
+              AppListItem(
+                leading: _AboutIcon(
+                  icon: AppIcons.link,
+                  bg: t.skySoft,
+                  color: t.sky,
+                ),
+                title: 'about.source'.tr,
+                subtitle: sourceUrl,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => unawaited(_openLink(sourceUrl, updater)),
+                onLongPress: () => _copyLink(sourceUrl),
+              ),
+              AppListItem(
+                leading: _AboutIcon(
+                  icon: AppIcons.globe,
+                  bg: t.tealSoft,
+                  color: t.teal,
+                ),
+                title: 'about.website'.tr,
+                subtitle: websiteUrl,
+                trailing: AppIcon(
+                  AppIcons.chevronRight,
+                  size: AppIconSize.sm,
+                  color: t.mutedForeground,
+                ),
+                onTap: () => unawaited(_openLink(websiteUrl, updater)),
+                onLongPress: () => _copyLink(websiteUrl),
+              ),
             ],
           ),
         ],
@@ -186,14 +220,27 @@ class AboutPage extends StatelessWidget {
   }
 
   Future<void> _openFeedback(UpdateController? updater) async {
+    await _openLink(feedbackUrl, updater, copiedKey: 'about.feedbackCopied');
+  }
+
+  Future<void> _openLink(
+    String url,
+    UpdateController? updater, {
+    String copiedKey = 'about.linkCopied',
+  }) async {
     final opened =
         await (updater?.platformBridge ??
                 const MethodChannelUpdatePlatformBridge())
-            .openUrl(feedbackUrl);
+            .openUrl(url);
     if (!opened) {
-      await Clipboard.setData(const ClipboardData(text: feedbackUrl));
-      AppToast.success('about.feedbackCopied'.tr);
+      await Clipboard.setData(ClipboardData(text: url));
+      AppToast.success(copiedKey.tr);
     }
+  }
+
+  void _copyLink(String url) {
+    Clipboard.setData(ClipboardData(text: url));
+    AppToast.success('about.linkCopied'.tr);
   }
 
   String? _updateRowSubtitle({
@@ -256,11 +303,7 @@ class AboutPage extends StatelessWidget {
 }
 
 class _AboutIcon extends StatelessWidget {
-  const _AboutIcon({
-    required this.icon,
-    required this.bg,
-    required this.color,
-  });
+  const _AboutIcon({required this.icon, required this.bg, required this.color});
 
   final String icon;
   final Color bg;

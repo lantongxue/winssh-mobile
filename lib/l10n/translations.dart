@@ -464,8 +464,11 @@ class AppTranslations extends Translations {
     'about.title': '关于',
     'about.version': '版本',
     'about.licenses': '开源许可',
+    'about.source': '开源项目',
+    'about.website': '官网',
     'about.feedback': '反馈',
     'about.feedbackCopied': '反馈链接已复制',
+    'about.linkCopied': '链接已复制',
 
     'share.unsupported': '此平台暂不支持分享该文件',
 
@@ -1168,8 +1171,11 @@ class AppTranslations extends Translations {
     'about.title': 'About',
     'about.version': 'Version',
     'about.licenses': 'Open source licenses',
+    'about.source': 'Open source project',
+    'about.website': 'Official website',
     'about.feedback': 'Feedback',
     'about.feedbackCopied': 'Feedback link copied',
+    'about.linkCopied': 'Link copied',
 
     'share.unsupported': 'Sharing this file is not supported on this platform',
 

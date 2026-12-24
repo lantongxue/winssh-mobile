@@ -27,7 +27,7 @@ class HostGroupView {
 }
 
 /// 主机列表状态：按 host_groups 分组展示、搜索即时过滤、协议筛选、
-/// 组内最近连接倒序（§5.1）。
+/// 组内按桌面端手动顺序展示，连接主机不会改变列表顺序（§5.1）。
 /// 最近连接时间为 UI 元数据，存 KV（§6.1 / §5.7 P1 口径）。
 class HostsController extends GetxController {
   /// 全部分组，按 host_groups.sort_order → name 排序（引擎给出）。
@@ -278,10 +278,8 @@ class HostsController extends GetxController {
 
   void _sortHosts(List<HostRow> list) {
     list.sort((a, b) {
-      // 按最近连接倒序，再按桌面端手动顺序、名称。
-      final la = _lastConnected[a.id] ?? 0;
-      final lb = _lastConnected[b.id] ?? 0;
-      if (la != lb) return lb.compareTo(la);
+      // 主机列表遵循桌面端手动顺序。最近连接只用于专门的快速进入区域，
+      // 不参与这里的排序，避免连接后主机被置顶。
       if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
       return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
     });
