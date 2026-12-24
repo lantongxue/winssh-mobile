@@ -55,7 +55,13 @@ class _CompactShellState extends State<CompactShell> {
     final tabIndex = Get.find<ShellController>().tab.value;
     return _TabBody(
       index: tabIndex,
-      child: IndexedStack(index: tabIndex, children: _navigators),
+      child: IndexedStack(
+        index: tabIndex,
+        children: [
+          for (var i = 0; i < _navigators.length; i++)
+            TickerMode(enabled: i == tabIndex, child: _navigators[i]),
+        ],
+      ),
     );
   });
 

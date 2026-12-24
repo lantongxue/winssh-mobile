@@ -11,6 +11,7 @@ class TransfersController extends GetxController {
   final tasks = <TransferProgress>[].obs;
   final selecting = false.obs;
   final selected = <String>{}.obs;
+  final Map<String, Rx<TransferProgress>> _progressById = {};
   StreamSubscription<TransferProgress>? _sub;
 
   TransfersApi get _api => Engine.instance.transfers;
@@ -19,20 +20,47 @@ class TransfersController extends GetxController {
   void onInit() {
     super.onInit();
     _sub = _api.onProgress.listen(_upsert);
-    _api.list().then((list) => tasks.assignAll(list));
+    _api.list().then((list) {
+      final ids = list.map((task) => task.id).toSet();
+      _progressById.removeWhere((id, _) => !ids.contains(id));
+      for (final task in list) {
+        final progress = _progressById[task.id];
+        if (progress == null) {
+          _progressById[task.id] = task.obs;
+        } else {
+          progress.value = task;
+        }
+      }
+      tasks.value = list.toList(growable: true);
+    });
   }
 
   @override
   void onClose() {
     _sub?.cancel();
+    _progressById.clear();
     super.onClose();
+  }
+
+  Rx<TransferProgress> progressOf(String id) {
+    final progress = _progressById[id];
+    if (progress == null) {
+      throw StateError('Unknown transfer task: $id');
+    }
+    return progress;
   }
 
   void _upsert(TransferProgress p) {
     final idx = tasks.indexWhere((t) => t.id == p.id);
     if (idx >= 0) {
-      tasks[idx] = p;
+      final progress = _progressById[p.id] ??= tasks[idx].obs;
+      final stateChanged = progress.value.state != p.state;
+      progress.value = p;
+      // The list is the structural snapshot used for grouping and sorting.
+      // Per-byte changes stay in the per-task Rx and update only that card.
+      if (stateChanged) tasks[idx] = p;
     } else {
+      _progressById[p.id] = p.obs;
       tasks.add(p);
     }
   }
@@ -134,6 +162,7 @@ class TransfersController extends GetxController {
   void remove(String id) {
     _api.remove(id);
     tasks.removeWhere((t) => t.id == id);
+    _progressById.remove(id);
     selected.remove(id);
     if (selecting.value && deletableTasks.isEmpty) {
       selecting.value = false;
@@ -171,6 +200,7 @@ class TransfersController extends GetxController {
     }
     final removedIds = list.map((t) => t.id).toSet();
     tasks.removeWhere((t) => removedIds.contains(t.id));
+    _progressById.removeWhere((id, _) => removedIds.contains(id));
     selected.removeAll(removedIds);
     if (selecting.value && deletableTasks.isEmpty) {
       selecting.value = false;
@@ -192,7 +222,9 @@ class TransfersController extends GetxController {
 
   void clearFinished() {
     _api.clearFinished();
+    final removedIds = tasks.where(isDeletable).map((t) => t.id).toSet();
     tasks.removeWhere(isDeletable);
+    _progressById.removeWhere((id, _) => removedIds.contains(id));
     selected.clear();
     selecting.value = false;
   }

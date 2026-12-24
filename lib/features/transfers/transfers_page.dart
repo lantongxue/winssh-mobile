@@ -272,7 +272,7 @@ class _TransfersBody extends StatelessWidget {
               child: _SectionTitle(item.text, color: item.color),
             );
           }
-          return _TransferCard(task: item as TransferProgress);
+          return _TransferCard(taskId: (item as TransferProgress).id);
         },
       );
     });
@@ -600,53 +600,56 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _TransferCard extends StatelessWidget {
-  const _TransferCard({required this.task});
+  const _TransferCard({required this.taskId});
 
-  final TransferProgress task;
+  final String taskId;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final c = Get.find<TransfersController>();
     final downloads = Get.find<DownloadsController>();
-    final p = task;
-    final deletable = TransfersController.isDeletable(p);
-
-    final (icon, accent, bg) = switch (p.state) {
-      TransferState.done => (
-        AppIcons.circleCheck,
-        t.success,
-        t.success.withValues(alpha: 0.14),
-      ),
-      TransferState.failed => (
-        AppIcons.circleX,
-        t.destructive,
-        t.destructive.withValues(alpha: 0.14),
-      ),
-      TransferState.running => (
-        p.direction == TransferDirection.down
-            ? AppIcons.download
-            : AppIcons.upload,
-        p.direction == TransferDirection.down ? t.primary : t.warning,
-        (p.direction == TransferDirection.down ? t.primary : t.warning)
-            .withValues(alpha: 0.14),
-      ),
-      TransferState.queued => (
-        p.direction == TransferDirection.down
-            ? AppIcons.download
-            : AppIcons.upload,
-        t.warning,
-        t.warning.withValues(alpha: 0.14),
-      ),
-      TransferState.cancelled => (AppIcons.circleX, t.mutedForeground, t.well),
-    };
-
-    final eta = p.bytesPerSec > 0
-        ? Fmt.eta(((p.total - p.done) / p.bytesPerSec).ceil())
-        : '';
-    final isDoneDownload = TransfersController.hasDownloadedFile(p);
+    final progress = c.progressOf(taskId);
 
     return Obx(() {
+      final p = progress.value;
+      final deletable = TransfersController.isDeletable(p);
+      final (icon, accent, bg) = switch (p.state) {
+        TransferState.done => (
+          AppIcons.circleCheck,
+          t.success,
+          t.success.withValues(alpha: 0.14),
+        ),
+        TransferState.failed => (
+          AppIcons.circleX,
+          t.destructive,
+          t.destructive.withValues(alpha: 0.14),
+        ),
+        TransferState.running => (
+          p.direction == TransferDirection.down
+              ? AppIcons.download
+              : AppIcons.upload,
+          p.direction == TransferDirection.down ? t.primary : t.warning,
+          (p.direction == TransferDirection.down ? t.primary : t.warning)
+              .withValues(alpha: 0.14),
+        ),
+        TransferState.queued => (
+          p.direction == TransferDirection.down
+              ? AppIcons.download
+              : AppIcons.upload,
+          t.warning,
+          t.warning.withValues(alpha: 0.14),
+        ),
+        TransferState.cancelled => (
+          AppIcons.circleX,
+          t.mutedForeground,
+          t.well,
+        ),
+      };
+      final eta = p.bytesPerSec > 0
+          ? Fmt.eta(((p.total - p.done) / p.bytesPerSec).ceil())
+          : '';
+      final isDoneDownload = TransfersController.hasDownloadedFile(p);
       final selecting = c.selecting.value;
       final isSelected = selecting && deletable && c.selected.contains(p.id);
 
@@ -970,7 +973,7 @@ class _TransferCard extends StatelessWidget {
       if (selecting && !deletable) {
         card = Opacity(opacity: 0.55, child: card);
       }
-      return card;
+      return RepaintBoundary(child: card);
     });
   }
 }

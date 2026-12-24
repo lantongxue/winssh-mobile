@@ -142,34 +142,100 @@ class SessionEntry {
 /// 全局会话表：返回只离开页面不断开；显式断开/关闭才结束连接（§4.3）。
 class SessionsController extends GetxController with WidgetsBindingObserver {
   final entries = <SessionEntry>[].obs;
+  final readyEntries = <SessionEntry>[].obs;
+  final liveEntries = <SessionEntry>[].obs;
+  final inactiveEntries = <SessionEntry>[].obs;
+
+  final Map<String, SessionEntry> _entryById = {};
+  final Map<String, Worker> _stateWorkers = {};
+  final Map<String, RxBool> _hostActivitySignals = {};
+  Set<String> _readyHostIds = const {};
   int _s3Seq = 0;
   int _webdavSeq = 0;
   int _ftpSeq = 0;
 
-  SessionEntry? byId(String id) {
-    for (final e in entries) {
-      if (e.id == id) return e;
-    }
-    return null;
-  }
+  SessionEntry? byId(String id) => _entryById[id];
 
   String? hostIdOfSession(String sessionId) => byId(sessionId)?.host.id;
 
-  int get activeCount =>
-      entries.where((e) => e.state.value == SessionState.ready).length;
+  int get activeCount => readyEntries.length;
 
   /// 查找指定主机当前处于 ready 状态的活跃会话（供主机列表标识、快捷 SFTP 与 S3 会话复用）。
   SessionEntry? activeSessionForHost(String hostId) {
-    for (final e in entries) {
-      if (e.host.id == hostId && e.state.value == SessionState.ready) {
+    for (final e in readyEntries) {
+      if (e.host.id == hostId) {
         return e;
       }
     }
     return null;
   }
 
-  bool hasActiveSessionForHost(String hostId) =>
-      activeSessionForHost(hostId) != null;
+  bool hasActiveSessionForHost(String hostId) {
+    final signal = _hostActivitySignals.putIfAbsent(hostId, () => false.obs);
+    return signal.value;
+  }
+
+  void _registerEntry(SessionEntry entry) {
+    _entryById[entry.id] = entry;
+    _stateWorkers[entry.id] = ever<SessionState>(
+      entry.state,
+      (_) => _rebuildEntryIndexes(),
+    );
+    _rebuildEntryIndexes();
+  }
+
+  void _unregisterEntry(SessionEntry entry) {
+    _stateWorkers.remove(entry.id)?.dispose();
+    _entryById.remove(entry.id);
+    _rebuildEntryIndexes();
+  }
+
+  void _rebuildEntryIndexes() {
+    final ready = <SessionEntry>[];
+    final live = <SessionEntry>[];
+    final inactive = <SessionEntry>[];
+    final nextReadyHostIds = <String>{};
+
+    for (final entry in entries) {
+      final state = entry.state.value;
+      if (state == SessionState.ready) {
+        ready.add(entry);
+        nextReadyHostIds.add(entry.host.id);
+      }
+      if (state == SessionState.disconnected || state == SessionState.failed) {
+        inactive.add(entry);
+      } else {
+        live.add(entry);
+      }
+    }
+
+    for (final hostId in {..._readyHostIds, ...nextReadyHostIds}) {
+      final signal = _hostActivitySignals.putIfAbsent(hostId, () => false.obs);
+      final isActive = nextReadyHostIds.contains(hostId);
+      if (signal.value != isActive) signal.value = isActive;
+    }
+    _readyHostIds = nextReadyHostIds;
+    _replaceEntriesIfChanged(readyEntries, ready);
+    _replaceEntriesIfChanged(liveEntries, live);
+    _replaceEntriesIfChanged(inactiveEntries, inactive);
+  }
+
+  static void _replaceEntriesIfChanged(
+    RxList<SessionEntry> target,
+    List<SessionEntry> next,
+  ) {
+    if (target.length == next.length) {
+      var same = true;
+      for (var i = 0; i < target.length; i++) {
+        if (!identical(target[i], next[i])) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return;
+    }
+    target.assignAll(next);
+  }
 
   /// 打开或复用一台 S3 主机的会话：
   /// - [createNew] 为 false（默认）时优先复用该主机最近的活跃 S3 会话，保留当前深层路径；
@@ -205,6 +271,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
       initialPath: initialPath ?? '/',
     );
     entries.add(entry);
+    _registerEntry(entry);
     return entry;
   }
 
@@ -251,6 +318,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
       initialPath: startPath,
     );
     entries.add(entry);
+    _registerEntry(entry);
     return entry;
   }
 
@@ -274,6 +342,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
       id: 'ftp_sess_${++_ftpSeq}_${host.id}',
     );
     entries.add(entry);
+    _registerEntry(entry);
     return entry;
   }
 
@@ -383,6 +452,11 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final worker in _stateWorkers.values) {
+      worker.dispose();
+    }
+    _stateWorkers.clear();
+    _entryById.clear();
     for (final e in entries) {
       e.dispose();
       if (e.isFtp) Engine.instance.ftp.close(e.id);
@@ -437,6 +511,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     final entry = SessionEntry(host: host, session: session);
     _wire(entry);
     entries.add(entry);
+    _registerEntry(entry);
     return entry;
   }
 
@@ -590,5 +665,6 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     if (entry.isFtp) Engine.instance.ftp.close(entry.id);
     if (!entry.isStatelessStorage) entry.session.dispose();
     entries.remove(entry);
+    _unregisterEntry(entry);
   }
 }

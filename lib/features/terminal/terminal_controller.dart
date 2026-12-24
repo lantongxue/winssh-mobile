@@ -36,7 +36,11 @@ class TerminalController extends GetxController {
   final bannerVisible = false.obs;
 
   final StringBuffer _copyBuffer = StringBuffer();
+  final StringBuffer _terminalPending = StringBuffer();
   static const _copyCap = 1024 * 1024;
+  static const _terminalBatchCap = 64 * 1024;
+  static const _terminalBatchWindow = Duration(milliseconds: 8);
+  Timer? _terminalBatchTimer;
   final List<StreamSubscription<dynamic>> _subs = [];
   final List<Worker> _workers = [];
 
@@ -89,7 +93,7 @@ class TerminalController extends GetxController {
     );
     _subs.add(
       entry.session.onData.listen((data) {
-        terminal.write(data);
+        _queueTerminalData(data);
         _appendCopy(data);
       }),
     );
@@ -139,6 +143,26 @@ class TerminalController extends GetxController {
         ..clear()
         ..write(text.substring(text.length - _copyCap));
     }
+  }
+
+  void _queueTerminalData(String data) {
+    if (data.isEmpty || isClosed) return;
+    _terminalPending.write(data);
+    if (_terminalPending.length >= _terminalBatchCap) {
+      _terminalBatchTimer?.cancel();
+      _terminalBatchTimer = null;
+      _flushTerminalData();
+      return;
+    }
+    _terminalBatchTimer ??= Timer(_terminalBatchWindow, _flushTerminalData);
+  }
+
+  void _flushTerminalData() {
+    _terminalBatchTimer = null;
+    if (_terminalPending.isEmpty || isClosed) return;
+    final data = _terminalPending.toString();
+    _terminalPending.clear();
+    terminal.write(data);
   }
 
   void _onTerminalOutput(String data) {
@@ -355,6 +379,9 @@ class TerminalController extends GetxController {
   @override
   void onClose() {
     entry.terminalAttached = false;
+    _terminalBatchTimer?.cancel();
+    _terminalBatchTimer = null;
+    _terminalPending.clear();
     for (final s in _subs) {
       s.cancel();
     }

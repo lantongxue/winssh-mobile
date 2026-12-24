@@ -49,11 +49,8 @@ class HostBrowser extends StatelessWidget {
             : const _EmptyHostsOnboarding();
       }
 
-      final activeSessions =
-          sessions.entries
-              .where((e) => e.state.value == SessionState.ready)
-              .toList()
-            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final activeSessions = sessions.readyEntries.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final activeCount = activeSessions.length;
 
       // 最后一个活跃会话关闭后自动退出「仅看活跃」筛选，避免列表空掉。
@@ -1279,9 +1276,9 @@ class _FleetGridCardState extends State<_FleetGridCard> {
     final shell = Get.find<ShellController>();
     final host = widget.host;
     final radius = t.hostCardRadius;
-    final lastMs = hosts.lastConnectedMs(host.id);
 
     return Obx(() {
+      final lastMs = hosts.lastConnectedMs(host.id);
       final easytier = Get.isRegistered<EasyTierController>()
           ? Get.find<EasyTierController>()
           : null;

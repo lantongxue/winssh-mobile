@@ -120,24 +120,10 @@ class SessionsPage extends StatelessWidget {
             message: 'sessions.emptyMessage'.tr,
           );
         }
-        final active =
-            sessions.entries
-                .where(
-                  (e) =>
-                      e.state.value != SessionState.disconnected &&
-                      e.state.value != SessionState.failed,
-                )
-                .toList()
-              ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        final inactive =
-            sessions.entries
-                .where(
-                  (e) =>
-                      e.state.value == SessionState.disconnected ||
-                      e.state.value == SessionState.failed,
-                )
-                .toList()
-              ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final active = sessions.liveEntries.toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final inactive = sessions.inactiveEntries.toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
         final items = <_SessionListItem>[
           if (active.isNotEmpty) ...[

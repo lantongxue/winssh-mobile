@@ -26,6 +26,46 @@ class HostGroupView {
   int get count => hosts.length;
 }
 
+class _HostSearchIndex {
+  const _HostSearchIndex({
+    required this.displayName,
+    required this.endpoint,
+    required this.user,
+    required this.hostname,
+    required this.s3Bucket,
+    required this.s3Preset,
+    required this.webdavRoot,
+    required this.tags,
+  });
+
+  final String displayName;
+  final String endpoint;
+  final String user;
+  final String hostname;
+  final String s3Bucket;
+  final String s3Preset;
+  final String webdavRoot;
+  final List<String> tags;
+}
+
+class _HostDerivedData {
+  const _HostDerivedData({
+    required this.presentKinds,
+    required this.matchedCount,
+    required this.kindCounts,
+    required this.groupCounts,
+    required this.filtered,
+    required this.grouped,
+  });
+
+  final List<HostKind> presentKinds;
+  final int matchedCount;
+  final Map<HostKind, int> kindCounts;
+  final Map<int, int> groupCounts;
+  final List<HostRow> filtered;
+  final List<HostGroupView> grouped;
+}
+
 /// 主机列表状态：按 host_groups 分组展示、搜索即时过滤、协议筛选、
 /// 组内按桌面端手动顺序展示，连接主机不会改变列表顺序（§5.1）。
 /// 最近连接时间为 UI 元数据，存 KV（§6.1 / §5.7 P1 口径）。
@@ -49,8 +89,16 @@ class HostsController extends GetxController {
   final collapsedGroups = <int>{}.obs;
 
   final loading = false.obs;
+  final recentRevision = 0.obs;
 
   final Map<String, int> _lastConnected = {};
+  final Map<String, HostRow> _hostById = {};
+  final Map<int, String> _groupNamesById = {};
+  final Map<String, _HostSearchIndex> _searchIndex = {};
+  int _dataRevision = 0;
+  int _collapseRevision = 0;
+  String? _derivedKey;
+  _HostDerivedData? _derived;
   SharedPreferences? _prefs;
 
   HostsApi get _api => Engine.instance.hosts;
@@ -72,6 +120,7 @@ class HostsController extends GetxController {
       rows.map((h) => h.copyWith(promptEveryTime: promptIds.contains(h.id))),
     );
     groups.assignAll(groupRows);
+    _rebuildIndex();
 
     // 恢复/删除后分组可能已不存在：清掉悬空的收起状态、分组快跳与协议筛选。
     final groupIds = groupRows.map((g) => g.id).toSet();
@@ -117,63 +166,200 @@ class HostsController extends GetxController {
 
   String get _normalizedQuery => query.value.trim().toLowerCase();
 
+  void _rebuildIndex() {
+    _dataRevision++;
+    _derivedKey = null;
+    _derived = null;
+    _groupNamesById
+      ..clear()
+      ..addEntries(groups.map((group) => MapEntry(group.id, group.name)));
+    _hostById
+      ..clear()
+      ..addEntries(hosts.map((host) => MapEntry(host.id, host)));
+    _searchIndex
+      ..clear()
+      ..addEntries(
+        hosts.map(
+          (host) => MapEntry(
+            host.id,
+            _HostSearchIndex(
+              displayName: host.displayName.toLowerCase(),
+              endpoint: host.endpoint.toLowerCase(),
+              user: host.user.toLowerCase(),
+              hostname: host.hostname.toLowerCase(),
+              s3Bucket: host.s3Settings.bucket.toLowerCase(),
+              s3Preset: host.s3Settings.preset.toLowerCase(),
+              webdavRoot: host.webdavSettings.root.toLowerCase(),
+              tags: [for (final tag in host.tags) tag.toLowerCase()],
+            ),
+          ),
+        ),
+      );
+  }
+
+  String get _viewKey {
+    final kind = kindFilter.value?.name ?? '';
+    return '$_dataRevision|$_collapseRevision|$_normalizedQuery|$kind|'
+        '${groupFilter.value}|${activeOnly.value}';
+  }
+
+  void _ensureDerived() {
+    // Keep the caller subscribed even when another path (for example load())
+    // populated the cache before the widget entered its Obx builder.
+    hosts.length;
+    groups.length;
+    collapsedGroups.length;
+    final key = _viewKey;
+    if (_derivedKey == key && _derived != null) return;
+
+    final q = _normalizedQuery;
+    final kind = kindFilter.value;
+    final selectedGroup = groupFilter.value;
+    final onlyActive = activeOnly.value;
+    final searching = q.isNotEmpty;
+    final narrowed =
+        searching || kind != null || onlyActive || selectedGroup != null;
+    final sessions = onlyActive && Get.isRegistered<SessionsController>()
+        ? Get.find<SessionsController>()
+        : null;
+    final easytier = onlyActive && Get.isRegistered<EasyTierController>()
+        ? Get.find<EasyTierController>()
+        : null;
+
+    final present = <HostKind>{};
+    final kindCounts = <HostKind, int>{};
+    final groupCounts = <int, int>{};
+    final filtered = <HostRow>[];
+    final byGroup = <int, List<HostRow>>{};
+
+    for (final host in hosts) {
+      final hostKind = HostKind.fromStrOrDefault(host.kind);
+      present.add(hostKind);
+      final groupName = _groupName(host.groupId);
+      final matchesSearch = _matches(host, groupName, q);
+      if (matchesSearch) {
+        kindCounts[hostKind] = (kindCounts[hostKind] ?? 0) + 1;
+        groupCounts[host.groupId] = (groupCounts[host.groupId] ?? 0) + 1;
+      }
+
+      if (matchesSearch && (kind == null || hostKind == kind)) {
+        filtered.add(host);
+      }
+
+      if (selectedGroup != null && host.groupId != selectedGroup) continue;
+      if (onlyActive) {
+        final liveSession = sessions?.hasActiveSessionForHost(host.id) ?? false;
+        final liveEasyTier = easytier?.isRunning(host.id) ?? false;
+        if (!liveSession && !liveEasyTier) continue;
+      }
+      if (kind != null && hostKind != kind) continue;
+      if (!matchesSearch) continue;
+      (byGroup[host.groupId] ??= <HostRow>[]).add(host);
+    }
+
+    _sortHosts(filtered);
+    final orderedKinds = [
+      for (final hostKind in HostKind.all)
+        if (present.contains(hostKind)) hostKind,
+    ];
+
+    final grouped = <HostGroupView>[];
+    for (final group in groups) {
+      if (selectedGroup != null && group.id != selectedGroup) continue;
+      final list = byGroup[group.id] ?? <HostRow>[];
+      _sortHosts(list);
+      if (list.isEmpty && narrowed && selectedGroup != group.id) continue;
+      grouped.add(
+        HostGroupView(
+          group: group,
+          hosts: list,
+          expanded:
+              searching ||
+              onlyActive ||
+              selectedGroup == group.id ||
+              !collapsedGroups.contains(group.id),
+        ),
+      );
+    }
+
+    // 数据契约里 hosts.group_id 有外键；真遇到悬空引用也不能把主机藏掉。
+    if (selectedGroup == null) {
+      final known = _groupNamesById.keys.toSet();
+      final orphans = <HostRow>[];
+      for (final host in hosts) {
+        if (known.contains(host.groupId)) continue;
+        final hostKind = HostKind.fromStrOrDefault(host.kind);
+        if (onlyActive) {
+          final liveSession =
+              sessions?.hasActiveSessionForHost(host.id) ?? false;
+          final liveEasyTier = easytier?.isRunning(host.id) ?? false;
+          if (!liveSession && !liveEasyTier) continue;
+        }
+        if (kind != null && hostKind != kind) continue;
+        if (!_matches(host, '', q)) continue;
+        orphans.add(host);
+      }
+      if (orphans.isNotEmpty ||
+          (!narrowed && hosts.isNotEmpty && groups.isEmpty)) {
+        _sortHosts(orphans);
+        grouped.add(
+          HostGroupView(
+            group: const HostGroup(id: -1, name: ''),
+            hosts: orphans,
+            expanded: searching || onlyActive || !collapsedGroups.contains(-1),
+          ),
+        );
+      }
+    }
+
+    _derivedKey = key;
+    _derived = _HostDerivedData(
+      presentKinds: orderedKinds,
+      matchedCount: q.isEmpty
+          ? hosts.length
+          : kindCounts.values.fold(0, (sum, count) => sum + count),
+      kindCounts: kindCounts,
+      groupCounts: groupCounts,
+      filtered: filtered,
+      grouped: grouped,
+    );
+  }
+
   /// 数据里真实出现过的协议，按 [HostKind.all] 的顺序 —— 筛选片顺序因此
   /// 固定，不随哪台主机先建而跳。一台都没有的协议不出片。
   List<HostKind> get presentKinds {
-    final present = hosts.map((h) => HostKind.fromStrOrDefault(h.kind)).toSet();
-    return [
-      for (final kind in HostKind.all)
-        if (present.contains(kind)) kind,
-    ];
+    _ensureDerived();
+    return _derived!.presentKinds;
   }
 
   /// “全部”筛选片上的计数：只看搜索词，不看协议筛选（与桌面端一致，
   /// 换协议时这个数才不会跳来跳去）。
   int get matchedCount {
-    final q = _normalizedQuery;
-    if (q.isEmpty) return hosts.length;
-    return hosts.where((h) => _matches(h, _groupName(h.groupId), q)).length;
+    _ensureDerived();
+    return _derived!.matchedCount;
   }
 
   /// 各协议在当前搜索词下的主机数（供 V2 筛选片显示如 `SSH 11`）。
   Map<HostKind, int> get kindCounts {
-    final q = _normalizedQuery;
-    final counts = <HostKind, int>{};
-    for (final h in hosts) {
-      if (q.isNotEmpty && !_matches(h, _groupName(h.groupId), q)) continue;
-      final k = HostKind.fromStrOrDefault(h.kind);
-      counts[k] = (counts[k] ?? 0) + 1;
-    }
-    return counts;
+    _ensureDerived();
+    return _derived!.kindCounts;
   }
 
   /// 搜索 + 协议筛选后的扁平常量列表（保留给既有调用方/tests）。
   List<HostRow> get filtered {
-    final q = _normalizedQuery;
-    final kind = kindFilter.value;
-    final list = hosts.where((h) {
-      if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
-        return false;
-      }
-      return _matches(h, _groupName(h.groupId), q);
-    }).toList();
-    _sortHosts(list);
-    return list;
+    _ensureDerived();
+    return _derived!.filtered;
   }
 
   /// 各分组在当前搜索词下的主机数（供 V3 分组快跳筛选片显示）。
   Map<int, int> get groupCounts {
-    final q = _normalizedQuery;
-    final counts = <int, int>{};
-    for (final h in hosts) {
-      if (q.isNotEmpty && !_matches(h, _groupName(h.groupId), q)) continue;
-      counts[h.groupId] = (counts[h.groupId] ?? 0) + 1;
-    }
-    return counts;
+    _ensureDerived();
+    return _derived!.groupCounts;
   }
 
   /// 最近连接/活跃优先的主机列表（供平板舰队总览与收起图标轨使用）。
   List<HostRow> get recentConnectable {
+    recentRevision.value;
     final sessions = Get.isRegistered<SessionsController>()
         ? Get.find<SessionsController>()
         : null;
@@ -201,79 +387,8 @@ class HostsController extends GetxController {
   /// 分组视图：始终按分组归类；搜索或协议/活跃/分组筛选时隐藏空分组。
   /// 未筛选时保留空分组（与桌面端一致）。
   List<HostGroupView> get grouped {
-    final q = _normalizedQuery;
-    final kind = kindFilter.value;
-    final selectedGroup = groupFilter.value;
-    final onlyActive = activeOnly.value;
-    final searching = q.isNotEmpty;
-    final narrowed =
-        searching || kind != null || onlyActive || selectedGroup != null;
-    final sessions = onlyActive && Get.isRegistered<SessionsController>()
-        ? Get.find<SessionsController>()
-        : null;
-    final easytier = onlyActive && Get.isRegistered<EasyTierController>()
-        ? Get.find<EasyTierController>()
-        : null;
-    final views = <HostGroupView>[];
-
-    for (final group in groups) {
-      if (selectedGroup != null && group.id != selectedGroup) continue;
-      final list = hosts.where((h) {
-        if (h.groupId != group.id) return false;
-        if (onlyActive) {
-          final liveSession = sessions?.hasActiveSessionForHost(h.id) ?? false;
-          final liveEt = easytier?.isRunning(h.id) ?? false;
-          if (!liveSession && !liveEt) return false;
-        }
-        if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
-          return false;
-        }
-        return _matches(h, group.name, q);
-      }).toList();
-      _sortHosts(list);
-      if (list.isEmpty && narrowed && selectedGroup != group.id) continue;
-      views.add(
-        HostGroupView(
-          group: group,
-          hosts: list,
-          // 搜索 / 活跃 / 单组快跳时全部展开；清空后回到用户自己的开合状态。
-          expanded:
-              searching ||
-              onlyActive ||
-              selectedGroup == group.id ||
-              !collapsedGroups.contains(group.id),
-        ),
-      );
-    }
-
-    // 数据契约里 hosts.group_id 有外键；真遇到悬空引用也不能把主机藏掉。
-    if (selectedGroup == null) {
-      final known = groups.map((g) => g.id).toSet();
-      final orphans = hosts.where((h) {
-        if (known.contains(h.groupId)) return false;
-        if (onlyActive) {
-          final liveSession = sessions?.hasActiveSessionForHost(h.id) ?? false;
-          final liveEt = easytier?.isRunning(h.id) ?? false;
-          if (!liveSession && !liveEt) return false;
-        }
-        if (kind != null && HostKind.fromStrOrDefault(h.kind) != kind) {
-          return false;
-        }
-        return _matches(h, '', q);
-      }).toList();
-      if (orphans.isNotEmpty ||
-          (!narrowed && hosts.isNotEmpty && groups.isEmpty)) {
-        _sortHosts(orphans);
-        views.add(
-          HostGroupView(
-            group: const HostGroup(id: -1, name: ''),
-            hosts: orphans,
-            expanded: searching || onlyActive || !collapsedGroups.contains(-1),
-          ),
-        );
-      }
-    }
-    return views;
+    _ensureDerived();
+    return _derived!.grouped;
   }
 
   void _sortHosts(List<HostRow> list) {
@@ -281,21 +396,25 @@ class HostsController extends GetxController {
       // 主机列表遵循桌面端手动顺序。最近连接只用于专门的快速进入区域，
       // 不参与这里的排序，避免连接后主机被置顶。
       if (a.sortOrder != b.sortOrder) return a.sortOrder.compareTo(b.sortOrder);
-      return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+      final aName =
+          _searchIndex[a.id]?.displayName ?? a.displayName.toLowerCase();
+      final bName =
+          _searchIndex[b.id]?.displayName ?? b.displayName.toLowerCase();
+      return aName.compareTo(bName);
     });
   }
 
   String _groupName(int id) {
-    for (final group in groups) {
-      if (group.id == id) return group.name;
-    }
-    return '';
+    return _groupNamesById[id] ?? '';
   }
 
   /// 搜索口径与桌面端一致：名称 / 地址 / 用户名 / 分组名 / 标签；
   /// 支持 `tag:x`、`tag：x`、`#x` 显式按标签过滤。
-  static bool _matches(HostRow h, String groupName, String q) {
+  bool _matches(HostRow h, String groupName, String q) {
     if (q.isEmpty) return true;
+
+    final index = _searchIndex[h.id];
+    if (index == null) return false;
 
     var tagQuery = '';
     var tagSearch = false;
@@ -307,32 +426,33 @@ class HostsController extends GetxController {
       tagQuery = q.substring(1).trim();
     }
     if (tagSearch) {
-      if (tagQuery.isEmpty) return h.tags.isNotEmpty;
-      return h.tags.any((t) => t.toLowerCase().contains(tagQuery));
+      if (tagQuery.isEmpty) return index.tags.isNotEmpty;
+      return index.tags.any((tag) => tag.contains(tagQuery));
     }
 
-    return h.displayName.toLowerCase().contains(q) ||
-        h.endpoint.toLowerCase().contains(q) ||
-        h.user.toLowerCase().contains(q) ||
-        h.hostname.toLowerCase().contains(q) ||
-        h.s3Settings.bucket.toLowerCase().contains(q) ||
-        h.s3Settings.preset.toLowerCase().contains(q) ||
-        h.webdavSettings.root.toLowerCase().contains(q) ||
+    return index.displayName.contains(q) ||
+        index.endpoint.contains(q) ||
+        index.user.contains(q) ||
+        index.hostname.contains(q) ||
+        index.s3Bucket.contains(q) ||
+        index.s3Preset.contains(q) ||
+        index.webdavRoot.contains(q) ||
         groupName.toLowerCase().contains(q) ||
-        h.tags.any((t) => t.toLowerCase().contains(q));
+        index.tags.any((tag) => tag.contains(q));
   }
 
   void setKindFilter(HostKind? kind) {
-    activeOnly.value = false;
-    groupFilter.value = null;
+    if (activeOnly.value) activeOnly.value = false;
+    if (groupFilter.value != null) groupFilter.value = null;
     if (kindFilter.value == kind) return;
     kindFilter.value = kind;
   }
 
   void setGroupFilter(int? groupId) {
-    activeOnly.value = false;
-    kindFilter.value = null;
-    groupFilter.value = groupFilter.value == groupId ? null : groupId;
+    if (activeOnly.value) activeOnly.value = false;
+    if (kindFilter.value != null) kindFilter.value = null;
+    final next = groupFilter.value == groupId ? null : groupId;
+    if (groupFilter.value != next) groupFilter.value = next;
   }
 
   void setActiveOnly(bool value) {
@@ -346,6 +466,8 @@ class HostsController extends GetxController {
   /// 点分组头开合。搜索中也可点：收起选择先记下，清空搜索后生效。
   void toggleGroup(int id) {
     if (!collapsedGroups.remove(id)) collapsedGroups.add(id);
+    _collapseRevision++;
+    _derivedKey = null;
   }
 
   /// 重命名分组。名称校验（非空、不重名）由调用方在对话框里做。
@@ -368,14 +490,10 @@ class HostsController extends GetxController {
     await load();
   }
 
-  HostRow? byId(String id) {
-    for (final h in hosts) {
-      if (h.id == id) return h;
-    }
-    return null;
-  }
+  HostRow? byId(String id) => _hostById[id];
 
   int? lastConnectedMs(String id) {
+    recentRevision.value;
     final ms = _lastConnected[id] ?? 0;
     return ms == 0 ? null : ms;
   }
@@ -456,6 +574,6 @@ class HostsController extends GetxController {
     final now = DateTime.now().millisecondsSinceEpoch;
     _lastConnected[id] = now;
     await _prefs?.setInt('host.last_connected.$id', now);
-    hosts.refresh();
+    recentRevision.value++;
   }
 }

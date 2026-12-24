@@ -237,12 +237,12 @@ class _Sidebar extends StatelessWidget {
                     alignment: AlignmentDirectional.centerStart,
                     minWidth: 312,
                     maxWidth: 312,
-                    child: _maybeFade(
-                      _labelOpacity,
-                      IgnorePointer(
-                        ignoring: _rail,
-                        child: Column(
-                          children: [
+                    child: IgnorePointer(
+                      ignoring: _rail,
+                      child: Column(
+                        children: [
+                          _maybeFade(
+                            _labelOpacity,
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.md,
@@ -258,10 +258,10 @@ class _Sidebar extends StatelessWidget {
                                 onChanged: (v) => hosts.query.value = v,
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            hostBrowser,
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          hostBrowser,
+                        ],
                       ),
                     ),
                   ),
