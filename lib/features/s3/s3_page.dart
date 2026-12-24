@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:get/get.dart';
 
@@ -21,12 +20,11 @@ import '../../ui/page.dart';
 import '../../ui/sheet.dart';
 import '../../ui/style.dart';
 import '../../ui/surface.dart';
-import '../../ui/toast.dart';
 import '../../ui/tokens.dart';
 import '../../utils/format.dart';
-import '../../utils/share.dart';
 import '../hosts/host_actions.dart';
 import 's3_controller.dart';
+import 's3_object_detail_sheet.dart';
 
 export 's3_controller.dart';
 
@@ -285,7 +283,12 @@ class _S3PageState extends State<S3Page> {
           label: 's3.presignTitle'.tr,
           icon: AppIcons.link,
           iconColor: t.warning,
-          onTap: () => _showObjectDetails(context, c, e),
+          onTap: () => _showObjectDetails(
+            this.context,
+            c,
+            e,
+            initialTab: S3ObjectDetailTab.share,
+          ),
         ),
       ],
       AppMenuEntry(
@@ -293,7 +296,7 @@ class _S3PageState extends State<S3Page> {
         label: 'sftp.rename'.tr,
         icon: AppIcons.pencil,
         iconColor: t.sky,
-        onTap: () => c.rename(context, e),
+        onTap: () => c.rename(this.context, e),
       ),
       if (e.isFile)
         AppMenuEntry(
@@ -301,7 +304,7 @@ class _S3PageState extends State<S3Page> {
           label: 'sftp.details'.tr,
           icon: AppIcons.info,
           iconColor: t.mutedForeground,
-          onTap: () => _showObjectDetails(context, c, e),
+          onTap: () => _showObjectDetails(this.context, c, e),
         ),
       AppMenuEntry(
         id: 'copyKey',
@@ -328,24 +331,27 @@ class _S3PageState extends State<S3Page> {
     ]);
   }
 
-  void _showObjectDetails(BuildContext context, S3Controller c, S3Entry e) {
-    final t = context.tokens;
-    final (icon, color, bg) = S3Page.visualTypeOf(e, t);
+  void _showObjectDetails(
+    BuildContext context,
+    S3Controller c,
+    S3Entry e, {
+    S3ObjectDetailTab initialTab = S3ObjectDetailTab.info,
+  }) {
+    final pageContext = this.context;
     showAppSheet<void>(
       context,
-      title: e.name,
-      maxWidth: 560,
-      leading: Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        alignment: Alignment.center,
-        child: AppIcon(icon, size: 15, color: color),
+      maxWidth: 640,
+      maxHeightFraction: 0.90,
+      contentPadding: EdgeInsets.zero,
+      child: S3ObjectDetailSheet(
+        controller: c,
+        entry: e,
+        initialTab: initialTab,
+        visualTypeOf: S3Page.visualTypeOf,
+        onDownload: () => c.download(e),
+        onRename: () => c.rename(pageContext, e),
+        onDelete: () => c.delete(pageContext, e),
       ),
-      child: _S3ObjectDetailSheet(controller: c, entry: e),
     );
   }
 
@@ -632,7 +638,12 @@ class _S3PageState extends State<S3Page> {
                           selecting: selecting,
                           isWide: isWide,
                           onEntryMenu: (ctx, e) => _showEntryMenu(ctx, c, e),
-                          onDetails: (e) => _showObjectDetails(context, c, e),
+                          onDetails: (e, tab) => _showObjectDetails(
+                            context,
+                            c,
+                            e,
+                            initialTab: tab,
+                          ),
                         ),
                       ),
                     ],
@@ -964,7 +975,7 @@ class _S3DirectoryBody extends StatelessWidget {
   final bool selecting;
   final bool isWide;
   final void Function(BuildContext, S3Entry) onEntryMenu;
-  final void Function(S3Entry) onDetails;
+  final void Function(S3Entry, S3ObjectDetailTab) onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -1122,7 +1133,7 @@ class _S3DirectoryBody extends StatelessWidget {
                       selecting: selecting,
                       isWide: isWide,
                       onMenu: (itemContext) => onEntryMenu(itemContext, e),
-                      onDetails: () => onDetails(e),
+                      onDetails: (tab) => onDetails(e, tab),
                     );
                   }
 
@@ -1181,7 +1192,7 @@ class _S3EntryRow extends StatelessWidget {
   final bool selecting;
   final bool isWide;
   final void Function(BuildContext) onMenu;
-  final VoidCallback onDetails;
+  final void Function(S3ObjectDetailTab) onDetails;
 
   String _formatBucketDate(DateTime dt) {
     final local = dt.toLocal();
@@ -1209,7 +1220,7 @@ class _S3EntryRow extends StatelessWidget {
             } else if (!e.isFile) {
               controller.enter(e);
             } else {
-              onDetails();
+              onDetails(S3ObjectDetailTab.info);
             }
           },
           onLongPress: (selecting || e.isBucket)
@@ -1237,6 +1248,7 @@ class _S3EntryRow extends StatelessWidget {
                             AppIcons.check,
                             size: 12,
                             color: t.primaryForeground,
+                            preserveColor: true,
                           )
                         : null,
                   ),
@@ -1378,7 +1390,7 @@ class _S3EntryRow extends StatelessWidget {
                     iconSize: 14,
                     color: t.warning,
                     tooltip: 's3.presignTitle'.tr,
-                    onPressed: onDetails,
+                    onPressed: () => onDetails(S3ObjectDetailTab.share),
                   ),
                   AppIconButton(
                     icon: AppIcons.download,
@@ -1403,383 +1415,6 @@ class _S3EntryRow extends StatelessWidget {
 
     if (!selecting || e.isBucket) return buildRow(false);
     return Obx(() => buildRow(controller.isSelected(e.name)));
-  }
-}
-
-/// 对象详情 + SigV4 预签名临时外链分享弹层（视觉稿 S4）。
-class _S3ObjectDetailSheet extends StatefulWidget {
-  const _S3ObjectDetailSheet({required this.controller, required this.entry});
-
-  final S3Controller controller;
-  final S3Entry entry;
-
-  @override
-  State<_S3ObjectDetailSheet> createState() => _S3ObjectDetailSheetState();
-}
-
-class _S3ObjectDetailSheetState extends State<_S3ObjectDetailSheet> {
-  static const List<(Duration, String)> _expiries = [
-    (Duration(minutes: 15), 's3.exp15m'),
-    (Duration(hours: 1), 's3.exp1h'),
-    (Duration(hours: 24), 's3.exp24h'),
-    (Duration(days: 7), 's3.exp7d'),
-  ];
-
-  int _expiryIndex = 1; // 默认 1 小时
-  S3ObjectDetail? _detail;
-  bool _loadingDetail = true;
-  String? _presignUrl;
-  String? _presignError;
-  bool _loadingPresign = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchDetail();
-    _refreshPresign();
-  }
-
-  Future<void> _fetchDetail() async {
-    final detail = await widget.controller.loadDetail(widget.entry);
-    if (!mounted) return;
-    setState(() {
-      _detail = detail;
-      _loadingDetail = false;
-    });
-  }
-
-  Future<void> _refreshPresign() async {
-    setState(() {
-      _loadingPresign = true;
-      _presignError = null;
-    });
-    try {
-      final url = await widget.controller.presignUrl(
-        widget.entry,
-        _expiries[_expiryIndex].$1,
-      );
-      if (!mounted) return;
-      setState(() {
-        _presignUrl = url;
-        _loadingPresign = false;
-      });
-    } on EngineException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _presignUrl = null;
-        _presignError = e.message;
-        _loadingPresign = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _presignUrl = null;
-        _presignError = '$e';
-        _loadingPresign = false;
-      });
-    }
-  }
-
-  void _selectExpiry(int index) {
-    if (_expiryIndex == index) return;
-    setState(() => _expiryIndex = index);
-    _refreshPresign();
-  }
-
-  String _formatFullTimestamp(DateTime dt) {
-    final local = dt.toLocal();
-    return '${local.year.toString().padLeft(4, '0')}-'
-        '${local.month.toString().padLeft(2, '0')}-'
-        '${local.day.toString().padLeft(2, '0')} '
-        '${local.hour.toString().padLeft(2, '0')}:'
-        '${local.minute.toString().padLeft(2, '0')}:'
-        '${local.second.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final e = widget.entry;
-    final c = widget.controller;
-    final size = _detail?.size ?? e.size;
-    final contentType =
-        _detail?.contentType ??
-        e.contentType ??
-        (_loadingDetail ? '…' : 'application/octet-stream');
-    final etag = _detail?.etag ?? e.etag;
-    final modified = _detail?.modified ?? e.modified;
-
-    final rows = <Widget>[
-      _DetailRow(label: 's3.objectKey'.tr, value: e.key, copyable: true),
-      _DetailRow(label: 'S3 URI', value: e.s3Uri, copyable: true),
-      _DetailRow(
-        label: 'sftp.size'.tr,
-        value: '${Fmt.bytes(size)} ($size B)',
-        monospace: true,
-      ),
-      _DetailRow(
-        label: 's3.contentType'.tr,
-        value: contentType,
-        monospace: true,
-      ),
-      if (etag != null && etag.isNotEmpty)
-        _DetailRow(label: 'ETag', value: etag, copyable: true),
-      if (modified != null)
-        _DetailRow(
-          label: 'sftp.modified'.tr,
-          value: _formatFullTimestamp(modified),
-          monospace: true,
-        ),
-    ];
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSolidScope(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: t.card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: t.cardBorder),
-                    ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < rows.length; i++) ...[
-                          rows[i],
-                          if (i < rows.length - 1)
-                            Divider(
-                              height: 1,
-                              indent: 14,
-                              endIndent: 14,
-                              color: t.dividerHairline,
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // ── 预签名临时外链模块 ──
-                AppSolidScope(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: t.warning.withValues(
-                        alpha: t.isDark ? 0.10 : 0.06,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: t.warningRing),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            AppIcon(AppIcons.link, size: 15, color: t.warning),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                's3.presignTitle'.tr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: t.foreground,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const AppBadge(
-                              label: 'SigV4',
-                              tone: AppBadgeTone.warning,
-                              monospace: true,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            for (var i = 0; i < _expiries.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              Expanded(
-                                child: Material(
-                                  color: _expiryIndex == i ? t.warning : t.card,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    side: BorderSide(
-                                      color: _expiryIndex == i
-                                          ? t.warning
-                                          : t.cardBorder,
-                                    ),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: () => _selectExpiry(i),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 6,
-                                      ),
-                                      child: Text(
-                                        _expiries[i].$2.tr,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: _expiryIndex == i
-                                              ? Colors.white
-                                              : t.foreground,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: t.recessed,
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(color: t.cardBorder),
-                          ),
-                          child: _loadingPresign
-                              ? Text(
-                                  's3.presignGenerating'.tr,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: t.mutedForeground,
-                                  ),
-                                )
-                              : _presignError != null
-                              ? Text(
-                                  _presignError!,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: t.destructive,
-                                    height: 1.35,
-                                  ),
-                                )
-                              : Text(
-                                  _presignUrl ?? '',
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'JetBrains Mono',
-                                    fontSize: 11,
-                                    color: t.foreground,
-                                    height: 1.35,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: AppButton(
-                                label: 's3.presignCopy'.tr,
-                                icon: AppIcons.copy,
-                                size: AppButtonSize.sm,
-                                expanded: true,
-                                disabled: _presignUrl == null,
-                                onPressed: () {
-                                  final url = _presignUrl;
-                                  if (url == null) return;
-                                  Clipboard.setData(ClipboardData(text: url));
-                                  AppToast.success(
-                                    's3.presignCopied'.trParams({
-                                      'exp': _expiries[_expiryIndex].$2.tr,
-                                    }),
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: AppButton(
-                                label: 's3.presignShare'.tr,
-                                icon: AppIcons.share,
-                                variant: AppButtonVariant.secondary,
-                                size: AppButtonSize.sm,
-                                expanded: true,
-                                disabled: _presignUrl == null,
-                                onPressed: () {
-                                  final url = _presignUrl;
-                                  if (url == null) return;
-                                  shareText(url, subject: e.name);
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              flex: 14,
-              child: AppButton(
-                label: 'sftp.download'.tr,
-                icon: AppIcons.download,
-                size: AppButtonSize.sm,
-                expanded: true,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  c.download(e);
-                },
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              flex: 10,
-              child: AppButton(
-                label: 'sftp.rename'.tr,
-                variant: AppButtonVariant.secondary,
-                size: AppButtonSize.sm,
-                expanded: true,
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  c.rename(context, e);
-                },
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            AppButton(
-              label: 'common.delete'.tr,
-              variant: AppButtonVariant.danger,
-              size: AppButtonSize.sm,
-              onPressed: () {
-                Navigator.of(context).pop();
-                c.delete(context, e);
-              },
-            ),
-          ],
-        ),
-      ],
-    );
   }
 }
 
@@ -1947,7 +1582,12 @@ class _S3Fab extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(AppIcons.plus, size: 18, color: mc.onPrimary),
+              AppIcon(
+                AppIcons.plus,
+                size: 18,
+                color: mc.onPrimary,
+                preserveColor: true,
+              ),
               const SizedBox(width: 7),
               MiuixText(
                 'sftp.fabLabel'.tr,
@@ -1974,7 +1614,12 @@ class _S3Fab extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           onPressed: onPressed,
-          icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+          icon: AppIcon(
+            AppIcons.plus,
+            size: 18,
+            color: t.primaryForeground,
+            preserveColor: true,
+          ),
           label: Text(
             'sftp.fabLabel'.tr,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1995,7 +1640,12 @@ class _S3Fab extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         onPressed: onPressed,
-        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        icon: AppIcon(
+          AppIcons.plus,
+          size: 18,
+          color: t.primaryForeground,
+          preserveColor: true,
+        ),
         label: Text(
           'sftp.fabLabel'.tr,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -2124,66 +1774,5 @@ class _S3BatchBar extends StatelessWidget {
         ),
       );
     });
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    this.copyable = false,
-    this.monospace = false,
-  });
-
-  final String label;
-  final String value;
-  final bool copyable;
-  final bool monospace;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: copyable ? 6 : 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 74,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12.5, color: t.mutedForeground),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: copyable || monospace ? 'JetBrains Mono' : null,
-                fontSize: 12,
-                color: t.foreground,
-              ),
-            ),
-          ),
-          if (copyable) ...[
-            const SizedBox(width: 4),
-            AppIconButton(
-              icon: AppIcons.copy,
-              size: 28,
-              iconSize: 14,
-              color: t.primary,
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: value));
-                AppToast.success('common.copied'.tr);
-              },
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }

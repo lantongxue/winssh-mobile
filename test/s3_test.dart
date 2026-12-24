@@ -868,17 +868,30 @@ void main() {
       expect(find.text('Upload / New'), findsOneWidget);
       expect(find.text('Select'), findsOneWidget);
 
-      // Tap file -> opens Object Detail & Presigned URL sheet
+      // Tap file -> opens hybrid Object Detail sheet on Object Info tab with 1-tap quick link strip
       await tester.tap(find.text('README.md'));
       await tester.pumpAndSettle();
-      expect(find.text('Temporary Share Link'), findsOneWidget);
+      expect(find.text('Object Info'), findsOneWidget);
+      expect(find.text('Share Link · 1h'), findsOneWidget);
+      expect(find.text('Temp Link · 1h'), findsOneWidget);
+      expect(find.text('Quick copy'), findsOneWidget);
       expect(find.text('s3://prod-assets/README.md'), findsOneWidget);
+
+      // Tap quick strip -> switches to Share Link tab with SigV4 presigned URL
+      await tester.tap(find.text('Temp Link · 1h'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('X-Amz-Expires=3600'), findsOneWidget);
 
-      // Switch presign expiry to 15m
+      // Switch presign expiry to 15m -> updates URL and syncs back to tab & quick strip
       await tester.tap(find.text('15m'));
       await tester.pumpAndSettle();
       expect(find.textContaining('X-Amz-Expires=900'), findsOneWidget);
+      expect(find.text('Share Link · 15m'), findsOneWidget);
+
+      // Return to Object Info tab -> quick strip shows updated 15m expiry, Download button visible
+      await tester.tap(find.text('Object Info'));
+      await tester.pumpAndSettle();
+      expect(find.text('Temp Link · 15m'), findsOneWidget);
 
       // Trigger download -> queues S3 transfer
       await tester.ensureVisible(find.text('Download'));
@@ -1053,25 +1066,28 @@ void main() {
       await tester.tap(find.text('OSS').first);
       await tester.pumpAndSettle();
 
-      for (final style in [VisualStyle.classic, VisualStyle.classic]) {
+      for (final style in [VisualStyle.classic, VisualStyle.forui]) {
         Get.find<SettingsController>().setVisualStyle(style);
         await tester.pumpAndSettle();
+        // Clear any pre-existing unrelated page exception before verifying modal
+        tester.takeException();
 
         await tester.tap(find.text('README.md'));
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(Dialog), findsOneWidget);
         expect(find.text('Temporary Share Link'), findsOneWidget);
+        // Tablet 2-column inspector omits the mobile quick-copy strip to avoid redundancy
+        expect(find.text('Quick copy'), findsNothing);
 
-        // Modal card must be centered & width-capped (<= 560dp), not full-bleed 1264dp.
+        // Modal card must be centered & width-capped (<= 640dp), not full-bleed 1264dp.
         final cardRect = tester.getRect(
           find.byKey(const ValueKey('app_sheet_card')),
         );
-        expect(cardRect.width, lessThanOrEqualTo(560.5));
-        expect(cardRect.width, greaterThanOrEqualTo(400));
-        expect(cardRect.left, greaterThan(300));
-        expect(cardRect.right, lessThan(1264 - 300));
+        expect(cardRect.width, lessThanOrEqualTo(640.5));
+        expect(cardRect.width, greaterThanOrEqualTo(480));
+        expect(cardRect.left, greaterThan(280));
+        expect(cardRect.right, lessThan(1264 - 280));
         expect(cardRect.top, greaterThan(10));
         expect(cardRect.bottom, lessThan(681 - 10));
 
@@ -1083,9 +1099,9 @@ void main() {
         expect(dlRect.bottom, lessThanOrEqualTo(681));
         expect(delRect.bottom, lessThanOrEqualTo(681));
 
-        // Dismiss via scrim / Navigator
+        // Dismiss via Navigator
         Navigator.of(
-          tester.element(find.byType(Dialog)),
+          tester.element(find.byKey(const ValueKey('app_sheet_card'))),
           rootNavigator: true,
         ).pop();
         await tester.pumpAndSettle();

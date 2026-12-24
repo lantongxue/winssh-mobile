@@ -31,6 +31,7 @@ Future<T?> showAppSheet<T>(
   required Widget child,
   double maxHeightFraction = 0.85,
   double maxWidth = 520,
+  EdgeInsetsGeometry? contentPadding,
 }) {
   Widget content(BuildContext sheetContext, {required bool isRegular}) {
     final t = sheetContext.tokens;
@@ -51,14 +52,16 @@ Future<T?> showAppSheet<T>(
             AppSpacing.sm,
             0,
           );
-    final bodyPadding = isRegular
-        ? EdgeInsets.fromLTRB(20, title != null ? 14 : 20, 20, 18)
-        : const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.lg,
-          );
+    final bodyPadding =
+        contentPadding ??
+        (isRegular
+            ? EdgeInsets.fromLTRB(20, title != null ? 14 : 20, 20, 18)
+            : const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -128,6 +131,7 @@ Future<T?> showAppSheet<T>(
                 )
               : null);
       return Material(
+        key: regular ? const ValueKey('app_sheet_card') : null,
         type: MaterialType.transparency,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -203,12 +207,14 @@ Future<T?> showAppSheet<T>(
             ],
             Flexible(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  regular ? 20 : 16,
-                  title != null ? 12 : 16,
-                  regular ? 20 : 16,
-                  regular ? 18 : 16,
-                ),
+                padding:
+                    contentPadding ??
+                    EdgeInsets.fromLTRB(
+                      regular ? 20 : 16,
+                      title != null ? 12 : 16,
+                      regular ? 20 : 16,
+                      regular ? 18 : 16,
+                    ),
                 child: child,
               ),
             ),
@@ -226,7 +232,6 @@ Future<T?> showAppSheet<T>(
         builder: (_, style, animation) => ForuiThemeBridge(
           child: Builder(
             builder: (fCtx) => FDialog(
-              key: const ValueKey('app_sheet_card'),
               animation: animation,
               style: style,
               clipBehavior: Clip.antiAlias,
@@ -364,12 +369,14 @@ Future<T?> showAppSheet<T>(
           ],
           Flexible(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                MiuixBottomSheetDefaults.insideMargin.width,
-                title != null ? (regular ? 14 : 4) : 18,
-                MiuixBottomSheetDefaults.insideMargin.width,
-                18,
-              ),
+              padding:
+                  contentPadding ??
+                  EdgeInsets.fromLTRB(
+                    MiuixBottomSheetDefaults.insideMargin.width,
+                    title != null ? (regular ? 14 : 4) : 18,
+                    MiuixBottomSheetDefaults.insideMargin.width,
+                    18,
+                  ),
               child: child,
             ),
           ),
@@ -614,13 +621,16 @@ Future<T?> showAppSheet<T>(
             24 + safe.right,
             20 + safe.bottom,
           ),
-          child: ConstrainedBox(
-            key: const ValueKey('app_sheet_card'),
-            constraints: BoxConstraints(
-              maxWidth: sheetMaxW,
-              maxHeight: sheetMaxH,
+          child: Align(
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: sheetMaxW,
+              child: ConstrainedBox(
+                key: const ValueKey('app_sheet_card'),
+                constraints: BoxConstraints(maxHeight: sheetMaxH),
+                child: card,
+              ),
             ),
-            child: card,
           ),
         );
       },

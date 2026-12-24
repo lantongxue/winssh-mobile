@@ -79,7 +79,14 @@ class AppSegmentedControl<T> extends StatelessWidget {
       return SegmentedButton<T>(
         segments: [
           for (final s in segments)
-            ButtonSegment(value: s.value, label: Text(s.label)),
+            ButtonSegment(
+              value: s.value,
+              label: Text(
+                s.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
         selected: {selected},
         showSelectedIcon: false,
@@ -92,6 +99,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
           selectedBackgroundColor: t.primaryContainer,
           selectedForegroundColor: t.onPrimaryContainer,
           side: BorderSide(color: t.border),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          visualDensity: VisualDensity.compact,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(11),
           ),
