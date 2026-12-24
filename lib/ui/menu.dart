@@ -346,8 +346,10 @@ class _AppContextMenuPageState extends State<_AppContextMenuPage> {
               ),
             // 3. 锚定浮层：HyperOS 走原版 MiuixPopupRevealClipper 定向超椭圆揭示 +
             // MiuixListPopupDefaults 16dp 超椭圆面板；Classic 走 V2 实色菜单。
-            Positioned.fromRect(
-              rect: rect,
+            Positioned(
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
               child: _route.miuix
                   ? MiuixThemeBridge(
                       child: Transform.scale(

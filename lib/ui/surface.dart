@@ -135,11 +135,19 @@ class AppGroup extends StatelessWidget {
           if (title != null) MiuixSmallTitle(title!),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: MiuixCard(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: kids,
+            child: ClipPath(
+              // MiuixCard 的背景使用超椭圆，但默认不会裁剪子内容。
+              // 分组行的 hover 遮罩由子组件绘制，需要在卡片边界内裁剪，
+              // 否则浅色模式下会在圆角处露出矩形边缘。
+              clipper: ShapeBorderClipper(
+                shape: const MiuixSquircleBorder(cornerRadius: 16),
+              ),
+              child: MiuixCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: kids,
+                ),
               ),
             ),
           ),

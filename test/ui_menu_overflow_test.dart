@@ -13,8 +13,11 @@ void main() {
 
   setUp(() => tapped = null);
 
-  Widget app() => MaterialApp(
-    theme: buildAppTheme(Brightness.dark, style: VisualStyle.classic),
+  Widget app({
+    VisualStyle style = VisualStyle.classic,
+    Brightness brightness = Brightness.dark,
+  }) => MaterialApp(
+    theme: buildAppTheme(brightness, style: style),
     home: Scaffold(
       body: Builder(
         builder: (context) => Center(
@@ -72,5 +75,23 @@ void main() {
     );
     expect(find.text('项目 7'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Miuix 菜单在有足够空间时按内容完整展开', (tester) async {
+    useWindow(tester, const Size(800, 681));
+    await tester.pumpWidget(
+      app(style: VisualStyle.miuix, brightness: Brightness.light),
+    );
+
+    await tester.tap(find.text('菜单'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('项目 7'), findsOneWidget);
+    expect(tester.getBottomLeft(find.text('项目 7')).dy, lessThanOrEqualTo(681));
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).last,
+    );
+    expect(scrollable.position.maxScrollExtent, 0);
   });
 }
