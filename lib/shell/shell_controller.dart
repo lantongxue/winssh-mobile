@@ -71,10 +71,14 @@ class ShellController extends GetxController {
     return false;
   }
 
-  /// 点按主机行 → SSH/SFTP 创建会话打开终端；S3 打开对象浏览器；EasyTier 打开组网控制台（§4.3）。
+  /// 点按主机行 → SSH/SFTP 创建会话打开终端；S3 打开对象浏览器；WebDAV 打开文件浏览器；EasyTier 打开组网控制台（§4.3）。
   Future<void> connectHost(HostRow host) async {
     if (host.isS3) {
       openS3(host.id);
+      return;
+    }
+    if (host.isWebdav) {
+      openWebdav(host.id);
       return;
     }
     if (host.isEasyTier) {
@@ -148,12 +152,51 @@ class ShellController extends GetxController {
     );
   }
 
+  /// 打开或复用 WebDAV 会话并进入文件浏览器（留在全局会话中，保留深层路径）。
+  void openWebdav(
+    String hostId, {
+    bool createNew = false,
+    String? initialPath,
+  }) {
+    if (Get.isRegistered<HostsController>()) {
+      Get.find<HostsController>().recordConnect(hostId);
+    }
+    String? sessionId;
+    if (Get.isRegistered<SessionsController>() &&
+        Get.isRegistered<HostsController>()) {
+      final host = Get.find<HostsController>().byId(hostId);
+      if (host != null) {
+        final entry = Get.find<SessionsController>().openWebdav(
+          host,
+          initialPath: initialPath,
+          createNew: createNew,
+        );
+        sessionId = entry.id;
+      }
+    }
+    Get.toNamed(
+      Routes.webdav,
+      id: _currentNavId,
+      arguments: sessionId != null
+          ? {'sessionId': sessionId, 'hostId': hostId, 'path': initialPath}
+          : hostId,
+    );
+  }
+
   void openSession(String sessionId) {
     if (Get.isRegistered<SessionsController>()) {
       final entry = Get.find<SessionsController>().byId(sessionId);
       if (entry != null && entry.isS3) {
         Get.toNamed(
           Routes.s3,
+          id: _currentNavId,
+          arguments: {'sessionId': entry.id, 'hostId': entry.host.id},
+        );
+        return;
+      }
+      if (entry != null && entry.isWebdav) {
+        Get.toNamed(
+          Routes.webdav,
           id: _currentNavId,
           arguments: {'sessionId': entry.id, 'hostId': entry.host.id},
         );

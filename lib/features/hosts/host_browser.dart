@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../domain/enums.dart';
 import '../../domain/s3.dart';
+import '../../domain/webdav.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/easytier_controller.dart';
@@ -294,7 +295,11 @@ class _ScopeRail extends StatelessWidget {
           AppFilterChip(
             label: kind.label,
             count: c != null && c > 0 ? '$c' : null,
-            dotColor: kind == HostKind.s3 ? t.warning : null,
+            dotColor: switch (kind) {
+              HostKind.s3 => t.warning,
+              HostKind.webdav => t.teal,
+              _ => null,
+            },
             compact: dense,
             selected: !activeOnly && currentKind == kind,
             onTap: () => hosts.setKindFilter(kind),
@@ -504,14 +509,22 @@ class _LiveMiniCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Obx(() {
                   final isS3 = entry.isS3;
+                  final isWebdav = entry.isWebdav;
                   final tail = isS3
                       ? (entry.s3Path.value == '/' &&
                                 entry.host.s3Settings.bucket.trim().isEmpty
                             ? 's3.allBuckets'.tr
                             : entry.s3DisplayPath)
+                      : isWebdav
+                      ? entry.webdavDisplayPath
                       : (entry.recentLines.isNotEmpty
                             ? entry.recentLines.last
                             : _displayEndpoint(entry.host));
+                  final prefix = isS3
+                      ? 'S3 '
+                      : isWebdav
+                      ? 'DAV '
+                      : r'$ ';
                   return Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -526,7 +539,7 @@ class _LiveMiniCard extends StatelessWidget {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: isS3 ? 'S3 ' : r'$ ',
+                            text: prefix,
                             style: TextStyle(
                               fontFamily: 'JetBrains Mono',
                               fontSize: 10,
@@ -1360,6 +1373,13 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   fg: t.warning,
                                   bg: t.warningSoft,
                                 )
+                              else if (host.isWebdav)
+                                _MicroBadge(
+                                  label: 'WebDAV',
+                                  fg: t.teal,
+                                  bg: t.tealSoft,
+                                  monospace: true,
+                                )
                               else if (host.isEasyTier)
                                 _MicroBadge(
                                   label:
@@ -1431,6 +1451,28 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                         : Text(
                                             's3.preset.${host.s3Settings.preset}'
                                                 .tr,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: t.faintForeground,
+                                            ),
+                                          ),
+                                  ),
+                                ] else if (host.isWebdav) ...[
+                                  Flexible(
+                                    child: host.webdavSettings.root
+                                            .trim()
+                                            .isNotEmpty
+                                        ? _TagMicroPill(
+                                            tag: host.webdavSettings.root
+                                                .trim(),
+                                            query: widget.query,
+                                          )
+                                        : Text(
+                                            webdavAuthLabel(
+                                              host.webdavSettings.auth,
+                                            ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1530,6 +1572,46 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: t.warning,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else if (host.isWebdav)
+                                  Material(
+                                    color: t.tealSoft,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(7),
+                                      side: BorderSide(
+                                        color: t.teal.withValues(alpha: 0.28),
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => shell.openWebdav(host.id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6.5,
+                                          vertical: 4,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              AppIcons.folder,
+                                              size: 11,
+                                              color: t.teal,
+                                            ),
+                                            const SizedBox(width: 3.5),
+                                            Text(
+                                              's3.browse'.tr,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: t.teal,
                                                 height: 1.0,
                                               ),
                                             ),
@@ -1819,6 +1901,18 @@ class _HostRowState extends State<_HostRow>
                                     onTap: () {
                                       _closeSwipe();
                                       shell.openS3(widget.host.id);
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
+                                ] else if (widget.host.isWebdav) ...[
+                                  _SwipeActionPill(
+                                    icon: AppIcons.cloud,
+                                    label: 'DAV',
+                                    fg: t.teal,
+                                    bg: t.tealSoft,
+                                    onTap: () {
+                                      _closeSwipe();
+                                      shell.openWebdav(widget.host.id);
                                     },
                                   ),
                                   const SizedBox(width: 6),
@@ -2116,6 +2210,31 @@ Widget _hostTileBody(
                           ),
                         ),
                       ] else if (host.isSupported &&
+                          host.isWebdav &&
+                          showExtra) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label: 'WebDAV',
+                          fg: t.teal,
+                          bg: t.tealSoft,
+                          monospace: true,
+                        ),
+                        if (host.webdavSettings.root.trim().isNotEmpty) ...[
+                          const SizedBox(width: 5),
+                          Flexible(
+                            flex: 0,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 112),
+                              child: _MicroBadge(
+                                label: host.webdavSettings.root.trim(),
+                                fg: t.mutedForeground,
+                                bg: t.well,
+                                monospace: true,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ] else if (host.isSupported &&
                           host.isEasyTier &&
                           showExtra) ...[
                         const SizedBox(width: 5.5),
@@ -2168,7 +2287,9 @@ Widget _hostTileBody(
                         ),
                       ),
                     ],
-                  ] else if (host.isS3 && !dense && lastMs != null) ...[
+                  ] else if ((host.isS3 || host.isWebdav) &&
+                      !dense &&
+                      lastMs != null) ...[
                     const SizedBox(width: 6),
                     Text(
                       _compactRecency(lastMs),
@@ -2200,7 +2321,7 @@ Widget _hostTileBody(
             ],
           ),
         ),
-        if (host.isS3 && !dense) ...[
+        if ((host.isS3 || host.isWebdav) && !dense) ...[
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 2),
@@ -2555,7 +2676,8 @@ class _HighlightedText extends StatelessWidget {
 String _displayEndpoint(HostRow host) {
   return switch (HostKind.fromStrOrDefault(host.kind)) {
     HostKind.s3 => displayS3Endpoint(host.hostname),
-    HostKind.webdav || HostKind.serial || HostKind.easyTier => host.hostname,
+    HostKind.webdav => displayWebdavEndpoint(host.hostname),
+    HostKind.serial || HostKind.easyTier => host.hostname,
     _ => host.endpoint,
   };
 }

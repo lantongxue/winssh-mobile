@@ -3,19 +3,21 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import '../domain/enums.dart';
 import '../domain/models.dart';
 import '../domain/s3.dart';
+import '../domain/webdav.dart';
 import '../engine/api.dart';
 import 'easytier_controller.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
 
-/// 会话类型：SSH 终端会话 / S3 对象存储浏览会话。
-enum SessionKind { ssh, s3 }
+/// 会话类型：SSH 终端会话 / S3 对象存储浏览会话 / WebDAV 文件浏览会话。
+enum SessionKind { ssh, s3, webdav }
 
 /// 会话条目：会话是全局对象，页面只是视图（§4.3）。
 /// - SSH 会话持有持久底层连接与 2 行实时终端尾输出预览；
-/// - S3 会话记忆当前浏览的存储桶/深层前缀路径、排序、过滤与列表缓存，
+/// - S3 / WebDAV 会话记忆当前浏览的深层路径、排序、过滤与列表缓存，
 ///   离开页面或切换其他主机后可从「会话」或「主机」一键回到原目录。
 class SessionEntry {
   SessionEntry({required this.host, required SshSessionApi session})
@@ -36,10 +38,23 @@ class SessionEntry {
     s3Path.value = normalizeS3PanelPath(initialPath);
   }
 
+  SessionEntry.webdav({
+    required this.host,
+    required this.id,
+    String initialPath = '/',
+  }) : kind = SessionKind.webdav,
+       _sshSession = null,
+       state = SessionState.ready.obs,
+       createdAt = DateTime.now() {
+    webdavPath.value = normalizeWebdavPanelPath(initialPath);
+  }
+
   final SessionKind kind;
   final String id;
 
   bool get isS3 => kind == SessionKind.s3;
+  bool get isWebdav => kind == SessionKind.webdav;
+  bool get isStatelessStorage => isS3 || isWebdav;
 
   /// 连接时的主机快照。会话内改主机级偏好（如终端配色）时整份替换，
   /// 并递增 [hostRevision] 通知视图（桌面端会话面板同语义：先本会话生效再落库）。
@@ -60,6 +75,16 @@ class SessionEntry {
   final s3Entries = <S3Entry>[].obs;
   String s3SortName = 'name';
   String s3Filter = '';
+
+  /// WebDAV 持久会话状态（离开页面后依然保留深层路径与已加载目录缓存）。
+  final webdavPath = '/'.obs;
+  final webdavEntries = <WebdavEntry>[].obs;
+  String webdavSortName = 'name';
+  String webdavFilter = '';
+  final webdavDetectedAuth = Rxn<WebdavAuthMode>();
+
+  /// WebDAV 会话当前可读路径。
+  String get webdavDisplayPath => webdavPath.value;
 
   /// S3 会话当前可读路径（含固定桶名或根模式路径，用于会话卡片/活跃条预览）。
   String get s3DisplayPath {
@@ -100,6 +125,7 @@ class SessionEntry {
 class SessionsController extends GetxController with WidgetsBindingObserver {
   final entries = <SessionEntry>[].obs;
   int _s3Seq = 0;
+  int _webdavSeq = 0;
 
   SessionEntry? byId(String id) {
     for (final e in entries) {
@@ -161,10 +187,56 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     return entry;
   }
 
-  /// 主机配置更新后同步刷新关联 S3 会话的主机快照。
+  /// 打开或复用一台 WebDAV 主机的会话：
+  /// - [createNew] 为 false（默认）时优先复用该主机最近的活跃 WebDAV 会话，保留当前深层路径；
+  /// - 传入非空 [initialPath] 时同步定位到目标路径；未传时默认落在该主机配置的根目录；
+  /// - [createNew] 为 true 时另起一条独立 WebDAV 会话，方便同时停留多个深路径。
+  SessionEntry openWebdav(
+    HostRow host, {
+    String? initialPath,
+    bool createNew = false,
+  }) {
+    if (!createNew) {
+      for (var i = entries.length - 1; i >= 0; i--) {
+        final e = entries[i];
+        if (e.isWebdav &&
+            e.host.id == host.id &&
+            e.state.value == SessionState.ready) {
+          e.host = host;
+          e.hostRevision.value++;
+          if (initialPath != null && initialPath.isNotEmpty) {
+            final normalized = normalizeWebdavPanelPath(initialPath);
+            if (e.webdavPath.value != normalized) {
+              e.webdavPath.value = normalized;
+              e.webdavEntries.clear();
+            }
+          }
+          return e;
+        }
+      }
+    }
+    var startPath = initialPath;
+    if (startPath == null || startPath.isEmpty) {
+      try {
+        final parsed = parseWebdavEndpoint(host.hostname);
+        startPath = webdavHomeWithin(parsed.mount, host.webdavSettings.root);
+      } catch (_) {
+        startPath = normalizeWebdavPanelPath(host.webdavSettings.root);
+      }
+    }
+    final entry = SessionEntry.webdav(
+      host: host,
+      id: 'webdav_sess_${++_webdavSeq}_${host.id}',
+      initialPath: startPath,
+    );
+    entries.add(entry);
+    return entry;
+  }
+
+  /// 主机配置更新后同步刷新关联 S3 / WebDAV 会话的主机快照。
   void syncHostSnapshot(HostRow host) {
     for (final e in entries) {
-      if (e.isS3 && e.host.id == host.id) {
+      if (e.isStatelessStorage && e.host.id == host.id) {
         e.host = host;
         e.hostRevision.value++;
       }
@@ -175,6 +247,16 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   void closeS3ForHost(String hostId) {
     final toClose = entries
         .where((e) => e.isS3 && e.host.id == hostId)
+        .toList();
+    for (final e in toClose) {
+      close(e);
+    }
+  }
+
+  /// 主机被删除时关闭其关联的 WebDAV 会话。
+  void closeWebdavForHost(String hostId) {
+    final toClose = entries
+        .where((e) => e.isWebdav && e.host.id == hostId)
         .toList();
     for (final e in toClose) {
       close(e);
@@ -192,7 +274,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     for (final e in entries) {
       e.dispose();
-      if (!e.isS3) e.session.dispose();
+      if (!e.isStatelessStorage) e.session.dispose();
     }
     super.onClose();
   }
@@ -200,10 +282,10 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 回前台立即探活（§5.4）；死链 → disconnected，页面横幅 + 重连。
-    // S3 走无状态 HTTP/SigV4，无需探活长连接。
+    // S3 / WebDAV 走无状态 HTTP，无需探活长连接。
     if (state == AppLifecycleState.resumed) {
       for (final e in entries) {
-        if (!e.isS3 && e.state.value == SessionState.ready) {
+        if (!e.isStatelessStorage && e.state.value == SessionState.ready) {
           e.session.probe().then((alive) {
             if (!alive && e.state.value == SessionState.ready) {
               e.state.value = SessionState.disconnected;
@@ -368,12 +450,12 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> reconnect(SessionEntry entry) async {
-    if (entry.isS3) return;
+    if (entry.isStatelessStorage) return;
     await entry.session.reconnect();
   }
 
   void disconnect(SessionEntry entry) {
-    if (entry.isS3) {
+    if (entry.isStatelessStorage) {
       close(entry);
       return;
     }
@@ -382,7 +464,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   void close(SessionEntry entry) {
     entry.dispose();
-    if (!entry.isS3) entry.session.dispose();
+    if (!entry.isStatelessStorage) entry.session.dispose();
     entries.remove(entry);
   }
 }

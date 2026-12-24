@@ -13,9 +13,11 @@ import '../db/host_record.dart';
 import '../db/rows.dart' as db;
 import 'easytier/easytier_models.dart';
 import 's3/s3_models.dart';
+import 'webdav/webdav_models.dart';
 
 export 'easytier/easytier_models.dart';
 export 's3/s3_models.dart';
+export 'webdav/webdav_models.dart';
 
 // ── 数据模型 ──────────────────────────────────────────────────
 
@@ -42,6 +44,7 @@ class HostRow {
     this.proxy = const HostProxy(),
     this.easytierSettings = const EasyTierSettings(),
     this.s3Settings = const S3Settings(),
+    this.webdavSettings = const WebdavSettings(),
     this.passthrough = const {},
   });
 
@@ -81,6 +84,9 @@ class HostRow {
   /// S3 对象存储配置（hosts.s3_settings，kind == 's3' 时生效）。
   final S3Settings s3Settings;
 
+  /// WebDAV 连接配置（hosts.webdav_settings，kind == 'webdav' 时生效）。
+  final WebdavSettings webdavSettings;
+
   /// forwards/各 *_settings 等未解析列，原样保留。
   final Map<String, String> passthrough;
 
@@ -90,8 +96,10 @@ class HostRow {
 
   bool get isS3 => kind == 's3';
 
-  /// 当前移动端支持打开/交互的类型（SSH / SFTP / S3 / EasyTier）。
-  bool get isSupported => connectable || isEasyTier || isS3;
+  bool get isWebdav => kind == 'webdav';
+
+  /// 当前移动端支持打开/交互的类型（SSH / SFTP / S3 / WebDAV / EasyTier）。
+  bool get isSupported => connectable || isEasyTier || isS3 || isWebdav;
 
   String get displayName => name.isEmpty ? hostname : name;
 
@@ -118,6 +126,7 @@ class HostRow {
     HostProxy? proxy,
     EasyTierSettings? easytierSettings,
     S3Settings? s3Settings,
+    WebdavSettings? webdavSettings,
     Map<String, String>? passthrough,
   }) {
     return HostRow(
@@ -141,6 +150,7 @@ class HostRow {
       proxy: proxy ?? this.proxy,
       easytierSettings: easytierSettings ?? this.easytierSettings,
       s3Settings: s3Settings ?? this.s3Settings,
+      webdavSettings: webdavSettings ?? this.webdavSettings,
       passthrough: passthrough ?? this.passthrough,
     );
   }
@@ -167,6 +177,7 @@ class HostRow {
       proxy: proxy,
       easytierSettings: easytierSettings,
       s3Settings: s3Settings,
+      webdavSettings: webdavSettings,
       favorites: decodeFavorites(favorites),
       terminalScheme: terminalScheme,
       passthrough: passthrough,
@@ -195,6 +206,7 @@ class HostRow {
       proxy: r.proxy,
       easytierSettings: r.easytierSettings,
       s3Settings: r.s3Settings,
+      webdavSettings: r.webdavSettings,
       passthrough: r.passthrough,
     );
   }
@@ -466,7 +478,7 @@ class SftpError implements Exception {
 
 enum TransferDirection { up, down }
 
-enum TransferProtocol { sftp, s3 }
+enum TransferProtocol { sftp, s3, webdav }
 
 enum TransferState { queued, running, done, failed, cancelled }
 
@@ -508,6 +520,8 @@ class TransferProgress {
   final DateTime? createdAt;
 
   bool get isS3 => protocol == TransferProtocol.s3;
+
+  bool get isWebdav => protocol == TransferProtocol.webdav;
 
   String get fileName {
     final parts = remotePath.split('/').where((s) => s.isNotEmpty).toList();
@@ -573,6 +587,22 @@ abstract interface class TransfersApi {
 
   /// S3 流式上传（大文件自动 8 MiB 分片上传）并进入统一传输队列。
   Future<String> s3Upload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  );
+
+  /// WebDAV 流式下载到本地路径并进入统一传输队列。
+  Future<String> webdavDownload(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  });
+
+  /// WebDAV 流式上传并进入统一传输队列。
+  Future<String> webdavUpload(
     HostRow host,
     String panelPath,
     int totalSize,
@@ -872,6 +902,42 @@ abstract interface class S3Api {
   });
 }
 
+// ── WebDAV 文件存储引擎（基于 webdav_client_plus，纯 Dart）──────
+
+abstract interface class WebdavApi {
+  /// 测试连通性：按配置探测认证方式并列举根目录，返回耗时、认证档与条目数。
+  Future<WebdavTestResult> testConnection(HostRow host);
+
+  /// 列目录（PROPFIND Depth: 1，跳过目录自身）。
+  Future<List<WebdavEntry>> list(HostRow host, String panelPath);
+
+  /// 查询单个文件或目录的元数据（PROPFIND Depth: 0）。
+  Future<WebdavEntry> stat(HostRow host, String panelPath);
+
+  /// 判断路径是否存在（404 返回 false；其余错误照常抛出）。
+  Future<bool> exists(HostRow host, String panelPath);
+
+  /// 新建目录（MKCOL，目标已存在时拒绝覆盖）。
+  Future<void> createDir(HostRow host, String panelPath);
+
+  /// 重命名 / 移动文件或目录（MOVE，Overwrite: F，目标已存在时拒绝覆盖）。
+  Future<void> rename(
+    HostRow host,
+    String fromPanelPath,
+    String toPanelPath, {
+    bool isDir = false,
+  });
+
+  /// 删除文件或目录（DELETE，按 RFC 4918 目录递归删除）。
+  Future<void> remove(HostRow host, WebdavEntry entry);
+
+  /// 读取服务器存储配额（RFC 4331，服务器不支持时返回 null）。
+  Future<WebdavQuota?> readQuota(HostRow host, String panelPath);
+
+  /// 计算条目的绝对访问 URL（用于详情页复制）。
+  String absoluteUrl(HostRow host, String panelPath);
+}
+
 // ── 聚合入口 ──────────────────────────────────────────────────
 
 abstract interface class EngineApi {
@@ -882,6 +948,7 @@ abstract interface class EngineApi {
   SshApi get ssh;
   SftpApi get sftp;
   S3Api get s3;
+  WebdavApi get webdav;
   TransfersApi get transfers;
   BackupApi get backup;
   BackupSyncApi get backupSync;

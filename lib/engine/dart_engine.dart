@@ -25,6 +25,7 @@ import 'sftp/dart_sftp_api.dart';
 import 'ssh/dart_ssh_api.dart';
 import 'stub_engine.dart';
 import 'transfers/dart_transfers_api.dart';
+import 'webdav/dart_webdav_api.dart';
 import '../db/database.dart';
 import '../db/host_repository.dart';
 import '../db/repositories.dart';
@@ -42,6 +43,7 @@ class DartEngineApi implements EngineApi {
     required SshApi sshApi,
     required SftpApi sftpApi,
     required S3Api s3Api,
+    required WebdavApi webdavApi,
     required TransfersApi transfersApi,
     required EasyTierApi easytierApi,
   }) : _dbService = dbService,
@@ -53,6 +55,7 @@ class DartEngineApi implements EngineApi {
     ssh = sshApi;
     sftp = sftpApi;
     s3 = s3Api;
+    webdav = webdavApi;
     transfers = transfersApi;
     backup = DartBackupApi(_dbService, _dbPath);
     backupSync = DartBackupSyncApi(_dbService, _dbPath);
@@ -81,6 +84,7 @@ class DartEngineApi implements EngineApi {
       sshApi: sshApi,
       sftpApi: DartSftpApi(sshApi),
       s3Api: const DartS3Api(),
+      webdavApi: const DartWebdavApi(),
       transfersApi: DartTransfersApi(sshApi),
       easytierApi: NativeEasyTierApi(),
     );
@@ -103,6 +107,8 @@ class DartEngineApi implements EngineApi {
   late final SftpApi sftp;
   @override
   late final S3Api s3;
+  @override
+  late final WebdavApi webdav;
   @override
   late final TransfersApi transfers;
   @override
@@ -127,6 +133,7 @@ class DartEngineApi implements EngineApi {
       sshApi: stub.ssh,
       sftpApi: stub.sftp,
       s3Api: stub.s3,
+      webdavApi: stub.webdav,
       transfersApi: stub.transfers,
       easytierApi: stub.easytier,
     );
@@ -183,6 +190,7 @@ class _DartHostsApi implements HostsApi {
       proxy: record.proxy,
       easytierSettings: record.easytierSettings,
       s3Settings: record.s3Settings,
+      webdavSettings: record.webdavSettings,
       favorites: record.favorites,
       terminalScheme: record.terminalScheme,
       passthrough: {...existing.passthrough, ...record.passthrough},

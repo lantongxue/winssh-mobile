@@ -321,6 +321,7 @@ class HostsController extends GetxController {
         h.hostname.toLowerCase().contains(q) ||
         h.s3Settings.bucket.toLowerCase().contains(q) ||
         h.s3Settings.preset.toLowerCase().contains(q) ||
+        h.webdavSettings.root.toLowerCase().contains(q) ||
         groupName.toLowerCase().contains(q) ||
         h.tags.any((t) => t.toLowerCase().contains(q));
   }
@@ -405,9 +406,11 @@ class HostsController extends GetxController {
     if (Get.isRegistered<EasyTierController>()) {
       await Get.find<EasyTierController>().stop(id);
     }
-    // 同步关闭关联的 S3 会话。
+    // 同步关闭关联的 S3 / WebDAV 会话。
     if (Get.isRegistered<SessionsController>()) {
-      Get.find<SessionsController>().closeS3ForHost(id);
+      final sessions = Get.find<SessionsController>();
+      sessions.closeS3ForHost(id);
+      sessions.closeWebdavForHost(id);
     }
     // 删除进行中传输的目标主机：先取消任务（§10），经会话表反查归属。
     final transfers = Get.find<TransfersController>();

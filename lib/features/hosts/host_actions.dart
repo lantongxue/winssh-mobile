@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../domain/enums.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/easytier_controller.dart';
@@ -42,6 +43,10 @@ Future<void> showHostMenu(
       h.isS3 &&
       Get.isRegistered<SessionsController>() &&
       Get.find<SessionsController>().hasActiveSessionForHost(h.id);
+  final hasWebdavSession =
+      h.isWebdav &&
+      Get.isRegistered<SessionsController>() &&
+      Get.find<SessionsController>().hasActiveSessionForHost(h.id);
   final t = context.tokens;
   await showAppMenu(
     context,
@@ -69,6 +74,30 @@ Future<void> showHostMenu(
           icon: AppIcons.zap,
           iconColor: t.teal,
           onTap: () => testS3Host(h),
+        ),
+      if (h.isWebdav)
+        AppMenuEntry(
+          id: 'webdav_open',
+          label: 'webdav.openBrowser'.tr,
+          icon: AppIcons.cloud,
+          iconColor: t.teal,
+          onTap: () => shell.openWebdav(h.id),
+        ),
+      if (hasWebdavSession)
+        AppMenuEntry(
+          id: 'webdav_new_session',
+          label: 'webdav.newSession'.tr,
+          icon: AppIcons.plus,
+          iconColor: t.teal,
+          onTap: () => shell.openWebdav(h.id, createNew: true),
+        ),
+      if (h.isWebdav)
+        AppMenuEntry(
+          id: 'webdav_test',
+          label: 'webdav.testConnection'.tr,
+          icon: AppIcons.zap,
+          iconColor: t.teal,
+          onTap: () => testWebdavHost(h),
         ),
       if (h.isEasyTier)
         AppMenuEntry(
@@ -170,6 +199,30 @@ Future<void> testS3Host(HostRow h) async {
         }),
       );
     }
+  } on EngineException catch (e) {
+    AppToast.error(e.message);
+  } catch (e) {
+    AppToast.error('$e');
+  }
+}
+
+/// 测试一台 WebDAV 主机连通性并弹出结果提示。
+Future<void> testWebdavHost(HostRow h) async {
+  try {
+    final res = await Engine.instance.webdav.testConnection(h);
+    final authText = res.anonymous
+        ? 'webdav.authAnonymous'.tr
+        : switch (res.detectedAuth) {
+            WebdavAuthMode.digest => 'Digest',
+            WebdavAuthMode.basic || WebdavAuthMode.auto => 'Basic',
+          };
+    AppToast.success(
+      'webdav.testOk'.trParams({
+        'auth': authText,
+        'n': '${res.itemCount}',
+        'ms': '${res.latencyMs}',
+      }),
+    );
   } on EngineException catch (e) {
     AppToast.error(e.message);
   } catch (e) {

@@ -13,12 +13,15 @@ import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart' as ssh2;
 import 'package:path_provider/path_provider.dart';
+import 'package:webdav_client_plus/webdav_client_plus.dart' as wdav;
 
+import '../../domain/webdav.dart';
 import '../api.dart';
 import '../s3/dart_s3_api.dart';
 import '../s3/s3_client.dart';
 import '../ssh/dart_ssh_api.dart';
 import '../ssh/dart_ssh_session.dart';
+import '../webdav/dart_webdav_api.dart';
 
 class DartTransfersApi implements TransfersApi {
   DartTransfersApi(
@@ -257,6 +260,102 @@ class DartTransfersApi implements TransfersApi {
     return id;
   }
 
+  @override
+  Future<String> webdavDownload(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final norm = normalizeWebdavPanelPath(panelPath);
+    if (norm == '/') {
+      throw const EngineException('不支持下载根目录');
+    }
+    DartWebdavApi.parseEndpointFor(host);
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.down,
+        protocol: TransferProtocol.webdav,
+        sessionId: 'webdav:${host.id}',
+        remotePath: norm,
+        localPath: localPath,
+        done: 0,
+        total: totalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: host.displayName,
+        createdAt: DateTime.now(),
+      ),
+    )..webdavHost = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> webdavUpload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final norm = normalizeWebdavPanelPath(panelPath);
+    if (norm == '/') {
+      throw const EngineException('不支持上传到根目录路径');
+    }
+    DartWebdavApi.parseEndpointFor(host);
+    final dir = await _stagingDir();
+    final seq = ++_seq;
+    final stagingPath = '${dir.path}/webdav_$seq.part';
+    final raf = await File(stagingPath).open(mode: FileMode.write);
+    var actualSize = 0;
+    try {
+      await for (final chunk in data) {
+        if (chunk.isEmpty) continue;
+        await raf.writeFrom(chunk);
+        actualSize += chunk.length;
+      }
+      await raf.flush();
+    } catch (_) {
+      try {
+        await raf.close();
+      } catch (_) {}
+      try {
+        await File(stagingPath).delete();
+      } catch (_) {}
+      rethrow;
+    }
+    await raf.close();
+
+    final finalSize = actualSize > 0 ? actualSize : totalSize;
+    final id = 't${++_seq}';
+    final task = _Task(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.up,
+        protocol: TransferProtocol.webdav,
+        sessionId: 'webdav:${host.id}',
+        remotePath: norm,
+        localPath: '',
+        done: 0,
+        total: finalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: host.displayName,
+        createdAt: DateTime.now(),
+      ),
+    )
+      ..stagingPath = stagingPath
+      ..webdavHost = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
   int _runningCount(String sessionId) => _tasks.values
       .where(
         (t) =>
@@ -284,12 +383,150 @@ class DartTransfersApi implements TransfersApi {
       run = task.progress.direction == TransferDirection.up
           ? _runS3Upload(task)
           : _runS3Download(task);
+    } else if (task.progress.isWebdav) {
+      run = task.progress.direction == TransferDirection.up
+          ? _runWebdavUpload(task)
+          : _runWebdavDownload(task);
     } else {
       run = task.progress.direction == TransferDirection.up
           ? _runUpload(task)
           : _runDownload(task);
     }
     unawaited(run.whenComplete(_pump));
+  }
+
+  Future<void> _runWebdavDownload(_Task task) async {
+    final host = task.webdavHost;
+    if (host == null) {
+      _fail(task, '缺少 WebDAV 主机配置');
+      return;
+    }
+    final cancelToken = wdav.CancelToken();
+    WebdavDownloadStream? downloadStream;
+    IOSink? sink;
+    try {
+      if (task.cancelled) {
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final local = File(task.progress.localPath);
+      await local.parent.create(recursive: true);
+      final target = sink = local.openWrite();
+      task.abort = () async {
+        if (!cancelToken.isCancelled) cancelToken.cancel('cancelled');
+        downloadStream?.close();
+        try {
+          await target.close();
+        } catch (_) {}
+      };
+
+      downloadStream = await DartWebdavApi.openDownloadStream(
+        host,
+        task.progress.remotePath,
+        cancelToken: cancelToken,
+      );
+      if (downloadStream.contentLength != null &&
+          downloadStream.contentLength! > 0) {
+        _setTotal(task, downloadStream.contentLength!);
+      }
+      var downloaded = 0;
+      await for (final chunk in downloadStream.stream) {
+        if (task.cancelled) break;
+        target.add(chunk);
+        downloaded += chunk.length;
+        _progress(task, downloaded);
+      }
+      await target.flush();
+      await target.close();
+      sink = null;
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      if (task.progress.total == 0 && downloaded > 0) {
+        _setTotal(task, downloaded);
+      }
+      _progress(task, downloaded, force: true);
+      _setState(task, TransferState.done);
+    } catch (e) {
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+      } else {
+        await _deleteLocal(task.progress.localPath);
+        _fail(
+          task,
+          e is FileSystemException ? '写盘失败' : DartWebdavApi.describeError(e),
+        );
+      }
+    } finally {
+      task.abort = null;
+      if (!cancelToken.isCancelled) cancelToken.cancel('finished');
+      downloadStream?.close();
+      try {
+        await sink?.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _runWebdavUpload(_Task task) async {
+    final host = task.webdavHost;
+    if (host == null) {
+      _fail(task, '缺少 WebDAV 主机配置');
+      return;
+    }
+    final stagingPath = task.stagingPath;
+    if (stagingPath == null || !await File(stagingPath).exists()) {
+      _fail(task, '暂存文件已丢失');
+      return;
+    }
+
+    final cancelToken = wdav.CancelToken();
+    try {
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final file = File(stagingPath);
+      final fileSize = await file.length();
+      _setTotal(task, fileSize);
+      task.abort = () async {
+        if (!cancelToken.isCancelled) cancelToken.cancel('cancelled');
+      };
+
+      await DartWebdavApi.uploadFileStream(
+        host,
+        task.progress.remotePath,
+        file,
+        fileSize,
+        onProgress: (sent) => _progress(task, sent),
+        cancelToken: cancelToken,
+      );
+
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      _progress(task, fileSize, force: true);
+      _setState(task, TransferState.done);
+      await _deleteStaging(task);
+    } catch (e) {
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+      } else {
+        _fail(
+          task,
+          e is FileSystemException ? '读盘失败' : DartWebdavApi.describeError(e),
+        );
+      }
+    } finally {
+      task.abort = null;
+      if (!cancelToken.isCancelled) cancelToken.cancel('finished');
+    }
   }
 
   static int _s3PartSizeFor(int fileSize) {
@@ -907,6 +1144,7 @@ class _Task {
   Future<void> Function()? abort;
   String? stagingPath;
   HostRow? s3Host;
+  HostRow? webdavHost;
   int lastTickMs = 0;
   int lastBytes = 0;
 }

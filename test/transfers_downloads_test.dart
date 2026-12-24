@@ -86,6 +86,22 @@ class _FakeTransfersApi implements TransfersApi {
   ) async => 't1';
 
   @override
+  Future<String> webdavDownload(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  }) async => 't1';
+
+  @override
+  Future<String> webdavUpload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async => 't1';
+
+  @override
   void uploadAbort(String stageId) {}
 
   @override

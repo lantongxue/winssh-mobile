@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 
 import '../domain/s3.dart';
+import '../domain/webdav.dart';
 import '../engine/api.dart';
 import '../features/hosts/host_actions.dart';
 import '../state/hosts_controller.dart';
@@ -142,8 +143,11 @@ class _FleetOverviewCard extends StatelessWidget {
       final isLive = liveSession != null;
       final groupLabel = groupName.isEmpty ? 'hosts.ungrouped'.tr : groupName;
       final s3Bucket = host.s3Settings.bucket.trim();
+      final webdavRoot = host.webdavSettings.root.trim();
       final endpoint = host.isS3
           ? '${s3Bucket.isNotEmpty ? s3Bucket : 's3.allBuckets'.tr} · ${displayS3Endpoint(host.hostname)}'
+          : host.isWebdav
+          ? '${displayWebdavEndpoint(host.hostname)}${webdavRoot.isNotEmpty ? ' · $webdavRoot' : ''}'
           : host.isEasyTier
           ? host.hostname
           : (host.port == 22 || host.port <= 0
@@ -237,6 +241,29 @@ class _FleetOverviewCard extends StatelessWidget {
                                 height: 1.05,
                               ),
                             ),
+                          )
+                        else if (host.isWebdav)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.tealSoft,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
+                            ),
+                            child: Text(
+                              'WebDAV',
+                              style: TextStyle(
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: t.teal,
+                                height: 1.05,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -267,6 +294,7 @@ class _FleetOverviewCard extends StatelessWidget {
                       const SizedBox(height: 10),
                       Obx(() {
                         final isS3 = liveSession.isS3;
+                        final isWebdav = liveSession.isWebdav;
                         final tail = isS3
                             ? (liveSession.s3Path.value == '/' &&
                                       liveSession.host.s3Settings.bucket
@@ -274,9 +302,16 @@ class _FleetOverviewCard extends StatelessWidget {
                                           .isEmpty
                                   ? 's3.allBuckets'.tr
                                   : liveSession.s3DisplayPath)
+                            : isWebdav
+                            ? liveSession.webdavDisplayPath
                             : (liveSession.recentLines.isNotEmpty
                                   ? liveSession.recentLines.last
                                   : 'sessions.noPreview'.tr);
+                        final prefix = isS3
+                            ? 'S3 '
+                            : isWebdav
+                            ? 'DAV '
+                            : r'$ ';
                         return Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
@@ -292,7 +327,7 @@ class _FleetOverviewCard extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: isS3 ? 'S3 ' : r'$ ',
+                                  text: prefix,
                                   style: TextStyle(
                                     fontFamily: 'JetBrains Mono',
                                     fontSize: 10.5,

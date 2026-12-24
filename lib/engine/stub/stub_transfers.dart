@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../domain/webdav.dart';
 import '../api.dart';
 import '../file_store_base.dart';
 import '../s3/dart_s3_api.dart';
 import 'stub_s3.dart';
 import 'stub_sftp.dart';
+import 'stub_webdav.dart';
 
 /// 占位传输引擎：进度节流 ≤4 次/秒/任务（§3.5），
 /// 同一连接最多 2 个并行传输、其余排队（§5.6 设计常量）。
@@ -16,6 +18,7 @@ class StubTransfersApi implements TransfersApi {
     this._fsResolver,
     this._hostLabelResolver, {
     this.s3,
+    this.webdav,
   });
 
   static const int maxParallelPerSession = 2;
@@ -25,12 +28,15 @@ class StubTransfersApi implements TransfersApi {
   final StubFs? Function(String sessionId) _fsResolver;
   final String Function(String sessionId) _hostLabelResolver;
   final StubS3Api? s3;
+  final StubWebdavApi? webdav;
 
   final Map<String, TransferProgress> _tasks = {};
   final Map<String, Timer> _timers = {};
   final Map<String, _Stage> _stages = {};
   final Map<String, HostRow> _s3Hosts = {};
   final Map<String, Uint8List> _s3Payloads = {};
+  final Map<String, HostRow> _webdavHosts = {};
+  final Map<String, Uint8List> _webdavPayloads = {};
   final _progress = StreamController<TransferProgress>.broadcast();
   int _seq = 0;
 
@@ -61,6 +67,10 @@ class StubTransfersApi implements TransfersApi {
     if (t == null) return;
     if (t.isS3) {
       _startS3(t);
+      return;
+    }
+    if (t.isWebdav) {
+      _startWebdav(t);
       return;
     }
     final fs = _fsResolver(t.sessionId);
@@ -118,6 +128,55 @@ class StubTransfersApi implements TransfersApi {
           } else {
             final payload = _s3Payloads.remove(current.id) ?? Uint8List(0);
             s3Api.writeBytes(host, current.remotePath, payload);
+          }
+          _emit(
+            current.copyWith(
+              done: current.total,
+              state: TransferState.done,
+              bytesPerSec: 0,
+            ),
+          );
+        } catch (e) {
+          _emit(current.copyWith(state: TransferState.failed, error: '$e'));
+        }
+        _pump();
+      } else {
+        _emit(
+          current.copyWith(
+            done: done,
+            bytesPerSec: step * (1000 ~/ tick.inMilliseconds),
+          ),
+        );
+      }
+    });
+  }
+
+  void _startWebdav(TransferProgress t) {
+    final webdavApi = webdav;
+    final host = _webdavHosts[t.id];
+    if (webdavApi == null || host == null) {
+      _emit(t.copyWith(state: TransferState.failed, error: 'WebDAV 引擎未初始化'));
+      return;
+    }
+    _emit(t.copyWith(state: TransferState.running));
+    final step = (t.total / 4).ceil().clamp(1, 1 << 30);
+    _timers[t.id] = Timer.periodic(tick, (timer) {
+      final current = _tasks[t.id];
+      if (current == null || current.state != TransferState.running) {
+        timer.cancel();
+        return;
+      }
+      final done = (current.done + step).clamp(0, current.total);
+      if (done >= current.total) {
+        timer.cancel();
+        _timers.remove(t.id);
+        try {
+          if (current.direction == TransferDirection.down) {
+            final bytes = webdavApi.readBytes(host, current.remotePath);
+            _files.writeBytes(current.localPath, bytes);
+          } else {
+            final payload = _webdavPayloads.remove(current.id) ?? Uint8List(0);
+            webdavApi.writeBytes(host, current.remotePath, payload);
           }
           _emit(
             current.copyWith(
@@ -312,6 +371,78 @@ class StubTransfersApi implements TransfersApi {
   }
 
   @override
+  Future<String> webdavDownload(
+    HostRow host,
+    String panelPath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final norm = normalizeWebdavPanelPath(panelPath);
+    final id = 't${++_seq}';
+    var total = totalSize;
+    if (total == 0 && webdav != null) {
+      try {
+        total = webdav!.readBytes(host, norm).length;
+      } catch (_) {}
+    }
+    _webdavHosts[id] = host;
+    _emit(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.down,
+        protocol: TransferProtocol.webdav,
+        sessionId: 'webdav:${host.id}',
+        remotePath: norm,
+        localPath: localPath,
+        done: 0,
+        total: total,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: host.displayName,
+        createdAt: DateTime.now(),
+      ),
+    );
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> webdavUpload(
+    HostRow host,
+    String panelPath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final norm = normalizeWebdavPanelPath(panelPath);
+    final builder = BytesBuilder();
+    await for (final chunk in data) {
+      builder.add(chunk);
+    }
+    final bytes = builder.takeBytes();
+    final id = 't${++_seq}';
+    _webdavHosts[id] = host;
+    _webdavPayloads[id] = bytes;
+    _emit(
+      TransferProgress(
+        id: id,
+        direction: TransferDirection.up,
+        protocol: TransferProtocol.webdav,
+        sessionId: 'webdav:${host.id}',
+        remotePath: norm,
+        localPath: '',
+        done: 0,
+        total: bytes.isNotEmpty ? bytes.length : totalSize,
+        bytesPerSec: 0,
+        state: TransferState.queued,
+        hostLabel: host.displayName,
+        createdAt: DateTime.now(),
+      ),
+    );
+    _pump();
+    return id;
+  }
+
+  @override
   void cancel(String transferId) {
     final t = _tasks[transferId];
     if (t == null) return;
@@ -320,6 +451,7 @@ class StubTransfersApi implements TransfersApi {
     }
     _timers.remove(transferId)?.cancel();
     _s3Payloads.remove(transferId);
+    _webdavPayloads.remove(transferId);
     _emit(t.copyWith(state: TransferState.cancelled, bytesPerSec: 0));
     _pump();
   }
@@ -365,6 +497,8 @@ class StubTransfersApi implements TransfersApi {
       _tasks.remove(id);
       _s3Hosts.remove(id);
       _s3Payloads.remove(id);
+      _webdavHosts.remove(id);
+      _webdavPayloads.remove(id);
     }
   }
 
@@ -380,6 +514,8 @@ class StubTransfersApi implements TransfersApi {
     _tasks.remove(transferId);
     _s3Hosts.remove(transferId);
     _s3Payloads.remove(transferId);
+    _webdavHosts.remove(transferId);
+    _webdavPayloads.remove(transferId);
   }
 
   void dispose() {

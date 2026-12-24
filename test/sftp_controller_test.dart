@@ -286,6 +286,8 @@ class _DiskStagingEngine implements EngineApi {
   @override
   S3Api get s3 => _inner.s3;
   @override
+  WebdavApi get webdav => _inner.webdav;
+  @override
   BackupApi get backup => _inner.backup;
   @override
   BackupSyncApi get backupSync => _inner.backupSync;

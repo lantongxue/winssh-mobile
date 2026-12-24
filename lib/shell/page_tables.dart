@@ -15,6 +15,7 @@ import '../features/settings/settings_page.dart';
 import '../features/sftp/sftp_page.dart';
 import '../features/terminal/terminal_page.dart';
 import '../features/transfers/transfers_page.dart';
+import '../features/webdav/webdav_page.dart';
 import '../routes.dart';
 import '../ui/gallery.dart';
 import 'welcome_page.dart';
@@ -25,6 +26,7 @@ List<GetPage> hostTabPages() => [
   _hostEditPage(),
   GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
   GetPage(name: Routes.s3, page: () => const S3Page()),
+  GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
@@ -37,6 +39,7 @@ List<GetPage> hostTabPages() => [
 List<GetPage> sessionTabPages() => [
   GetPage(name: Routes.sessions, page: () => const SessionsPage()),
   GetPage(name: Routes.s3, page: () => const S3Page()),
+  GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _hostEditPage(),
   _sessionPage(),
   _sftpPage(),
@@ -61,6 +64,7 @@ List<GetPage> contentPages() => [
   GetPage(name: Routes.welcome, page: () => const WelcomePage()),
   GetPage(name: Routes.easytier, page: () => const EasyTierConsolePage()),
   GetPage(name: Routes.s3, page: () => const S3Page()),
+  GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
   _sftpPage(),
   _hostEditPage(),

@@ -59,6 +59,7 @@ class OsPlatformTile extends StatelessWidget {
     final parsedKind = HostKind.fromStrOrDefault(kind);
     final isEasyTier = parsedKind == HostKind.easyTier;
     final isS3 = parsedKind == HostKind.s3;
+    final isWebdav = parsedKind == HostKind.webdav;
     final osKey = connectable ? normalizeOsPlatform(platform) : null;
     final iconSize = (size * 0.48).clamp(13.0, 20.0);
 
@@ -89,6 +90,16 @@ class OsPlatformTile extends StatelessWidget {
         size: iconSize,
         color: t.warning,
       );
+    } else if (isWebdav) {
+      deco = BoxDecoration(
+        color: t.tealSoft,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: live ? t.tealRing : t.teal.withValues(alpha: t.isDark ? 0.30 : 0.26),
+          width: live ? 1.4 : 1.0,
+        ),
+      );
+      inner = AppIcon(AppIcons.cloud, size: iconSize, color: t.teal);
     } else if (!connectable) {
       deco = BoxDecoration(
         color: t.well,
@@ -212,6 +223,18 @@ class OsPlatformMiniDot extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
         ),
         child: AppIcon(AppIcons.hardDrive, size: 10, color: t.warning),
+      );
+    }
+    if (parsedKind == HostKind.webdav) {
+      return Container(
+        width: 18,
+        height: 18,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: t.tealSoft,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: AppIcon(AppIcons.cloud, size: 10, color: t.teal),
       );
     }
     if (parsedKind == HostKind.easyTier) {

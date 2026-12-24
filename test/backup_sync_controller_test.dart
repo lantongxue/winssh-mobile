@@ -128,6 +128,9 @@ class _FakeNative implements EngineApi {
   S3Api get s3 => _inner.s3;
 
   @override
+  WebdavApi get webdav => _inner.webdav;
+
+  @override
   TransfersApi get transfers => _inner.transfers;
 
   @override

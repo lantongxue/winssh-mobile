@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 import '../../domain/enums.dart';
 import '../../domain/models.dart';
 import '../../domain/s3.dart';
+import '../../domain/webdav.dart';
 import '../../engine/api.dart';
 import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
@@ -69,7 +70,15 @@ class HostEditController extends GetxController {
   final s3TestOk = RxnBool();
   final s3TestMessage = RxnString();
 
-  /// 当前编辑类型：'ssh' | 'sftp' | 's3' | 'easytier'。
+  // ── WebDAV 专属字段 ──
+  final webdavAuth = WebdavAuthMode.auto.obs;
+  final webdavRootCtrl = TextEditingController();
+  final webdavAllowInvalidCerts = false.obs;
+  final testingWebdav = false.obs;
+  final webdavTestOk = RxnBool();
+  final webdavTestMessage = RxnString();
+
+  /// 当前编辑类型：'ssh' | 'sftp' | 's3' | 'webdav' | 'easytier'。
   final kind = 'ssh'.obs;
   final authMethod = 'password'.obs; // password | key
   final selectedKeyId = RxnString();
@@ -85,6 +94,7 @@ class HostEditController extends GetxController {
 
   bool get isEasyTier => kind.value == 'easytier';
   bool get isS3 => kind.value == 's3';
+  bool get isWebdav => kind.value == 'webdav';
 
   String? get inferredS3Region => inferS3Region(s3EndpointText.value);
 
@@ -146,6 +156,12 @@ class HostEditController extends GetxController {
       s3BucketCtrl.text = s3.bucket;
       s3RegionCtrl.text = s3.region;
       s3Addressing.value = s3.addressing;
+
+      // WebDAV 配置字段
+      final wd = o.webdavSettings;
+      webdavAuth.value = wd.auth;
+      webdavRootCtrl.text = wd.root;
+      webdavAllowInvalidCerts.value = wd.allowInvalidCerts;
     } else {
       final groups = Get.find<HostsController>().groups;
       selectedGroupId.value = groups.isEmpty ? 1 : groups.first.id;
@@ -232,6 +248,7 @@ class HostEditController extends GetxController {
     etListenPortCtrl.dispose();
     s3BucketCtrl.dispose();
     s3RegionCtrl.dispose();
+    webdavRootCtrl.dispose();
     super.onClose();
   }
 
@@ -266,6 +283,20 @@ class HostEditController extends GetxController {
 
   bool validate() {
     errors.clear();
+    if (isWebdav) {
+      final rawEndpoint = hostCtrl.text.trim();
+      if (rawEndpoint.isEmpty) {
+        errors['host'] = 'webdav.endpointRequired'.tr;
+      } else {
+        try {
+          parseWebdavEndpoint(rawEndpoint);
+        } on FormatException {
+          errors['host'] = 'webdav.endpointInvalid'.tr;
+        }
+      }
+      return errors.isEmpty;
+    }
+
     if (isS3) {
       final rawEndpoint = hostCtrl.text.trim();
       if (rawEndpoint.isEmpty) {
@@ -413,6 +444,69 @@ class HostEditController extends GetxController {
     );
   }
 
+  WebdavSettings _buildWebdavSettings() {
+    return WebdavSettings(
+      auth: webdavAuth.value,
+      root: webdavRootCtrl.text.trim(),
+      allowInvalidCerts: webdavAllowInvalidCerts.value,
+    );
+  }
+
+  HostRow _buildWebdavRow() {
+    return HostRow(
+      id: original?.id ?? '',
+      groupId: selectedGroupId.value ?? original?.groupId ?? 1,
+      name: nameCtrl.text.trim(),
+      user: userCtrl.text.trim(),
+      hostname: hostCtrl.text.trim(),
+      port: 0,
+      platform: original?.platform ?? '',
+      kind: 'webdav',
+      authMethod: 'password',
+      promptEveryTime: false,
+      password: passwordCtrl.text,
+      tags: original?.tags ?? const [],
+      sortOrder: original?.sortOrder ?? 0,
+      favorites: original?.favorites ?? '',
+      terminalScheme: original?.terminalScheme ?? '',
+      s3Settings: original?.s3Settings ?? const S3Settings(),
+      webdavSettings: _buildWebdavSettings(),
+      passthrough: original?.passthrough ?? const {},
+    );
+  }
+
+  Future<void> testWebdavConnection() async {
+    if (!validate()) return;
+    testingWebdav.value = true;
+    webdavTestOk.value = null;
+    webdavTestMessage.value = null;
+    try {
+      final res = await Engine.instance.webdav.testConnection(
+        _buildWebdavRow(),
+      );
+      webdavTestOk.value = true;
+      final authText = res.anonymous
+          ? 'webdav.authAnonymous'.tr
+          : switch (res.detectedAuth) {
+              WebdavAuthMode.digest => 'Digest',
+              WebdavAuthMode.basic || WebdavAuthMode.auto => 'Basic',
+            };
+      webdavTestMessage.value = 'webdav.testOk'.trParams({
+        'auth': authText,
+        'n': '${res.itemCount}',
+        'ms': '${res.latencyMs}',
+      });
+    } on EngineException catch (e) {
+      webdavTestOk.value = false;
+      webdavTestMessage.value = e.message;
+    } catch (e) {
+      webdavTestOk.value = false;
+      webdavTestMessage.value = '$e';
+    } finally {
+      testingWebdav.value = false;
+    }
+  }
+
   HostRow _buildS3Row() {
     return HostRow(
       id: original?.id ?? '',
@@ -431,6 +525,7 @@ class HostEditController extends GetxController {
       favorites: original?.favorites ?? '',
       terminalScheme: original?.terminalScheme ?? '',
       s3Settings: _buildS3Settings(),
+      webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
       passthrough: original?.passthrough ?? const {},
     );
   }
@@ -471,7 +566,9 @@ class HostEditController extends GetxController {
     saving.value = true;
     try {
       final HostRow row;
-      if (isS3) {
+      if (isWebdav) {
+        row = _buildWebdavRow();
+      } else if (isS3) {
         row = _buildS3Row();
       } else if (isEasyTier) {
         row = HostRow(
@@ -492,6 +589,7 @@ class HostEditController extends GetxController {
           terminalScheme: original?.terminalScheme ?? '',
           easytierSettings: _buildEasyTierSettings(),
           s3Settings: original?.s3Settings ?? const S3Settings(),
+          webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
           passthrough: original?.passthrough ?? const {},
         );
       } else {
@@ -522,6 +620,7 @@ class HostEditController extends GetxController {
           easytierSettings:
               original?.easytierSettings ?? const EasyTierSettings(),
           s3Settings: original?.s3Settings ?? const S3Settings(),
+          webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
           passthrough: original?.passthrough ?? const {},
         );
       }
@@ -875,6 +974,219 @@ class HostEditPage extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     );
+  }
+
+  List<Widget> _buildWebdavSections(
+    BuildContext context,
+    HostEditController c,
+  ) {
+    final t = context.tokens;
+    return [
+      _sectionLabel(context, 'webdav.sectionConnection'.tr),
+      _formCard(context, [
+        _formRow(
+          Obx(
+            () => AppTextField(
+              controller: c.hostCtrl,
+              label: 'webdav.endpoint'.tr,
+              required: true,
+              hint: 'webdav.endpointHint'.tr,
+              error: c.errors['host'],
+              keyboardType: TextInputType.url,
+              borderless: true,
+              monospace: true,
+            ),
+          ),
+        ),
+        _formRow(
+          AppTextField(
+            controller: c.webdavRootCtrl,
+            label: 'webdav.root'.tr,
+            hint: 'webdav.rootHint'.tr,
+            borderless: true,
+            monospace: true,
+          ),
+        ),
+        _formRow(
+          Obx(() {
+            final auth = c.webdavAuth.value;
+            final helper = switch (auth) {
+              WebdavAuthMode.auto => 'webdav.authAutoHint'.tr,
+              WebdavAuthMode.basic => 'webdav.authBasicHint'.tr,
+              WebdavAuthMode.digest => 'webdav.authDigestHint'.tr,
+            };
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'webdav.authMode'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: t.mutedForeground,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: AppSegmentedControl<WebdavAuthMode>(
+                    value: auth,
+                    segments: [
+                      AppSegment(
+                        value: WebdavAuthMode.auto,
+                        label: 'webdav.authAuto'.tr,
+                      ),
+                      const AppSegment(
+                        value: WebdavAuthMode.basic,
+                        label: 'Basic',
+                      ),
+                      const AppSegment(
+                        value: WebdavAuthMode.digest,
+                        label: 'Digest',
+                      ),
+                    ],
+                    onChanged: (v) => c.webdavAuth.value = v,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  helper,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
+        Obx(
+          () => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _switchRow(
+                context,
+                label: 'webdav.allowInvalidCerts'.tr,
+                value: c.webdavAllowInvalidCerts.value,
+                onChanged: (v) => c.webdavAllowInvalidCerts.value = v,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 11),
+                child: Text(
+                  'webdav.allowInvalidCertsHint'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: c.webdavAllowInvalidCerts.value
+                        ? t.warning
+                        : t.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      _sectionLabel(context, 'webdav.sectionAuth'.tr),
+      _formCard(context, [
+        _formRow(
+          AppTextField(
+            controller: c.userCtrl,
+            label: 'webdav.username'.tr,
+            hint: 'webdav.usernameHint'.tr,
+            borderless: true,
+            monospace: true,
+          ),
+        ),
+        _formRow(
+          AppTextField(
+            controller: c.passwordCtrl,
+            label: 'webdav.password'.tr,
+            hint: 'webdav.passwordHint'.tr,
+            secure: true,
+            borderless: true,
+          ),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      Obx(
+        () => AppButton(
+          label: 'webdav.testConnection'.tr,
+          icon: AppIcons.zap,
+          variant: AppButtonVariant.secondary,
+          expanded: true,
+          loading: c.testingWebdav.value,
+          onPressed: c.testWebdavConnection,
+        ),
+      ),
+      Obx(() {
+        final msg = c.webdavTestMessage.value;
+        final ok = c.webdavTestOk.value;
+        if (msg == null || ok == null) return const SizedBox.shrink();
+        final fg = ok ? t.teal : t.destructive;
+        final bg = ok ? t.tealSoft : t.destructiveContainer;
+        final border = ok ? t.tealRing : t.destructive.withValues(alpha: 0.35);
+        return Container(
+          margin: const EdgeInsets.only(top: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: AppIcon(
+                  ok ? AppIcons.circleCheck : AppIcons.circleAlert,
+                  size: 15,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+      const SizedBox(height: AppSpacing.md),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: AppIcon(AppIcons.lock, size: 13, color: t.primary),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'webdav.interopHint'.tr,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: t.mutedForeground,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 
   List<Widget> _buildS3Sections(BuildContext context, HostEditController c) {
@@ -1857,33 +2169,79 @@ class HostEditPage extends StatelessWidget {
         ),
         children: [
           if (c.original == null) ...[
-            Obx(
-              () => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: AppSegmentedControl<String>(
-                    value: c.isS3
-                        ? 's3'
-                        : (c.isEasyTier ? 'easytier' : 'ssh'),
-                    segments: [
-                      AppSegment(value: 'ssh', label: 'edit.kindSsh'.tr),
-                      AppSegment(value: 's3', label: 'edit.kindS3'.tr),
-                      AppSegment(
-                        value: 'easytier',
-                        label: 'edit.kindEasyTier'.tr,
-                      ),
-                    ],
-                    onChanged: (v) {
-                      c.errors.clear();
-                      c.s3TestOk.value = null;
-                      c.s3TestMessage.value = null;
-                      c.kind.value = v;
-                    },
-                  ),
+            Obx(() {
+              final current = c.isWebdav
+                  ? 'webdav'
+                  : c.isS3
+                  ? 's3'
+                  : c.isEasyTier
+                  ? 'easytier'
+                  : 'ssh';
+              final kinds = <(String, String, String, Color, Color)>[
+                (
+                  'ssh',
+                  'edit.kindSsh'.tr,
+                  AppIcons.terminal,
+                  t.primary,
+                  t.primaryContainer,
                 ),
-              ),
-            ),
+                (
+                  's3',
+                  'edit.kindS3'.tr,
+                  AppIcons.hardDrive,
+                  t.warning,
+                  t.warningSoft,
+                ),
+                (
+                  'webdav',
+                  'edit.kindWebdav'.tr,
+                  AppIcons.cloud,
+                  t.teal,
+                  t.tealSoft,
+                ),
+                (
+                  'easytier',
+                  'edit.kindEasyTier'.tr,
+                  AppIcons.globe,
+                  t.sky,
+                  t.skySoft,
+                ),
+              ];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = 8.0;
+                    final cols = constraints.maxWidth >= 520 ? 4 : 2;
+                    final pillWidth =
+                        (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: [
+                        for (final item in kinds)
+                          _ProtocolKindPill(
+                            width: pillWidth,
+                            icon: item.$3,
+                            label: item.$2,
+                            accent: item.$4,
+                            accentSoft: item.$5,
+                            selected: current == item.$1,
+                            onTap: () {
+                              c.errors.clear();
+                              c.s3TestOk.value = null;
+                              c.s3TestMessage.value = null;
+                              c.webdavTestOk.value = null;
+                              c.webdavTestMessage.value = null;
+                              c.kind.value = item.$1;
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              );
+            }),
           ],
           _sectionLabel(context, 'edit.sectionBasic'.tr),
           _formCard(context, [
@@ -1988,7 +2346,9 @@ class HostEditPage extends StatelessWidget {
           Obx(
             () => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: c.isS3
+              children: c.isWebdav
+                  ? _buildWebdavSections(context, c)
+                  : c.isS3
                   ? _buildS3Sections(context, c)
                   : c.isEasyTier
                   ? _buildEasyTierSections(context, c)
@@ -2006,6 +2366,78 @@ class HostEditPage extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _ProtocolKindPill extends StatelessWidget {
+  const _ProtocolKindPill({
+    required this.width,
+    required this.icon,
+    required this.label,
+    required this.accent,
+    required this.accentSoft,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final double width;
+  final String icon;
+  final String label;
+  final Color accent;
+  final Color accentSoft;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return SizedBox(
+      width: width,
+      child: AppSolidScope(
+        child: Material(
+          color: selected ? accentSoft : t.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: selected ? accent.withValues(alpha: 0.45) : t.cardBorder,
+              width: selected ? 1.3 : 1.0,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIcon(
+                    icon,
+                    size: 15,
+                    color: selected ? accent : t.mutedForeground,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected ? accent : t.foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

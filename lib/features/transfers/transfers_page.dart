@@ -725,9 +725,15 @@ class _TransferCard extends StatelessWidget {
                                 Row(
                                   children: [
                                     AppBadge(
-                                      label: p.isS3 ? 'S3' : 'SFTP',
+                                      label: p.isS3
+                                          ? 'S3'
+                                          : p.isWebdav
+                                          ? 'WebDAV'
+                                          : 'SFTP',
                                       tone: p.isS3
                                           ? AppBadgeTone.warning
+                                          : p.isWebdav
+                                          ? AppBadgeTone.teal
                                           : AppBadgeTone.muted,
                                       monospace: true,
                                     ),
