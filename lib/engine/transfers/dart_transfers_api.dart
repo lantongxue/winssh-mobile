@@ -12,12 +12,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart' as ssh2;
-import 'package:minio/minio.dart';
-import 'package:minio/models.dart' show CompletedPart;
 import 'package:path_provider/path_provider.dart';
 
 import '../api.dart';
 import '../s3/dart_s3_api.dart';
+import '../s3/s3_client.dart';
 import '../ssh/dart_ssh_api.dart';
 import '../ssh/dart_ssh_session.dart';
 
@@ -307,10 +306,12 @@ class DartTransfersApi implements TransfersApi {
       _fail(task, '缺少 S3 主机配置');
       return;
     }
-    final transferClient = MinioTransferClient();
+    final cancelToken = S3CancelToken();
+    S3Client? client;
+    S3DownloadStream? downloadStream;
     IOSink? sink;
     try {
-      final minio = DartS3Api.clientFor(host);
+      client = DartS3Api.clientFor(host);
       final loc = DartS3Api.locateObject(host, task.progress.remotePath);
       if (task.cancelled) {
         _setState(task, TransferState.cancelled);
@@ -320,22 +321,24 @@ class DartTransfersApi implements TransfersApi {
       await local.parent.create(recursive: true);
       final target = sink = local.openWrite();
       task.abort = () async {
-        transferClient.close();
+        cancelToken.cancel();
+        downloadStream?.close();
         try {
           await target.close();
         } catch (_) {}
       };
 
-      final stream = await minio.getObject(
+      downloadStream = await client.getObject(
         loc.bucket,
         loc.key,
-        transferClient: transferClient,
+        cancelToken: cancelToken,
       );
-      if (stream.contentLength != null && stream.contentLength! > 0) {
-        _setTotal(task, stream.contentLength!);
+      if (downloadStream.contentLength != null &&
+          downloadStream.contentLength! > 0) {
+        _setTotal(task, downloadStream.contentLength!);
       }
       var downloaded = 0;
-      await for (final chunk in stream) {
+      await for (final chunk in downloadStream.stream) {
         if (task.cancelled) break;
         target.add(chunk);
         downloaded += chunk.length;
@@ -367,7 +370,9 @@ class DartTransfersApi implements TransfersApi {
       }
     } finally {
       task.abort = null;
-      transferClient.close();
+      cancelToken.cancel();
+      downloadStream?.close();
+      client?.close(force: task.cancelled);
       try {
         await sink?.close();
       } catch (_) {}
@@ -386,14 +391,14 @@ class DartTransfersApi implements TransfersApi {
       return;
     }
 
-    final transferClient = MinioTransferClient();
+    final cancelToken = S3CancelToken();
     RandomAccessFile? raf;
-    Minio? minio;
+    S3Client? client;
     S3Location? loc;
     String? uploadId;
 
     try {
-      minio = DartS3Api.clientFor(host);
+      client = DartS3Api.clientFor(host);
       loc = DartS3Api.locateObject(host, task.progress.remotePath);
       if (task.cancelled) {
         await _deleteStaging(task);
@@ -405,33 +410,33 @@ class DartTransfersApi implements TransfersApi {
       final fileSize = await file.length();
       _setTotal(task, fileSize);
       task.abort = () async {
-        transferClient.close();
+        cancelToken.cancel();
       };
 
       final partSize = _s3PartSizeFor(fileSize);
       if (fileSize <= partSize) {
         final bytes = await file.readAsBytes();
-        await minio.putObjectBytes(
+        await client.putObject(
           loc.bucket,
           loc.key,
           bytes,
-          metadata: const {'content-type': 'application/octet-stream'},
+          contentType: 'application/octet-stream',
           onProgress: (sent) => _progress(task, sent),
-          transferClient: transferClient,
+          cancelToken: cancelToken,
         );
       } else {
         final partTotal = (fileSize + partSize - 1) ~/ partSize;
         _setParts(task, 0, partTotal);
-        uploadId = await minio.initiateNewMultipartUpload(
+        uploadId = await client.createMultipartUpload(
           loc.bucket,
           loc.key,
-          const {'content-type': 'application/octet-stream'},
+          contentType: 'application/octet-stream',
         );
         if (task.cancelled) {
           throw const EngineException('已取消');
         }
         raf = await file.open(mode: FileMode.read);
-        final completedParts = <CompletedPart>[];
+        final completedParts = <S3CompletedPart>[];
         var uploadedBefore = 0;
 
         for (var partNum = 1; partNum <= partTotal; partNum++) {
@@ -442,16 +447,16 @@ class DartTransfersApi implements TransfersApi {
           final len = remaining < partSize ? remaining : partSize;
           final chunk = await raf.read(len);
           _setParts(task, partNum, partTotal);
-          final etag = await minio.uploadPart(
+          final etag = await client.uploadPart(
             loc.bucket,
             loc.key,
             uploadId,
             partNum,
             chunk,
             onProgress: (sent) => _progress(task, uploadedBefore + sent),
-            transferClient: transferClient,
+            cancelToken: cancelToken,
           );
-          completedParts.add(CompletedPart(etag, partNum));
+          completedParts.add(S3CompletedPart(partNumber: partNum, etag: etag));
           uploadedBefore += chunk.length;
           _progress(task, uploadedBefore, force: true);
         }
@@ -461,7 +466,7 @@ class DartTransfersApi implements TransfersApi {
         if (task.cancelled) {
           throw const EngineException('已取消');
         }
-        await minio.completeMultipartUpload(
+        await client.completeMultipartUpload(
           loc.bucket,
           loc.key,
           uploadId,
@@ -479,9 +484,9 @@ class DartTransfersApi implements TransfersApi {
       _setState(task, TransferState.done);
       await _deleteStaging(task);
     } catch (e) {
-      if (uploadId != null && minio != null && loc != null) {
+      if (uploadId != null && client != null && loc != null) {
         try {
-          await minio
+          await client
               .abortMultipartUpload(loc.bucket, loc.key, uploadId)
               .timeout(_s3AbortTimeout);
         } catch (_) {}
@@ -497,7 +502,8 @@ class DartTransfersApi implements TransfersApi {
       }
     } finally {
       task.abort = null;
-      transferClient.close();
+      cancelToken.cancel();
+      client?.close(force: task.cancelled);
       try {
         await raf?.close();
       } catch (_) {}

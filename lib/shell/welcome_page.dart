@@ -266,9 +266,17 @@ class _FleetOverviewCard extends StatelessWidget {
                     if (liveSession != null) ...[
                       const SizedBox(height: 10),
                       Obx(() {
-                        final tail = liveSession.recentLines.isNotEmpty
-                            ? liveSession.recentLines.last
-                            : 'sessions.noPreview'.tr;
+                        final isS3 = liveSession.isS3;
+                        final tail = isS3
+                            ? (liveSession.s3Path.value == '/' &&
+                                      liveSession.host.s3Settings.bucket
+                                          .trim()
+                                          .isEmpty
+                                  ? 's3.allBuckets'.tr
+                                  : liveSession.s3DisplayPath)
+                            : (liveSession.recentLines.isNotEmpty
+                                  ? liveSession.recentLines.last
+                                  : 'sessions.noPreview'.tr);
                         return Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(
@@ -284,12 +292,12 @@ class _FleetOverviewCard extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: r'$ ',
+                                  text: isS3 ? 'S3 ' : r'$ ',
                                   style: TextStyle(
                                     fontFamily: 'JetBrains Mono',
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
-                                    color: t.teal,
+                                    color: isS3 ? t.warning : t.teal,
                                   ),
                                 ),
                                 TextSpan(

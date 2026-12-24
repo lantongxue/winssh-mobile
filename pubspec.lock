@@ -41,14 +41,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
-  buffer:
-    dependency: transitive
-    description:
-      name: buffer
-      sha256: "389da2ec2c16283c8787e0adaede82b1842102f8c8aae2f49003a766c5c6b3d1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.3"
   characters:
     dependency: transitive
     description:
@@ -460,13 +452,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-  minio:
-    dependency: "direct main"
-    description:
-      path: "third_party/minio"
-      relative: true
-    source: path
-    version: "3.5.8"
   objective_c:
     dependency: transitive
     description:
@@ -905,7 +890,7 @@ packages:
     source: hosted
     version: "1.1.0"
   xml:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: xml
       sha256: "67f0aff7be013d107995e9b75bf4e7f2c3ef2dfdb2c8e68024bba0a7fd5756a4"

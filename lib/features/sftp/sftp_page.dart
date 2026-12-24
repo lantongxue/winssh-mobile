@@ -249,32 +249,36 @@ class SftpPage extends StatelessWidget {
       child: Builder(
         builder: (sheetCtx) => Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppSolidScope(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: t.card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: t.cardBorder),
-                ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < rows.length; i++) ...[
-                      rows[i],
-                      if (i < rows.length - 1)
-                        Divider(
-                          height: 1,
-                          indent: 14,
-                          endIndent: 14,
-                          color: t.dividerHairline,
-                        ),
-                    ],
-                  ],
+            Flexible(
+              child: SingleChildScrollView(
+                child: AppSolidScope(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: t.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.cardBorder),
+                    ),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < rows.length; i++) ...[
+                          rows[i],
+                          if (i < rows.length - 1)
+                            Divider(
+                              height: 1,
+                              indent: 14,
+                              endIndent: 14,
+                              color: t.dividerHairline,
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             Row(
               children: [
                 if (e.kind == RemoteEntryKind.file) ...[

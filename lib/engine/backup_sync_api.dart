@@ -18,6 +18,7 @@ import 'package:webdav_client_plus/webdav_client_plus.dart';
 
 import 'api.dart';
 import '../db/database.dart';
+import '../domain/s3.dart';
 import '../utils/temp_dir.dart';
 import 'backup_api.dart';
 import 's3_store.dart';
@@ -372,14 +373,13 @@ class DartBackupSyncApi implements BackupSyncApi {
           throw const EngineException('S3 存储桶名称 (Bucket) 不能为空');
         }
         try {
+          final endpoint = config.s3.endpoint.trim().isEmpty
+              ? 'https://s3.amazonaws.com'
+              : config.s3.endpoint.trim();
           return _S3BackupStore(
             S3Store(
-              endpoint: config.s3.endpoint.trim().isEmpty
-                  ? 'https://s3.amazonaws.com'
-                  : config.s3.endpoint.trim(),
-              region: config.s3.region.trim().isEmpty
-                  ? 'us-east-1'
-                  : config.s3.region.trim(),
+              endpoint: endpoint,
+              region: resolveS3Region(config.s3.region, endpoint),
               bucket: bucket,
               root: config.s3.root.trim().trimAll('/'),
               accessKeyId: config.s3.accessKeyId.trim(),

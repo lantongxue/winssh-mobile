@@ -117,15 +117,49 @@ class ShellController extends GetxController {
     Get.toNamed(Routes.easytier, id: _currentNavId, arguments: hostId);
   }
 
-  /// 打开 S3 对象浏览器（无状态，不占用会话 Tab 计数）。
-  void openS3(String hostId) {
+  /// 打开或复用 S3 会话并进入对象浏览器（留在全局会话中，保留深层路径）。
+  void openS3(
+    String hostId, {
+    bool createNew = false,
+    String? initialPath,
+  }) {
     if (Get.isRegistered<HostsController>()) {
       Get.find<HostsController>().recordConnect(hostId);
     }
-    Get.toNamed(Routes.s3, id: _currentNavId, arguments: hostId);
+    String? sessionId;
+    if (Get.isRegistered<SessionsController>() &&
+        Get.isRegistered<HostsController>()) {
+      final host = Get.find<HostsController>().byId(hostId);
+      if (host != null) {
+        final entry = Get.find<SessionsController>().openS3(
+          host,
+          initialPath: initialPath,
+          createNew: createNew,
+        );
+        sessionId = entry.id;
+      }
+    }
+    Get.toNamed(
+      Routes.s3,
+      id: _currentNavId,
+      arguments: sessionId != null
+          ? {'sessionId': sessionId, 'hostId': hostId, 'path': initialPath}
+          : hostId,
+    );
   }
 
   void openSession(String sessionId) {
+    if (Get.isRegistered<SessionsController>()) {
+      final entry = Get.find<SessionsController>().byId(sessionId);
+      if (entry != null && entry.isS3) {
+        Get.toNamed(
+          Routes.s3,
+          id: _currentNavId,
+          arguments: {'sessionId': entry.id, 'hostId': entry.host.id},
+        );
+        return;
+      }
+    }
     Get.toNamed(Routes.session, id: _currentNavId, arguments: sessionId);
   }
 

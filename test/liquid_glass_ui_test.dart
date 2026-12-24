@@ -470,9 +470,15 @@ void main() {
     expect(find.byType(Slider), findsNothing);
   });
 
-  testWidgets('showAppSheet / showAppDialog(glass)：浮层走真磨砂液态玻璃托盘', (
+  testWidgets('showAppSheet / showAppDialog(glass)：手机底抽屉与平板居中浮层均走真磨砂液态玻璃托盘', (
     tester,
   ) async {
+    // 1. 手机紧凑壳（393×852）：showAppSheet 走高磨砂 GlassModalSheet 底部抽屉。
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     late BuildContext rootCtx;
     await tester.pumpWidget(
       LiquidGlassWidgets.wrap(
@@ -492,7 +498,6 @@ void main() {
       ),
     );
 
-    // 1. GlassModalSheet 必须是高磨砂液态玻璃（防背景锐利文字透叠），而非 solid 或过透默认档。
     showAppSheet<void>(
       rootCtx,
       title: '文件详情',
@@ -509,6 +514,33 @@ void main() {
     Navigator.of(rootCtx, rootNavigator: true).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
+
+    // 1b. 平板宽屏（1024×768）：showAppSheet 走居中限宽满磨砂 GlassContainer 浮层。
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pump();
+    showAppSheet<void>(
+      rootCtx,
+      title: '文件详情',
+      child: const Text('tablet-meta'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(GlassModalSheet), findsNothing);
+    expect(find.byType(Dialog), findsOneWidget);
+    final tabletGlass = tester.widget<GlassContainer>(
+      find.byType(GlassContainer),
+    );
+    expect(tabletGlass.useOwnLayer, isTrue);
+    expect(tabletGlass.quality, GlassQuality.premium);
+    expect(tabletGlass.settings?.blur, greaterThanOrEqualTo(20));
+    expect(tabletGlass.settings?.frost, 0);
+    expect(tabletGlass.settings!.glassColor.a, greaterThanOrEqualTo(0.80));
+    final tabletRect = tester.getRect(find.byType(GlassContainer));
+    expect(tabletRect.width, lessThanOrEqualTo(520.5));
+    expect(tabletRect.left, greaterThan(200));
+    Navigator.of(rootCtx, rootNavigator: true).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     // 2. showAppDialog 在玻璃体系挂载独立磨砂 GlassContainer + 保留 Dialog 锚点与 titleColor。
     showAppDialog<void>(

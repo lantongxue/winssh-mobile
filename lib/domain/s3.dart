@@ -132,17 +132,45 @@ String? inferS3Region(String endpoint) {
   }
 
   final segments = parts.where((s) => s.isNotEmpty).toList(growable: false);
-  // oss-cn-hangzhou.aliyuncs.com
+  // oss-cn-hangzhou.aliyuncs.com / oss-cn-hangzhou-internal.aliyuncs.com
   if (segments.length == 3 &&
       segments[1] == 'aliyuncs' &&
       segments[2] == 'com' &&
       segments[0].startsWith('oss-')) {
-    return segments[0];
+    return _stripInternalSuffix(segments[0]);
+  }
+  // s3.oss-cn-hangzhou.aliyuncs.com 或 <bucket>.oss-cn-hangzhou.aliyuncs.com
+  if (segments.length == 4 &&
+      segments[2] == 'aliyuncs' &&
+      segments[3] == 'com' &&
+      segments[1].startsWith('oss-')) {
+    return _stripInternalSuffix(segments[1]);
   }
   // cos.ap-guangzhou.myqcloud.com
   if (segments.length == 4 &&
       segments[0] == 'cos' &&
       segments[2] == 'myqcloud' &&
+      segments[3] == 'com') {
+    return segments[1];
+  }
+  // obs.cn-north-4.myhuaweicloud.com
+  if (segments.length == 4 &&
+      segments[0] == 'obs' &&
+      segments[2] == 'myhuaweicloud' &&
+      segments[3] == 'com') {
+    return segments[1];
+  }
+  // <account>.r2.cloudflarestorage.com
+  if (segments.length >= 3 &&
+      segments[segments.length - 2] == 'cloudflarestorage' &&
+      segments[segments.length - 1] == 'com' &&
+      segments[segments.length - 3] == 'r2') {
+    return 'auto';
+  }
+  // s3.us-west-004.backblazeb2.com
+  if (segments.length == 4 &&
+      segments[0] == 's3' &&
+      segments[2] == 'backblazeb2' &&
       segments[3] == 'com') {
     return segments[1];
   }
@@ -153,6 +181,14 @@ String? inferS3Region(String endpoint) {
     return _s3RegionOf(segment) ?? segment;
   }
   return null;
+}
+
+String _stripInternalSuffix(String region) {
+  const suffix = '-internal';
+  if (region.endsWith(suffix) && region.length > suffix.length) {
+    return region.substring(0, region.length - suffix.length);
+  }
+  return region;
 }
 
 String? _s3RegionOf(String segment) {
@@ -173,7 +209,7 @@ String resolveS3Region(String region, String endpoint) {
   return inferS3Region(endpoint) ?? 'us-east-1';
 }
 
-/// 解析后的 S3 端点信息（用于构造 Minio 客户端与展示）。
+/// 解析后的 S3 端点信息（用于构造 [S3Client] 与展示）。
 class ParsedS3Endpoint {
   const ParsedS3Endpoint({
     required this.scheme,
@@ -263,6 +299,36 @@ String normalizeS3PanelPath(String raw) {
   return stack.isEmpty ? '/' : '/${stack.join('/')}';
 }
 
-/// 判断是否应使用路径风格寻址（与桌面端同口径：Auto 与 Path 均走路径风格，仅 VirtualHost 走虚拟主机风格）。
-bool s3UsesPathStyle(S3Addressing addressing) =>
-    addressing != S3Addressing.virtualHost;
+/// 判断是否应使用路径风格寻址。
+///
+/// - 显式 [S3Addressing.path] → 路径风格；
+/// - 显式 [S3Addressing.virtualHost] → 虚拟主机风格；
+/// - [S3Addressing.auto] → 若提供了已知仅支持虚拟主机风格的云商端点（阿里云 OSS / 腾讯云 COS /
+///   七牛云 Kodo / 华为云 OBS），自动切换为虚拟主机风格；其余情况走路径风格（与桌面端对齐）。
+bool s3UsesPathStyle(S3Addressing addressing, {String endpoint = ''}) {
+  switch (addressing) {
+    case S3Addressing.path:
+      return true;
+    case S3Addressing.virtualHost:
+      return false;
+    case S3Addressing.auto:
+      return !_requiresVirtualHostEndpoint(endpoint);
+  }
+}
+
+bool _requiresVirtualHostEndpoint(String rawEndpoint) {
+  var host = rawEndpoint.trim().toLowerCase();
+  if (host.isEmpty) return false;
+  final schemeIdx = host.indexOf('://');
+  if (schemeIdx >= 0) host = host.substring(schemeIdx + 3);
+  final slashIdx = host.indexOf(RegExp(r'[/?#]'));
+  if (slashIdx >= 0) host = host.substring(0, slashIdx);
+  if (!host.startsWith('[')) {
+    final colonIdx = host.indexOf(':');
+    if (colonIdx >= 0) host = host.substring(0, colonIdx);
+  }
+  return host.endsWith('.aliyuncs.com') ||
+      host.endsWith('.myqcloud.com') ||
+      host.endsWith('.qiniucs.com') ||
+      host.endsWith('.myhuaweicloud.com');
+}

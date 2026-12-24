@@ -10,24 +10,27 @@ import '../../engine/api.dart';
 import '../../engine/s3/dart_s3_api.dart';
 import '../../state/downloads_controller.dart';
 import '../../state/hosts_controller.dart';
+import '../../state/sessions_controller.dart';
 import '../../ui/dialog.dart';
 import '../../ui/toast.dart';
 
 /// S3 对象排序键：存储桶与目录恒在前，组内按此键排序，名称升序兜底。
 enum S3Sort { name, size, time }
 
-/// S3 对象浏览器控制器（无状态 HTTP / SigV4，不占会话数）。
+/// S3 对象浏览器控制器（支持留在全局会话中，保留深层路径与已加载目录缓存）。
 ///
 /// - 固定桶模式：`/` 即该桶根，可直接上传、新建目录、重命名、删除、批量操作；
 /// - 根模式（未填 Bucket）：`/` 只读列出全部存储桶（不支持新建/删除桶），
 ///   点进任意存储桶后解锁全部对象管理能力。
 class S3Controller extends GetxController {
-  S3Controller({this.initialHostId, this.initialPath});
+  S3Controller({this.initialHostId, this.initialPath, this.initialSessionId});
 
   final String? initialHostId;
   final String? initialPath;
+  final String? initialSessionId;
 
   String hostId = '';
+  SessionEntry? sessionEntry;
 
   final path = '/'.obs;
   final entries = <S3Entry>[].obs;
@@ -45,9 +48,13 @@ class S3Controller extends GetxController {
 
   StreamSubscription<TransferProgress>? _transferSub;
 
-  HostRow? get host => Get.isRegistered<HostsController>()
-      ? Get.find<HostsController>().byId(hostId)
-      : null;
+  HostRow? get host {
+    if (Get.isRegistered<HostsController>()) {
+      final live = Get.find<HostsController>().byId(hostId);
+      if (live != null) return live;
+    }
+    return sessionEntry?.host;
+  }
 
   bool get isRootMode {
     final h = host;
@@ -93,22 +100,65 @@ class S3Controller extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    String? requestedSessionId = initialSessionId;
+    String? requestedPath = initialPath;
     if (initialHostId != null && initialHostId!.isNotEmpty) {
       hostId = initialHostId!;
-      if (initialPath != null && initialPath!.isNotEmpty) {
-        path.value = normalizeS3PanelPath(initialPath!);
-      }
     } else {
       final args = Get.arguments;
       if (args is String) {
         hostId = args;
       } else if (args is Map) {
         hostId = (args['hostId'] as String?) ?? '';
-        final initialPath = args['path'] as String?;
-        if (initialPath != null && initialPath.isNotEmpty) {
-          path.value = normalizeS3PanelPath(initialPath);
+        requestedSessionId ??= args['sessionId'] as String?;
+        requestedPath ??= args['path'] as String?;
+      }
+    }
+
+    // 绑定或创建全局 S3 会话，离开页面后依然记住深层路径、排序、过滤与目录缓存。
+    if (Get.isRegistered<SessionsController>()) {
+      final sessions = Get.find<SessionsController>();
+      if (requestedSessionId != null && requestedSessionId.isNotEmpty) {
+        sessionEntry = sessions.byId(requestedSessionId);
+        if (sessionEntry != null && hostId.isEmpty) {
+          hostId = sessionEntry!.host.id;
         }
       }
+      if (sessionEntry == null && hostId.isNotEmpty) {
+        final h = host;
+        if (h != null) {
+          sessionEntry = sessions.openS3(h, initialPath: requestedPath);
+        }
+      }
+    }
+
+    var restoredFromCache = false;
+    if (sessionEntry != null) {
+      if (requestedPath != null && requestedPath.isNotEmpty) {
+        final norm = normalizeS3PanelPath(requestedPath);
+        path.value = norm;
+        if (sessionEntry!.s3Path.value != norm) {
+          sessionEntry!.s3Path.value = norm;
+          sessionEntry!.s3Entries.clear();
+        }
+      } else {
+        path.value = sessionEntry!.s3Path.value;
+      }
+      sort.value = S3Sort.values.firstWhere(
+        (s) => s.name == sessionEntry!.s3SortName,
+        orElse: () => S3Sort.name,
+      );
+      if (sessionEntry!.s3Filter.isNotEmpty) {
+        filterQuery.value = sessionEntry!.s3Filter;
+        filterCtrl.text = sessionEntry!.s3Filter;
+        searchOpen.value = true;
+      }
+      if (sessionEntry!.s3Entries.isNotEmpty) {
+        entries.assignAll(sessionEntry!.s3Entries);
+        restoredFromCache = true;
+      }
+    } else if (requestedPath != null && requestedPath.isNotEmpty) {
+      path.value = normalizeS3PanelPath(requestedPath);
     }
 
     // 同一台 S3 主机、同一目标目录上传完成即自动刷新列表。
@@ -126,7 +176,7 @@ class S3Controller extends GetxController {
     });
 
     if (hostId.isNotEmpty) {
-      load();
+      load(silent: restoredFromCache);
     }
   }
 
@@ -137,22 +187,30 @@ class S3Controller extends GetxController {
     super.onClose();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool silent = false}) async {
     final h = host;
     if (h == null || isClosed) return;
-    loading.value = true;
+    final targetPath = path.value;
+    if (!silent) {
+      loading.value = true;
+    }
     error.value = null;
     try {
-      final list = await Engine.instance.s3.list(h, path.value);
-      if (isClosed) return;
+      final list = await Engine.instance.s3.list(h, targetPath);
+      if (isClosed || path.value != targetPath) return;
       entries.assignAll(list);
+      sessionEntry?.host = h;
+      sessionEntry?.s3Path.value = targetPath;
+      sessionEntry?.s3Entries.assignAll(list);
       selected.removeWhere((name) => !entries.any((e) => e.name == name));
     } on EngineException catch (e) {
-      if (!isClosed) error.value = e.message;
+      if (!isClosed && (!silent || entries.isEmpty)) error.value = e.message;
     } catch (e) {
-      if (!isClosed) error.value = DartS3Api.describeError(e);
+      if (!isClosed && (!silent || entries.isEmpty)) {
+        error.value = DartS3Api.describeError(e);
+      }
     } finally {
-      if (!isClosed) loading.value = false;
+      if (!isClosed && !silent) loading.value = false;
     }
   }
 
@@ -208,18 +266,27 @@ class S3Controller extends GetxController {
     searchOpen.value = false;
     filterCtrl.clear();
     filterQuery.value = '';
+    sessionEntry?.s3Filter = '';
   }
 
   void setFilter(String value) {
     filterQuery.value = value;
+    sessionEntry?.s3Filter = value;
+  }
+
+  void setSort(S3Sort next) {
+    sort.value = next;
+    sessionEntry?.s3SortName = next.name;
   }
 
   void cycleSort() {
-    sort.value = switch (sort.value) {
-      S3Sort.name => S3Sort.size,
-      S3Sort.size => S3Sort.time,
-      S3Sort.time => S3Sort.name,
-    };
+    setSort(
+      switch (sort.value) {
+        S3Sort.name => S3Sort.size,
+        S3Sort.size => S3Sort.time,
+        S3Sort.time => S3Sort.name,
+      },
+    );
   }
 
   // ── 多选模式（仅桶内可用）────────────────────────────────
@@ -274,6 +341,9 @@ class S3Controller extends GetxController {
       filterQuery.value = '';
     }
     path.value = normalized;
+    sessionEntry?.s3Path.value = normalized;
+    sessionEntry?.s3Entries.clear();
+    sessionEntry?.s3Filter = '';
     load();
   }
 

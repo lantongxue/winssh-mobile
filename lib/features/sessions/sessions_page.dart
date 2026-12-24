@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../domain/s3.dart';
 import '../../engine/api.dart';
 import '../../shell/shell_controller.dart';
 import '../../state/sessions_controller.dart';
@@ -235,8 +236,20 @@ class _ActiveSessionCard extends StatelessWidget {
     return Obx(() {
       final state = e.state.value;
       final isReady = state == SessionState.ready;
+      final isS3 = e.isS3;
+      final _ = e.hostRevision.value;
       final minutes = DateTime.now().difference(e.createdAt).inMinutes;
       final lines = e.recentLines;
+      final s3Path = e.s3Path.value;
+      final s3Count = e.s3Entries.length;
+      final isS3RootList =
+          isS3 &&
+          e.host.s3Settings.bucket.trim().isEmpty &&
+          s3Path == '/';
+      final s3Subtitle = isS3
+          ? '${'s3.preset.${e.host.s3Settings.preset}'.tr} · ${displayS3Endpoint(e.host.hostname)}'
+          : '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}';
+
       return AppSolidScope(
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -264,7 +277,9 @@ class _ActiveSessionCard extends StatelessWidget {
                       child: Row(
                         children: [
                           AppStatusDot(
-                            color: SessionsPage.stateColor(context, state),
+                            color: isS3
+                                ? t.warning
+                                : SessionsPage.stateColor(context, state),
                             size: 8,
                             glow: isReady,
                           ),
@@ -289,6 +304,14 @@ class _ActiveSessionCard extends StatelessWidget {
                                             ),
                                       ),
                                     ),
+                                    if (isS3) ...[
+                                      const SizedBox(width: 6),
+                                      const AppBadge(
+                                        label: 'S3',
+                                        tone: AppBadgeTone.warning,
+                                        monospace: true,
+                                      ),
+                                    ],
                                     const SizedBox(width: 6),
                                     AppBadge(
                                       label: 'sessions.duration'.trParams({
@@ -303,7 +326,7 @@ class _ActiveSessionCard extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}',
+                                  s3Subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -315,7 +338,7 @@ class _ActiveSessionCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (isReady) ...[
+                          if (!isS3 && isReady) ...[
                             const SizedBox(width: 6),
                             Tooltip(
                               message: 'session.openSftp'.tr,
@@ -343,29 +366,31 @@ class _ActiveSessionCard extends StatelessWidget {
                               ),
                             ),
                           ],
-                          const SizedBox(width: 5),
-                          Tooltip(
-                            message: 'sessions.disconnect'.tr,
-                            child: Material(
-                              color: t.destructive.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () => sessions.disconnect(e),
-                                child: SizedBox(
-                                  width: 30,
-                                  height: 30,
-                                  child: Center(
-                                    child: AppIcon(
-                                      AppIcons.power,
-                                      size: 14,
-                                      color: t.destructive,
+                          if (!isS3) ...[
+                            const SizedBox(width: 5),
+                            Tooltip(
+                              message: 'sessions.disconnect'.tr,
+                              child: Material(
+                                color: t.destructive.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => sessions.disconnect(e),
+                                  child: SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: Center(
+                                      child: AppIcon(
+                                        AppIcons.power,
+                                        size: 14,
+                                        color: t.destructive,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                           const SizedBox(width: 5),
                           AppIconButton(
                             icon: AppIcons.x,
@@ -377,51 +402,102 @@ class _ActiveSessionCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    // V2 迷你终端尾输出预览框（恒深背景，一眼识别当前现场）。
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.previewBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: t.keycapBorder),
-                      ),
-                      child: lines.isEmpty
-                          ? Text(
-                              'sessions.noPreview'.tr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'JetBrains Mono',
-                                fontSize: 10.5,
-                                color: t.terminalFg.withValues(alpha: 0.45),
-                              ),
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < lines.length; i++)
-                                  Text(
-                                    lines[i],
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'JetBrains Mono',
-                                      fontSize: 10.5,
-                                      height: 1.45,
-                                      color: i == lines.length - 1
-                                          ? t.terminalFg
-                                          : t.terminalFg.withValues(
-                                              alpha: 0.62,
-                                            ),
-                                    ),
-                                  ),
-                              ],
+                    if (isS3)
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.recessed,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: t.cardBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              isS3RootList
+                                  ? AppIcons.hardDrive
+                                  : AppIcons.folderOpen,
+                              size: 13.5,
+                              color: t.warning,
                             ),
-                    ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                isS3RootList
+                                    ? 's3.allBuckets'.tr
+                                    : e.s3DisplayPath,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'JetBrains Mono',
+                                  fontSize: 11,
+                                  color: t.foreground,
+                                ),
+                              ),
+                            ),
+                            if (s3Count > 0) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                'sftp.itemsCount'.trParams({'n': '$s3Count'}),
+                                style: TextStyle(
+                                  fontFamily: 'JetBrains Mono',
+                                  fontSize: 10.5,
+                                  color: t.mutedForeground,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      )
+                    else
+                      // V2 迷你终端尾输出预览框（恒深背景，一眼识别当前现场）。
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.previewBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: t.keycapBorder),
+                        ),
+                        child: lines.isEmpty
+                            ? Text(
+                                'sessions.noPreview'.tr,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'JetBrains Mono',
+                                  fontSize: 10.5,
+                                  color: t.terminalFg.withValues(alpha: 0.45),
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var i = 0; i < lines.length; i++)
+                                    Text(
+                                      lines[i],
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'JetBrains Mono',
+                                        fontSize: 10.5,
+                                        height: 1.45,
+                                        color: i == lines.length - 1
+                                            ? t.terminalFg
+                                            : t.terminalFg.withValues(
+                                                alpha: 0.62,
+                                              ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
                   ],
                 ),
               ),

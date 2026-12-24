@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import '../engine/api.dart';
+import 'downloads_controller.dart';
 import 'sessions_controller.dart';
 
 /// 全局传输表（§5.6）：进度事件 ≤4/s/任务，角标 = 进行中数量。
 class TransfersController extends GetxController {
   final tasks = <TransferProgress>[].obs;
+  final selecting = false.obs;
+  final selected = <String>{}.obs;
   StreamSubscription<TransferProgress>? _sub;
 
   TransfersApi get _api => Engine.instance.transfers;
@@ -34,12 +37,69 @@ class TransfersController extends GetxController {
     }
   }
 
+  /// 是否属于可删除的已结束记录（进行中/排队中需先取消）。
+  static bool isDeletable(TransferProgress p) =>
+      p.state == TransferState.done ||
+      p.state == TransferState.failed ||
+      p.state == TransferState.cancelled;
+
+  /// 是否关联已落盘的本地下载文件。
+  static bool hasDownloadedFile(TransferProgress p) =>
+      p.state == TransferState.done &&
+      p.direction == TransferDirection.down &&
+      p.localPath.isNotEmpty;
+
   int get activeCount => tasks
       .where(
         (t) =>
             t.state == TransferState.queued || t.state == TransferState.running,
       )
       .length;
+
+  List<TransferProgress> get deletableTasks =>
+      tasks.where(isDeletable).toList();
+
+  List<TransferProgress> get selectedTasks =>
+      tasks.where((t) => selected.contains(t.id) && isDeletable(t)).toList();
+
+  bool get allDeletableSelected {
+    final all = deletableTasks;
+    return all.isNotEmpty && all.every((t) => selected.contains(t.id));
+  }
+
+  void enterSelect([String? initialId]) {
+    selecting.value = true;
+    selected.clear();
+    if (initialId != null) {
+      final hit = tasks.firstWhereOrNull((t) => t.id == initialId);
+      if (hit != null && isDeletable(hit)) {
+        selected.add(initialId);
+      }
+    }
+  }
+
+  void exitSelect() {
+    selecting.value = false;
+    selected.clear();
+  }
+
+  void toggleSelect(String id) {
+    if (selected.contains(id)) {
+      selected.remove(id);
+    } else {
+      selected.add(id);
+    }
+  }
+
+  void toggleSelectAll() {
+    final ids = deletableTasks.map((t) => t.id).toSet();
+    if (ids.isEmpty) return;
+    if (ids.every(selected.contains)) {
+      selected.clear();
+    } else {
+      selected.assignAll(ids);
+    }
+  }
 
   String? sessionHostId(String sessionId) {
     if (sessionId.startsWith('s3:')) return sessionId.substring(3);
@@ -68,19 +128,70 @@ class TransfersController extends GetxController {
 
   Future<void> retry(String id) => _api.retry(id);
 
-  /// 删除单条记录（不删本地文件，文件管理在存储页 §5.8）。
+  /// 删除单条记录（仅删记录本身）。
   void remove(String id) {
     _api.remove(id);
     tasks.removeWhere((t) => t.id == id);
+    selected.remove(id);
+    if (selecting.value && deletableTasks.isEmpty) {
+      selecting.value = false;
+    }
+  }
+
+  /// 删除单条或多条已结束记录，可选同时删除对应的已下载本地文件。
+  Future<({int records, int files})> removeTasks(
+    Iterable<TransferProgress> targets, {
+    bool deleteLocalFiles = false,
+  }) async {
+    final list = <TransferProgress>[];
+    final seenIds = <String>{};
+    for (final t in targets) {
+      if (isDeletable(t) && seenIds.add(t.id)) {
+        list.add(t);
+      }
+    }
+    if (list.isEmpty) return (records: 0, files: 0);
+
+    var deletedFiles = 0;
+    if (deleteLocalFiles) {
+      final paths = list
+          .where(hasDownloadedFile)
+          .map((t) => t.localPath)
+          .toSet();
+      if (paths.isNotEmpty && Get.isRegistered<DownloadsController>()) {
+        await Get.find<DownloadsController>().deleteMany(paths);
+        deletedFiles = paths.length;
+      }
+    }
+
+    for (final t in list) {
+      _api.remove(t.id);
+    }
+    final removedIds = list.map((t) => t.id).toSet();
+    tasks.removeWhere((t) => removedIds.contains(t.id));
+    selected.removeAll(removedIds);
+    if (selecting.value && deletableTasks.isEmpty) {
+      selecting.value = false;
+    }
+    return (records: list.length, files: deletedFiles);
+  }
+
+  /// 清空全部已结束记录，可选同时删除对应的已下载本地文件。
+  Future<({int records, int files})> clearFinishedTasks({
+    bool deleteLocalFiles = false,
+  }) async {
+    final res = await removeTasks(
+      deletableTasks,
+      deleteLocalFiles: deleteLocalFiles,
+    );
+    _api.clearFinished();
+    return res;
   }
 
   void clearFinished() {
     _api.clearFinished();
-    tasks.removeWhere(
-      (t) =>
-          t.state == TransferState.done ||
-          t.state == TransferState.failed ||
-          t.state == TransferState.cancelled,
-    );
+    tasks.removeWhere(isDeletable);
+    selected.clear();
+    selecting.value = false;
   }
 }

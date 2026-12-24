@@ -1,7 +1,7 @@
-/// S3 兼容协议客户端：基于 `minio` Dart SDK（design §6.5 P1）。
+/// S3 兼容协议客户端：基于自研纯 Dart [S3Client]（design §6.5 P1）。
 ///
 /// 与桌面端 `rust-s3` + `winssh-s3` 同语义，但不复用 Rust 代码：
-/// - 签名、分片上传、XML 解析全部由 `minio` 包处理。
+/// - 签名、分片上传、XML 解析全部由 [S3Client] 处理。
 /// - 支持路径风格 / 虚拟主机风格（由 `pathStyle` 控制）。
 /// - 四个动作：list / write / read / delete。
 /// - 副本一律平铺在 root 下。
@@ -11,9 +11,8 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:minio/minio.dart';
-
 import '../domain/s3.dart';
+import 's3/s3_client.dart';
 
 /// S3 兼容协议远端存储客户端。
 class S3Store {
@@ -25,7 +24,7 @@ class S3Store {
     required this.accessKeyId,
     required this.secretAccessKey,
     required this.pathStyle,
-  }) : _minio = _createMinio(
+  }) : _client = _createClient(
          endpoint: endpoint,
          region: region,
          accessKey: accessKeyId,
@@ -51,13 +50,12 @@ class S3Store {
   /// 是否使用路径寻址模式（true = Path-Style）。
   final bool pathStyle;
 
-  final Minio _minio;
+  final S3Client _client;
 
-  /// 用 endpoint / region / accessKey / secretKey / pathStyle 构造 Minio 客户端。
-  ///
-  /// `endpoint` 形如 `https://s3.amazonaws.com`，需拆出 scheme → `useSSL`，
-  /// 去掉 scheme 后的 host:port → `endPoint`。
-  static Minio _createMinio({
+  static const int _multipartThreshold = 8 * 1024 * 1024;
+
+  /// 用 endpoint / region / accessKey / secretKey / pathStyle 构造 [S3Client]。
+  static S3Client _createClient({
     required String endpoint,
     required String region,
     required String accessKey,
@@ -65,13 +63,13 @@ class S3Store {
     required bool pathStyle,
   }) {
     final parsed = parseS3Endpoint(endpoint, region: region);
-    return Minio(
-      endPoint: parsed.host,
+    return S3Client(
+      endpoint: parsed.host,
       port: parsed.port,
       accessKey: accessKey,
       secretKey: secretKey,
       useSSL: parsed.useSSL,
-      region: resolveS3Region(region, endpoint),
+      region: resolveS3Region(region, parsed.normalizedUrl),
       pathStyle: pathStyle,
     );
   }
@@ -97,49 +95,97 @@ class S3Store {
   /// 列出 root 下直接的那一层文件：`(文件名, 大小)`。
   Future<List<S3Object>> list() async {
     final prefix = _rootPrefix;
-    final result = await _minio.listAllObjectsV2(
-      bucket,
-      prefix: prefix,
-      recursive: false,
-    );
-
-    final objects = <S3Object>[];
-    for (final obj in result.objects) {
-      final key = obj.key;
-      if (key == null) continue;
-
-      // 跳过目录占位符（key 以 `/` 结尾或等于 prefix 本身）
-      if (key.endsWith('/')) continue;
-      if (key == prefix) continue;
-
-      // 去掉 prefix 得到文件名
-      final name = key.startsWith(prefix) ? key.substring(prefix.length) : key;
-      if (name.isEmpty) continue;
-
-      objects.add(
-        S3Object(
-          name: name,
-          size: obj.size ?? 0,
-          updatedAt: obj.lastModified?.toUtc().toIso8601String(),
-        ),
+    try {
+      final result = await _client.listAllObjectsV2(
+        bucket,
+        prefix: prefix,
+        recursive: false,
       );
-    }
 
-    return objects;
+      final objects = <S3Object>[];
+      for (final obj in result.objects) {
+        final key = obj.key;
+        if (key.isEmpty) continue;
+
+        // 跳过目录占位符（key 以 `/` 结尾或等于 prefix 本身）
+        if (key.endsWith('/')) continue;
+        if (key == prefix) continue;
+
+        // 去掉 prefix 得到文件名
+        final name =
+            key.startsWith(prefix) ? key.substring(prefix.length) : key;
+        if (name.isEmpty) continue;
+
+        objects.add(
+          S3Object(
+            name: name,
+            size: obj.size,
+            updatedAt: obj.lastModified?.toUtc().toIso8601String(),
+          ),
+        );
+      }
+
+      return objects;
+    } on S3HttpException catch (e) {
+      throw S3Exception('列出 S3 备份失败: $e', e.statusCode);
+    } on Exception catch (e) {
+      throw S3Exception('列出 S3 备份失败: $e', 0);
+    }
   }
 
-  /// 写一个副本（同名覆盖）。
+  /// 写一个副本（同名覆盖；大于 8 MiB 自动分片上传）。
   Future<void> write(String name, Uint8List payload) async {
     final objectKey = _objectKey(name);
-    // putObject 需要 Stream<Uint8List>
-    final stream = Stream.value(payload);
     try {
-      await _minio.putObject(bucket, objectKey, stream, size: payload.length);
-    } on MinioS3Error catch (e) {
-      throw S3Exception(
-        '上传 S3 备份失败: ${e.message ?? e.toString()}',
-        _statusCodeFromError(e),
+      if (payload.length <= _multipartThreshold) {
+        await _client.putObject(
+          bucket,
+          objectKey,
+          payload,
+          contentType: 'application/octet-stream',
+        );
+        return;
+      }
+
+      final uploadId = await _client.createMultipartUpload(
+        bucket,
+        objectKey,
+        contentType: 'application/octet-stream',
       );
+      try {
+        final parts = <S3CompletedPart>[];
+        var offset = 0;
+        var partNum = 1;
+        while (offset < payload.length) {
+          final end = (offset + _multipartThreshold < payload.length)
+              ? offset + _multipartThreshold
+              : payload.length;
+          final chunk = Uint8List.sublistView(payload, offset, end);
+          final etag = await _client.uploadPart(
+            bucket,
+            objectKey,
+            uploadId,
+            partNum,
+            chunk,
+          );
+          parts.add(S3CompletedPart(partNumber: partNum, etag: etag));
+          offset = end;
+          partNum++;
+        }
+        await _client.completeMultipartUpload(
+          bucket,
+          objectKey,
+          uploadId,
+          parts,
+        );
+      } catch (_) {
+        try {
+          await _client.abortMultipartUpload(bucket, objectKey, uploadId);
+        } catch (_) {}
+        rethrow;
+      }
+    } on S3HttpException catch (e) {
+      throw S3Exception('上传 S3 备份失败: $e', e.statusCode);
     } on Exception catch (e) {
       throw S3Exception('上传 S3 备份失败: $e', 0);
     }
@@ -148,21 +194,20 @@ class S3Store {
   /// 读回一个副本的全部字节。
   Future<Uint8List> read(String name) async {
     final objectKey = _objectKey(name);
+    S3DownloadStream? download;
     try {
-      final byteStream = await _minio.getObject(bucket, objectKey);
-      // MinioByteStream 是 Stream<List<int>>，collect 成 Uint8List
-      final builder = BytesBuilder();
-      await for (final chunk in byteStream) {
+      download = await _client.getObject(bucket, objectKey);
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in download.stream) {
         builder.add(chunk);
       }
       return builder.takeBytes();
-    } on MinioS3Error catch (e) {
-      throw S3Exception(
-        '下载 S3 备份失败: ${e.message ?? e.toString()}',
-        _statusCodeFromError(e),
-      );
+    } on S3HttpException catch (e) {
+      throw S3Exception('下载 S3 备份失败: $e', e.statusCode);
     } on Exception catch (e) {
       throw S3Exception('下载 S3 备份失败: $e', 0);
+    } finally {
+      download?.close();
     }
   }
 
@@ -170,28 +215,20 @@ class S3Store {
   Future<void> delete(String name) async {
     final objectKey = _objectKey(name);
     try {
-      await _minio.removeObject(bucket, objectKey);
-    } on MinioS3Error catch (e) {
-      final code = _statusCodeFromError(e);
+      await _client.deleteObject(bucket, objectKey);
+    } on S3HttpException catch (e) {
       // 404 = 对象不存在，视为删除成功（与原实现一致）
-      if (code == 404) return;
-      throw S3Exception('删除 S3 备份失败: ${e.message ?? e.toString()}', code);
+      if (e.isNotFound) return;
+      throw S3Exception('删除 S3 备份失败: $e', e.statusCode);
     } on Exception catch (e) {
-      // 某些 S3 兼容服务对不存在的对象返回普通异常而非 MinioS3Error
       final msg = e.toString();
       if (msg.contains('404') || msg.contains('NoSuchKey')) return;
       throw S3Exception('删除 S3 备份失败: $e', 0);
     }
   }
 
-  /// 关闭底层客户端（minio 包无显式 close，空实现）。
-  void close() {}
-
-  /// 从 MinioS3Error 中提取 HTTP 状态码。
-  static int _statusCodeFromError(MinioS3Error e) {
-    // MinioS3Error.response 是 MinioResponse?，其 statusCode 为 int
-    return e.response?.statusCode ?? 0;
-  }
+  /// 关闭底层 HTTP 连接池。
+  void close() => _client.close();
 }
 
 /// S3 对象元数据。

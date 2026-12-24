@@ -4,28 +4,72 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../domain/models.dart';
+import '../domain/s3.dart';
 import '../engine/api.dart';
 import 'easytier_controller.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
 
+/// 会话类型：SSH 终端会话 / S3 对象存储浏览会话。
+enum SessionKind { ssh, s3 }
+
 /// 会话条目：会话是全局对象，页面只是视图（§4.3）。
+/// - SSH 会话持有持久底层连接与 2 行实时终端尾输出预览；
+/// - S3 会话记忆当前浏览的存储桶/深层前缀路径、排序、过滤与列表缓存，
+///   离开页面或切换其他主机后可从「会话」或「主机」一键回到原目录。
 class SessionEntry {
-  SessionEntry({required this.host, required this.session})
-    : createdAt = DateTime.now();
+  SessionEntry({required this.host, required SshSessionApi session})
+    : kind = SessionKind.ssh,
+      id = session.id,
+      _sshSession = session,
+      state = SessionState.connecting.obs,
+      createdAt = DateTime.now();
+
+  SessionEntry.s3({
+    required this.host,
+    required this.id,
+    String initialPath = '/',
+  }) : kind = SessionKind.s3,
+       _sshSession = null,
+       state = SessionState.ready.obs,
+       createdAt = DateTime.now() {
+    s3Path.value = normalizeS3PanelPath(initialPath);
+  }
+
+  final SessionKind kind;
+  final String id;
+
+  bool get isS3 => kind == SessionKind.s3;
 
   /// 连接时的主机快照。会话内改主机级偏好（如终端配色）时整份替换，
   /// 并递增 [hostRevision] 通知视图（桌面端会话面板同语义：先本会话生效再落库）。
   HostRow host;
   final hostRevision = 0.obs;
-  final SshSessionApi session;
+  final SshSessionApi? _sshSession;
+  SshSessionApi get session => _sshSession!;
   final DateTime createdAt;
 
-  final state = SessionState.connecting.obs;
+  final Rx<SessionState> state;
   final reason = RxnString();
   final hostKeyChallenge = Rxn<HostKeyEvent>();
   final authChallenge = Rxn<AuthEvent>();
   final terminalTitle = RxnString();
+
+  /// S3 持久会话状态（离开页面后依然保留深层路径与已加载目录缓存）。
+  final s3Path = '/'.obs;
+  final s3Entries = <S3Entry>[].obs;
+  String s3SortName = 'name';
+  String s3Filter = '';
+
+  /// S3 会话当前可读路径（含固定桶名或根模式路径，用于会话卡片/活跃条预览）。
+  String get s3DisplayPath {
+    final p = s3Path.value;
+    final fixedBucket = host.s3Settings.bucket.trim();
+    if (fixedBucket.isNotEmpty) {
+      return p == '/' ? '/$fixedBucket' : '/$fixedBucket$p';
+    }
+    return p;
+  }
 
   /// V2 会话中心迷你预览：剥离 ANSI 转义后的最近 2 行非空终端输出。
   final recentLines = <String>[].obs;
@@ -34,8 +78,6 @@ class SessionEntry {
   Timer? _previewTimer;
   final StringBuffer _previewPending = StringBuffer();
   DateTime _lastPreviewFlush = DateTime.fromMillisecondsSinceEpoch(0);
-
-  String get id => session.id;
 
   /// 终端页是否正挂着该会话：主机密钥/认证交互由终端页内联呈现；
   /// 仅 SFTP 直连时由 SFTP 页负责弹确认/认证对话框。
@@ -57,6 +99,7 @@ class SessionEntry {
 /// 全局会话表：返回只离开页面不断开；显式断开/关闭才结束连接（§4.3）。
 class SessionsController extends GetxController with WidgetsBindingObserver {
   final entries = <SessionEntry>[].obs;
+  int _s3Seq = 0;
 
   SessionEntry? byId(String id) {
     for (final e in entries) {
@@ -70,7 +113,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   int get activeCount =>
       entries.where((e) => e.state.value == SessionState.ready).length;
 
-  /// 查找指定主机当前处于 ready 状态的活跃会话（供主机列表洋红标识与快捷 SFTP 复用）。
+  /// 查找指定主机当前处于 ready 状态的活跃会话（供主机列表标识、快捷 SFTP 与 S3 会话复用）。
   SessionEntry? activeSessionForHost(String hostId) {
     for (final e in entries) {
       if (e.host.id == hostId && e.state.value == SessionState.ready) {
@@ -83,6 +126,61 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   bool hasActiveSessionForHost(String hostId) =>
       activeSessionForHost(hostId) != null;
 
+  /// 打开或复用一台 S3 主机的会话：
+  /// - [createNew] 为 false（默认）时优先复用该主机最近的活跃 S3 会话，保留当前深层路径；
+  /// - 传入非空 [initialPath] 时同步定位到目标路径；
+  /// - [createNew] 为 true 时另起一条独立 S3 会话，方便同时停留多个深路径。
+  SessionEntry openS3(
+    HostRow host, {
+    String? initialPath,
+    bool createNew = false,
+  }) {
+    if (!createNew) {
+      for (var i = entries.length - 1; i >= 0; i--) {
+        final e = entries[i];
+        if (e.isS3 && e.host.id == host.id && e.state.value == SessionState.ready) {
+          e.host = host;
+          e.hostRevision.value++;
+          if (initialPath != null && initialPath.isNotEmpty) {
+            final normalized = normalizeS3PanelPath(initialPath);
+            if (e.s3Path.value != normalized) {
+              e.s3Path.value = normalized;
+              e.s3Entries.clear();
+            }
+          }
+          return e;
+        }
+      }
+    }
+    final entry = SessionEntry.s3(
+      host: host,
+      id: 's3_sess_${++_s3Seq}_${host.id}',
+      initialPath: initialPath ?? '/',
+    );
+    entries.add(entry);
+    return entry;
+  }
+
+  /// 主机配置更新后同步刷新关联 S3 会话的主机快照。
+  void syncHostSnapshot(HostRow host) {
+    for (final e in entries) {
+      if (e.isS3 && e.host.id == host.id) {
+        e.host = host;
+        e.hostRevision.value++;
+      }
+    }
+  }
+
+  /// 主机被删除时关闭其关联的 S3 会话，避免会话中心残留悬空条目。
+  void closeS3ForHost(String hostId) {
+    final toClose = entries
+        .where((e) => e.isS3 && e.host.id == hostId)
+        .toList();
+    for (final e in toClose) {
+      close(e);
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -94,7 +192,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     for (final e in entries) {
       e.dispose();
-      e.session.dispose();
+      if (!e.isS3) e.session.dispose();
     }
     super.onClose();
   }
@@ -102,9 +200,10 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 回前台立即探活（§5.4）；死链 → disconnected，页面横幅 + 重连。
+    // S3 走无状态 HTTP/SigV4，无需探活长连接。
     if (state == AppLifecycleState.resumed) {
       for (final e in entries) {
-        if (e.state.value == SessionState.ready) {
+        if (!e.isS3 && e.state.value == SessionState.ready) {
           e.session.probe().then((alive) {
             if (!alive && e.state.value == SessionState.ready) {
               e.state.value = SessionState.disconnected;
@@ -268,13 +367,22 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     );
   }
 
-  Future<void> reconnect(SessionEntry entry) => entry.session.reconnect();
+  Future<void> reconnect(SessionEntry entry) async {
+    if (entry.isS3) return;
+    await entry.session.reconnect();
+  }
 
-  void disconnect(SessionEntry entry) => entry.session.disconnect();
+  void disconnect(SessionEntry entry) {
+    if (entry.isS3) {
+      close(entry);
+      return;
+    }
+    entry.session.disconnect();
+  }
 
   void close(SessionEntry entry) {
     entry.dispose();
-    entry.session.dispose();
+    if (!entry.isS3) entry.session.dispose();
     entries.remove(entry);
   }
 }

@@ -1,4 +1,4 @@
-/// S3 对象存储 Dart 引擎实现（基于 vendored `third_party/minio`，纯 Dart）。
+/// S3 对象存储 Dart 引擎实现（基于自研纯 Dart [S3Client] + AWS SigV4）。
 ///
 /// 与桌面端 `winssh-service/src/s3_service.rs` 保持完全一致的路径语义与操作契约：
 /// - 固定桶模式：`hosts.s3_settings.bucket` 非空，面板 `/` 即该桶根；
@@ -10,14 +10,13 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:minio/minio.dart';
-
 import '../../domain/s3.dart';
 import '../api.dart';
+import 's3_client.dart';
+import 's3_signer.dart';
 
 /// S3 面板路径解析结果。
 class S3Location {
@@ -71,8 +70,8 @@ class DartS3Api implements S3Api {
     return loc;
   }
 
-  /// 由 [HostRow] 装配一只无状态 [Minio] 客户端。
-  static Minio clientFor(HostRow host) {
+  /// 由 [HostRow] 装配一只无状态 [S3Client] 客户端（调用方负责 `close()`）。
+  static S3Client clientFor(HostRow host) {
     final endpoint = host.hostname.trim();
     if (endpoint.isEmpty) {
       throw const EngineException('请填写 S3 Endpoint 地址');
@@ -83,11 +82,17 @@ class DartS3Api implements S3Api {
     } on FormatException {
       throw const EngineException('Endpoint 地址格式无效');
     }
-    final region = resolveS3Region(host.s3Settings.region, parsed.normalizedUrl);
-    final pathStyle = s3UsesPathStyle(host.s3Settings.addressing);
+    final region = resolveS3Region(
+      host.s3Settings.region,
+      parsed.normalizedUrl,
+    );
+    final pathStyle = s3UsesPathStyle(
+      host.s3Settings.addressing,
+      endpoint: parsed.host,
+    );
     try {
-      return Minio(
-        endPoint: parsed.host,
+      return S3Client(
+        endpoint: parsed.host,
         port: parsed.port,
         accessKey: host.user.trim(),
         secretKey: host.password.trim(),
@@ -103,23 +108,38 @@ class DartS3Api implements S3Api {
   /// 把任意 S3 / 网络异常压缩为一行清晰可读的错误文案。
   static String describeError(Object error) {
     if (error is EngineException) return error.message;
-    if (error is MinioAnonymousRequestError) {
+    if (error is S3AnonymousError) {
       return '匿名连接不支持此操作，请先配置 Access Key 与 Secret Key';
     }
-    if (error is MinioInvalidEndpointError) return 'Endpoint 地址格式无效';
-    if (error is MinioInvalidBucketNameError) return '存储桶名称格式无效';
-    if (error is MinioInvalidPortError) return 'Endpoint 端口号无效';
-    if (error is MinioS3Error) {
-      final status = error.response?.statusCode;
-      final code = error.error?.code?.trim();
-      final msg = (error.error?.message ?? error.message)?.trim();
-      final prefix = status != null && status > 0 ? 'HTTP $status' : 'S3';
-      if (code != null && code.isNotEmpty && msg != null && msg.isNotEmpty) {
-        return '$prefix $code: ${_snippet(msg)}';
+    if (error is S3CancelledException) {
+      return '已取消';
+    }
+    if (error is S3ValidationError) {
+      return switch (error.field) {
+        'endpoint' => 'Endpoint 地址格式无效',
+        'bucket' => '存储桶名称格式无效',
+        'port' => 'Endpoint 端口号无效',
+        _ => _snippet(error.message),
+      };
+    }
+    if (error is S3HttpException) {
+      final status = error.statusCode;
+      final code = error.code?.trim();
+      final msg = error.message.trim();
+      final endpointHint = error.endpoint?.trim();
+      final prefix = status > 0 ? 'HTTP $status' : 'S3';
+      final suffix = endpointHint != null && endpointHint.isNotEmpty
+          ? ' (Endpoint: $endpointHint)'
+          : '';
+      if (code != null &&
+          code.isNotEmpty &&
+          msg.isNotEmpty &&
+          msg != code) {
+        return '$prefix $code: ${_snippet(msg)}$suffix';
       }
-      if (code != null && code.isNotEmpty) return '$prefix $code';
-      if (msg != null && msg.isNotEmpty) return '$prefix: ${_snippet(msg)}';
-      return prefix;
+      if (code != null && code.isNotEmpty) return '$prefix $code$suffix';
+      if (msg.isNotEmpty) return '$prefix: ${_snippet(msg)}$suffix';
+      return '$prefix$suffix';
     }
     if (error is SocketException) {
       final detail = error.osError?.message ?? error.message;
@@ -149,40 +169,19 @@ class DartS3Api implements S3Api {
       isRootMode(host) ? '/$bucket' : '';
 
   /// RFC 3986 编码 `x-amz-copy-source`（保留 `/` 分隔符，兼容中文/空格/`+`）。
-  static String encodeCopySource(String bucket, String key) {
-    final b = _rfc3986EncodeSegment(bucket);
-    final k = key.split('/').map(_rfc3986EncodeSegment).join('/');
-    return '/$b/$k';
-  }
-
-  static String _rfc3986EncodeSegment(String segment) {
-    final bytes = utf8.encode(segment);
-    final out = StringBuffer();
-    for (final b in bytes) {
-      final isAlpha = (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A);
-      final isDigit = b >= 0x30 && b <= 0x39;
-      final isUnreserved =
-          isAlpha || isDigit || b == 0x2D || b == 0x5F || b == 0x2E || b == 0x7E;
-      if (isUnreserved) {
-        out.writeCharCode(b);
-      } else {
-        out.write('%');
-        out.write(b.toRadixString(16).toUpperCase().padLeft(2, '0'));
-      }
-    }
-    return out.toString();
-  }
+  static String encodeCopySource(String bucket, String key) =>
+      s3EncodeCopySource(bucket, key);
 
   // ── S3Api 实现 ───────────────────────────────────────────
 
   @override
   Future<S3TestResult> testConnection(HostRow host) async {
     final sw = Stopwatch()..start();
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final fixedBucket = host.s3Settings.bucket.trim();
       if (fixedBucket.isEmpty) {
-        final buckets = await minio.listBuckets();
+        final buckets = await client.listBuckets();
         sw.stop();
         return S3TestResult(
           latencyMs: sw.elapsedMilliseconds,
@@ -190,7 +189,12 @@ class DartS3Api implements S3Api {
         );
       }
       // 固定桶用 maxKeys=1 的 ListObjectsV2 验证权限与连通性（即使账号无 ListBuckets 权限也能通过）。
-      await minio.listObjectsV2Query(fixedBucket, '', null, '/', 1, null);
+      await client.listObjectsV2Page(
+        fixedBucket,
+        prefix: '',
+        delimiter: '/',
+        maxKeys: 1,
+      );
       sw.stop();
       return S3TestResult(
         latencyMs: sw.elapsedMilliseconds,
@@ -198,15 +202,17 @@ class DartS3Api implements S3Api {
       );
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
   @override
   Future<List<S3Entry>> list(HostRow host, String panelPath) async {
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       if (isRootList(host, panelPath)) {
-        final buckets = await minio.listBuckets();
+        final buckets = await client.listBuckets();
         return buckets
             .map(
               (b) => S3Entry(
@@ -224,7 +230,7 @@ class DartS3Api implements S3Api {
       final loc = locate(host, panelPath);
       final prefix = _dirPrefix(loc.key);
       final panelPrefix = _panelPrefix(host, loc.bucket);
-      final result = await minio.listAllObjectsV2(
+      final result = await client.listAllObjectsV2(
         loc.bucket,
         prefix: prefix,
         recursive: false,
@@ -233,7 +239,7 @@ class DartS3Api implements S3Api {
       final entries = <S3Entry>[];
       final seenDirs = <String>{};
 
-      for (final commonPrefix in result.prefixes) {
+      for (final commonPrefix in result.commonPrefixes) {
         final name = _childName(prefix, commonPrefix);
         if (name == null || !seenDirs.add(name)) continue;
         final trimmedKey = commonPrefix.endsWith('/')
@@ -252,7 +258,7 @@ class DartS3Api implements S3Api {
 
       for (final obj in result.objects) {
         final key = obj.key;
-        if (key == null || key.isEmpty || key == prefix) continue;
+        if (key.isEmpty || key == prefix) continue;
         final name = _childName(prefix, key);
         if (name == null) continue;
         if (key.endsWith('/')) {
@@ -269,7 +275,6 @@ class DartS3Api implements S3Api {
             ),
           );
         } else {
-          final rawEtag = obj.eTag?.replaceAll('"', '');
           entries.add(
             S3Entry(
               name: name,
@@ -277,9 +282,9 @@ class DartS3Api implements S3Api {
               bucket: loc.bucket,
               key: key,
               kind: S3EntryKind.file,
-              size: obj.size ?? 0,
+              size: obj.size,
               modified: obj.lastModified,
-              etag: rawEtag,
+              etag: obj.etag,
               storageClass: obj.storageClass,
             ),
           );
@@ -289,6 +294,8 @@ class DartS3Api implements S3Api {
       return entries;
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
@@ -304,58 +311,37 @@ class DartS3Api implements S3Api {
 
   @override
   Future<S3ObjectDetail> stat(HostRow host, String panelPath) async {
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final loc = locateObject(host, panelPath);
-      final res = await minio.statObject(
-        loc.bucket,
-        loc.key,
-        retrieveAcls: false,
-      );
-      final meta = <String, String>{};
-      String? contentType;
-      String? storageClass;
-      if (res.metaData != null) {
-        for (final entry in res.metaData!.entries) {
-          final k = entry.key.toLowerCase();
-          final v = entry.value;
-          if (v == null || v.isEmpty) continue;
-          if (k == 'content-type') {
-            contentType = v;
-          } else if (k == 'x-amz-storage-class') {
-            storageClass = v;
-          } else {
-            meta[entry.key] = v;
-          }
-        }
-      }
+      final res = await client.headObject(loc.bucket, loc.key);
       return S3ObjectDetail(
         bucket: loc.bucket,
         key: loc.key,
-        size: res.size ?? 0,
+        size: res.size,
         modified: res.lastModified,
         etag: res.etag,
-        contentType: contentType,
-        storageClass: storageClass,
-        metadata: meta,
+        contentType: res.contentType,
+        storageClass: res.storageClass,
+        metadata: res.metadata,
       );
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
   @override
   Future<void> createDir(HostRow host, String panelPath) async {
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final loc = locateObject(host, panelPath);
-      await minio.putObjectBytes(
-        loc.bucket,
-        _dirPrefix(loc.key),
-        Uint8List(0),
-      );
+      await client.putObject(loc.bucket, _dirPrefix(loc.key), Uint8List(0));
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
@@ -368,8 +354,8 @@ class DartS3Api implements S3Api {
     final fromNorm = normalizeS3PanelPath(fromPanelPath);
     final toNorm = normalizeS3PanelPath(toPanelPath);
     if (fromNorm == toNorm) return;
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final from = locateObject(host, fromNorm);
       final to = locateObject(host, toNorm);
       if (from.bucket != to.bucket) {
@@ -377,23 +363,19 @@ class DartS3Api implements S3Api {
       }
 
       // 防覆盖校验（S3 CopyObject 默认默默覆盖，必须先拦住）。
-      final targetKind = await _statKind(minio, to.bucket, to.key);
+      final targetKind = await _statKind(client, to.bucket, to.key);
       if (targetKind != null) {
         throw const EngineException('目标名称已存在');
       }
 
-      final sourceKind = await _statKind(minio, from.bucket, from.key);
+      final sourceKind = await _statKind(client, from.bucket, from.key);
       if (sourceKind == null) {
         throw const EngineException('源对象不存在');
       }
 
       if (sourceKind == _StatKind.file) {
-        await minio.copyObject(
-          from.bucket,
-          to.key,
-          encodeCopySource(from.bucket, from.key),
-        );
-        await minio.removeObject(from.bucket, from.key);
+        await client.copyObject(from.bucket, to.key, from.bucket, from.key);
+        await client.deleteObject(from.bucket, from.key);
         return;
       }
 
@@ -403,31 +385,28 @@ class DartS3Api implements S3Api {
       if (to.key.startsWith(fromPrefix)) {
         throw const EngineException('不能将目录移动到自身内部');
       }
-      final list = await minio.listAllObjectsV2(
+      final list = await client.listAllObjectsV2(
         from.bucket,
         prefix: fromPrefix,
         recursive: true,
       );
       final keys = list.objects
           .map((o) => o.key)
-          .whereType<String>()
           .where((k) => k.isNotEmpty)
           .toList(growable: false);
 
       await _forEachConcurrent(keys, batchConcurrency, (key) async {
         final targetKey = '$toPrefix${key.substring(fromPrefix.length)}';
-        await minio.copyObject(
-          from.bucket,
-          targetKey,
-          encodeCopySource(from.bucket, key),
-        );
+        await client.copyObject(from.bucket, targetKey, from.bucket, key);
       });
 
       await _forEachConcurrent(keys, batchConcurrency, (key) async {
-        await minio.removeObject(from.bucket, key);
+        await client.deleteObject(from.bucket, key);
       });
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
@@ -436,33 +415,34 @@ class DartS3Api implements S3Api {
     if (entry.isBucket) {
       throw const EngineException('不支持删除存储桶');
     }
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final loc = locateObject(host, entry.path);
       if (entry.isFile) {
-        await minio.removeObject(loc.bucket, loc.key);
+        await client.deleteObject(loc.bucket, loc.key);
         return;
       }
       final prefix = _dirPrefix(loc.key);
-      final list = await minio.listAllObjectsV2(
+      final list = await client.listAllObjectsV2(
         loc.bucket,
         prefix: prefix,
         recursive: true,
       );
       final keys = list.objects
           .map((o) => o.key)
-          .whereType<String>()
           .where((k) => k.isNotEmpty)
           .toList(growable: false);
       if (keys.isEmpty) {
-        await minio.removeObject(loc.bucket, prefix);
+        await client.deleteObject(loc.bucket, prefix);
         return;
       }
       await _forEachConcurrent(keys, batchConcurrency, (key) async {
-        await minio.removeObject(loc.bucket, key);
+        await client.deleteObject(loc.bucket, key);
       });
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
@@ -475,54 +455,43 @@ class DartS3Api implements S3Api {
     if (host.user.trim().isEmpty || host.password.trim().isEmpty) {
       throw const EngineException('匿名连接无法生成预签名外链，请先配置 Access Key 与 Secret Key');
     }
+    final client = clientFor(host);
     try {
-      final minio = clientFor(host);
       final loc = locateObject(host, panelPath);
       final secs = expires.inSeconds.clamp(1, 604800);
-      return await minio.presignedGetObject(
-        loc.bucket,
-        loc.key,
-        expires: secs,
-      );
+      return client.presignGetUrl(loc.bucket, loc.key, expiresSeconds: secs);
     } catch (e) {
       throw EngineException(describeError(e));
+    } finally {
+      client.close();
     }
   }
 
   // ── 内部工具 ──────────────────────────────────────────────
 
-  static bool _isNotFound(Object error) {
-    if (error is MinioS3Error) {
-      final status = error.response?.statusCode;
-      final code = error.error?.code;
-      return status == 404 || code == 'NoSuchKey' || code == 'NotFound';
-    }
-    return false;
-  }
+  static bool _isNotFound(Object error) =>
+      error is S3HttpException && error.isNotFound;
 
   static Future<_StatKind?> _statKind(
-    Minio minio,
+    S3Client client,
     String bucket,
     String key,
   ) async {
     if (key.isEmpty) return _StatKind.dir;
     try {
-      await minio.statObject(bucket, key, retrieveAcls: false);
+      await client.headObject(bucket, key);
       return _StatKind.file;
     } catch (e) {
       if (!_isNotFound(e)) rethrow;
     }
-    final page = await minio.listObjectsV2Query(
+    final page = await client.listObjectsV2Page(
       bucket,
-      _dirPrefix(key),
-      null,
-      '/',
-      1,
-      null,
+      prefix: _dirPrefix(key),
+      delimiter: '/',
+      maxKeys: 1,
     );
     final hasChildren =
-        (page.contents != null && page.contents!.isNotEmpty) ||
-        page.commonPrefixes.isNotEmpty;
+        page.objects.isNotEmpty || page.commonPrefixes.isNotEmpty;
     return hasChildren ? _StatKind.dir : null;
   }
 

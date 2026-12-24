@@ -52,9 +52,8 @@ dependencies:
   # .wspbak 备份容器加密（design §6.5：AES-256-GCM + PBKDF2-SHA256，与桌面端同字节）
   pointycastle: ^4.0.0
 
-  # S3 远程备份（design §6.5：vendored minio fork，支持任意 S3 兼容服务）
-  minio:
-    path: third_party/minio
+  # S3 对象存储与远程备份（纯 Dart 自研 S3Client + SigV4 XML 解析）
+  xml: ^7.0.1
 
   # WebDAV 远程备份（design §6.5：webdav_client_plus 替代手写协议）
   webdav_client_plus: ^3.0.0

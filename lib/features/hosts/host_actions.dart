@@ -38,6 +38,10 @@ Future<void> showHostMenu(
       ? Get.find<EasyTierController>()
       : null;
   final etRunning = h.isEasyTier && (easytier?.isRunning(h.id) ?? false);
+  final hasS3Session =
+      h.isS3 &&
+      Get.isRegistered<SessionsController>() &&
+      Get.find<SessionsController>().hasActiveSessionForHost(h.id);
   final t = context.tokens;
   await showAppMenu(
     context,
@@ -49,6 +53,14 @@ Future<void> showHostMenu(
           icon: AppIcons.hardDrive,
           iconColor: t.warning,
           onTap: () => shell.openS3(h.id),
+        ),
+      if (hasS3Session)
+        AppMenuEntry(
+          id: 's3_new_session',
+          label: 's3.newSession'.tr,
+          icon: AppIcons.plus,
+          iconColor: t.warning,
+          onTap: () => shell.openS3(h.id, createNew: true),
         ),
       if (h.isS3)
         AppMenuEntry(

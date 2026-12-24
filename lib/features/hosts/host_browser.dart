@@ -48,10 +48,11 @@ class HostBrowser extends StatelessWidget {
             : const _EmptyHostsOnboarding();
       }
 
-      final activeSessions = sessions.entries
-          .where((e) => e.state.value == SessionState.ready)
-          .toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final activeSessions =
+          sessions.entries
+              .where((e) => e.state.value == SessionState.ready)
+              .toList()
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       final activeCount = activeSessions.length;
 
       // 最后一个活跃会话关闭后自动退出「仅看活跃」筛选，避免列表空掉。
@@ -72,11 +73,7 @@ class HostBrowser extends StatelessWidget {
 
       return Column(
         children: [
-          _ScopeRail(
-            hosts: hosts,
-            activeCount: activeCount,
-            dense: dense,
-          ),
+          _ScopeRail(hosts: hosts, activeCount: activeCount, dense: dense),
           Expanded(
             child: views.isEmpty
                 ? (dense
@@ -150,7 +147,9 @@ class _EmptyHostsOnboarding extends StatelessWidget {
                   border: t.isGlass ? null : Border.all(color: t.cardBorder),
                   boxShadow: [
                     BoxShadow(
-                      color: t.primary.withValues(alpha: t.isDark ? 0.24 : 0.14),
+                      color: t.primary.withValues(
+                        alpha: t.isDark ? 0.24 : 0.14,
+                      ),
                       blurRadius: 28,
                       spreadRadius: -8,
                       offset: const Offset(0, 12),
@@ -174,10 +173,8 @@ class _EmptyHostsOnboarding extends StatelessWidget {
               Text(
                 'hosts.emptyMessage'.tr,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: t.mutedForeground,
-                  height: 1.55,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: t.mutedForeground, height: 1.55),
               ),
               const SizedBox(height: 22),
               AppButton(
@@ -368,10 +365,8 @@ class _LiveSessionsStrip extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           itemCount: sessions.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) => SizedBox(
-            width: 176,
-            child: _LiveMiniCard(entry: sessions[i]),
-          ),
+          itemBuilder: (_, i) =>
+              SizedBox(width: 176, child: _LiveMiniCard(entry: sessions[i])),
         ),
       );
     }
@@ -506,9 +501,15 @@ class _LiveMiniCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Obx(() {
-                  final tail = entry.recentLines.isNotEmpty
-                      ? entry.recentLines.last
-                      : _displayEndpoint(entry.host);
+                  final isS3 = entry.isS3;
+                  final tail = isS3
+                      ? (entry.s3Path.value == '/' &&
+                                entry.host.s3Settings.bucket.trim().isEmpty
+                            ? 's3.allBuckets'.tr
+                            : entry.s3DisplayPath)
+                      : (entry.recentLines.isNotEmpty
+                            ? entry.recentLines.last
+                            : _displayEndpoint(entry.host));
                   return Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -523,12 +524,12 @@ class _LiveMiniCard extends StatelessWidget {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: r'$ ',
+                            text: isS3 ? 'S3 ' : r'$ ',
                             style: TextStyle(
                               fontFamily: 'JetBrains Mono',
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: t.teal,
+                              color: isS3 ? t.warning : t.teal,
                             ),
                           ),
                           TextSpan(
@@ -695,9 +696,7 @@ class _RackGroupSectionState extends State<_RackGroupSection>
               );
             }, childCount: view.hosts.length),
           ),
-        SliverToBoxAdapter(
-          child: SizedBox(height: widget.dense ? 8 : 11),
-        ),
+        SliverToBoxAdapter(child: SizedBox(height: widget.dense ? 8 : 11)),
       ],
     );
   }
@@ -790,9 +789,8 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
-  double get _height => openBottom
-      ? (dense ? 34.0 : 38.0)
-      : (dense ? 38.0 : 44.0);
+  double get _height =>
+      openBottom ? (dense ? 34.0 : 38.0) : (dense ? 38.0 : 44.0);
 
   @override
   double get minExtent => _height;
@@ -904,7 +902,8 @@ class _RackHeaderContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final motion = AppMotion.of(context, AppMotion.normal);
-    final showCollapsedDots = !openBottom && !dense && previewPlatforms.isNotEmpty;
+    final showCollapsedDots =
+        !openBottom && !dense && previewPlatforms.isNotEmpty;
 
     return Semantics(
       button: true,
@@ -1209,10 +1208,8 @@ class _FleetGridGroupSection extends StatelessWidget {
                 mainAxisExtent: 132,
               ),
               delegate: SliverChildBuilderDelegate(
-                (context, index) => _FleetGridCard(
-                  host: view.hosts[index],
-                  query: query,
-                ),
+                (context, index) =>
+                    _FleetGridCard(host: view.hosts[index], query: query),
                 childCount: view.hosts.length,
               ),
             ),
@@ -1423,9 +1420,8 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   ],
                                 ] else if (host.isS3) ...[
                                   Flexible(
-                                    child: host.s3Settings.bucket
-                                            .trim()
-                                            .isNotEmpty
+                                    child:
+                                        host.s3Settings.bucket.trim().isNotEmpty
                                         ? _TagMicroPill(
                                             tag: host.s3Settings.bucket.trim(),
                                             query: widget.query,
@@ -2048,78 +2044,91 @@ Widget _hostTileBody(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: _HighlightedText(
-                      text: host.displayName,
-                      query: query,
-                      style: TextStyle(
-                        fontSize: dense ? 13 : 14,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                        color: titleColor,
-                      ),
-                    ),
-                  ),
-                  if (isLive) ...[
-                    const SizedBox(width: 5.5),
-                    _MicroBadge(
-                      label: host.isEasyTier
-                          ? 'easytier.statusRunning'.tr
-                          : 'hosts.filterActive'.tr,
-                      fg: t.teal,
-                      bg: t.tealSoft,
-                    ),
-                  ],
-                  if (!dense && shownTags.isNotEmpty)
-                    for (final tag in shownTags) ...[
-                      const SizedBox(width: 5),
-                      _TagMicroPill(tag: tag, query: query),
-                    ],
-                  if (!host.isSupported) ...[
-                    const SizedBox(width: 5.5),
-                    _MicroBadge(
-                      label: 'hosts.desktopOnly'.tr,
-                      fg: t.faintForeground,
-                      bg: t.well,
-                      border: t.cardBorder,
-                    ),
-                  ] else if (host.isS3 && !dense) ...[
-                    const SizedBox(width: 5.5),
-                    _MicroBadge(
-                      label: 'S3',
-                      fg: t.warning,
-                      bg: t.warningSoft,
-                      monospace: true,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      flex: 0,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 112),
-                        child: _MicroBadge(
-                          label: s3Bucket.isNotEmpty
-                              ? s3Bucket
-                              : 's3.allBuckets'.tr,
-                          fg: t.mutedForeground,
-                          bg: t.well,
-                          monospace: s3Bucket.isNotEmpty,
+              // 标题行按可用宽度分级收起徽标：窄栏（如网格双列）优先保住主机名，
+              // 避免定宽徽标挤爆 Row（活跃态仍由左侧光轨/平台徽标体现）。
+              LayoutBuilder(
+                builder: (context, c) {
+                  final w = c.maxWidth;
+                  final showStatus = w >= 130;
+                  final showExtra = !dense && w >= 220;
+                  return Row(
+                    children: [
+                      Flexible(
+                        child: _HighlightedText(
+                          text: host.displayName,
+                          query: query,
+                          style: TextStyle(
+                            fontSize: dense ? 13 : 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: titleColor,
+                          ),
                         ),
                       ),
-                    ),
-                  ] else if (host.isEasyTier && !dense) ...[
-                    const SizedBox(width: 5.5),
-                    _MicroBadge(
-                      label:
-                          host.easytierSettings.access == EasyTierAccess.tun
-                          ? 'TUN'
-                          : 'SOCKS5 :${host.easytierSettings.socks5Port}',
-                      fg: t.sky,
-                      bg: t.skySoft,
-                    ),
-                  ],
-                ],
+                      if (isLive && showStatus) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label: host.isEasyTier
+                              ? 'easytier.statusRunning'.tr
+                              : 'hosts.filterActive'.tr,
+                          fg: t.teal,
+                          bg: t.tealSoft,
+                        ),
+                      ],
+                      if (showExtra && shownTags.isNotEmpty)
+                        for (final tag in shownTags) ...[
+                          const SizedBox(width: 5),
+                          _TagMicroPill(tag: tag, query: query),
+                        ],
+                      if (!host.isSupported && showStatus) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label: 'hosts.desktopOnly'.tr,
+                          fg: t.faintForeground,
+                          bg: t.well,
+                          border: t.cardBorder,
+                        ),
+                      ] else if (host.isSupported &&
+                          host.isS3 &&
+                          showExtra) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label: 'S3',
+                          fg: t.warning,
+                          bg: t.warningSoft,
+                          monospace: true,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          flex: 0,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 112),
+                            child: _MicroBadge(
+                              label: s3Bucket.isNotEmpty
+                                  ? s3Bucket
+                                  : 's3.allBuckets'.tr,
+                              fg: t.mutedForeground,
+                              bg: t.well,
+                              monospace: s3Bucket.isNotEmpty,
+                            ),
+                          ),
+                        ),
+                      ] else if (host.isSupported &&
+                          host.isEasyTier &&
+                          showExtra) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label:
+                              host.easytierSettings.access == EasyTierAccess.tun
+                              ? 'TUN'
+                              : 'SOCKS5 :${host.easytierSettings.socks5Port}',
+                          fg: t.sky,
+                          bg: t.skySoft,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 3),
               Row(
@@ -2220,11 +2229,7 @@ Widget _hostTileBody(
                     width: 34,
                     height: 34,
                     child: Center(
-                      child: AppIcon(
-                        AppIcons.folder,
-                        size: 15,
-                        color: t.coral,
-                      ),
+                      child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
                     ),
                   ),
                 ),
@@ -2376,8 +2381,7 @@ class _TagMicroPill extends StatelessWidget {
     final stripped = isTagQuery
         ? q.replaceFirst(RegExp(r'^(#|tag:|tag：)'), '').trim()
         : q;
-    final hit =
-        stripped.isNotEmpty && tag.toLowerCase().contains(stripped);
+    final hit = stripped.isNotEmpty && tag.toLowerCase().contains(stripped);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2),
@@ -2502,7 +2506,9 @@ class _HighlightedText extends StatelessWidget {
         style: style,
       );
     }
-    final clean = q.replaceFirst(RegExp(r'^(#|tag:|tag：)', caseSensitive: false), '').trim();
+    final clean = q
+        .replaceFirst(RegExp(r'^(#|tag:|tag：)', caseSensitive: false), '')
+        .trim();
     if (clean.isEmpty) {
       return Text(
         text,

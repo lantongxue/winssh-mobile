@@ -19,7 +19,7 @@ import '../routes.dart';
 import '../ui/gallery.dart';
 import 'welcome_page.dart';
 
-/// 主机 tab 栈：hosts → host-edit / session → sftp → transfers / backup（空态恢复）。
+/// 主机 tab 栈：hosts → host-edit / session / s3 → sftp → transfers → downloads / backup（空态恢复）。
 List<GetPage> hostTabPages() => [
   GetPage(name: Routes.hosts, page: () => const HostsPage()),
   _hostEditPage(),
@@ -28,16 +28,20 @@ List<GetPage> hostTabPages() => [
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
+  GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
   GetPage(name: Routes.backup, page: () => const BackupPage()),
   GetPage(name: Routes.backupSync, page: () => const BackupSyncPage()),
 ];
 
-/// 会话 tab 栈：sessions → session → sftp → transfers。
+/// 会话 tab 栈：sessions → session / s3 → sftp / host-edit → transfers → downloads。
 List<GetPage> sessionTabPages() => [
   GetPage(name: Routes.sessions, page: () => const SessionsPage()),
+  GetPage(name: Routes.s3, page: () => const S3Page()),
+  _hostEditPage(),
   _sessionPage(),
   _sftpPage(),
   _transfersPage(),
+  GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
 ];
 
 /// 设置 tab 栈：settings → 各子页。

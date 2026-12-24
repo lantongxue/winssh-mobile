@@ -75,6 +75,10 @@ Future<T?> showAppDialog<T>(
           ],
         ],
       );
+      final maxWidth =
+          MediaQuery.sizeOf(dialogContext).width >= AppBreakpoints.regular
+          ? 400.0
+          : 332.0;
       // 经典体系（V2 现代极简）：22 圆角浮层 + borderStrong（危险态可着红边）+ topGlow。
       if (AppStyle.isClassic(dialogContext)) {
         return Dialog(
@@ -91,7 +95,7 @@ Future<T?> showAppDialog<T>(
               border: Border(top: BorderSide(color: t.topGlow)),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 332),
+              constraints: BoxConstraints(maxWidth: maxWidth),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xl),
                 child: column,
@@ -125,7 +129,7 @@ Future<T?> showAppDialog<T>(
         elevation: 0,
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 332),
+          constraints: BoxConstraints(maxWidth: maxWidth),
           child: RepaintBoundary(child: platter),
         ),
       );

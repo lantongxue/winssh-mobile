@@ -394,6 +394,9 @@ class HostsController extends GetxController {
   Future<void> updateHost(HostRow row) async {
     await _api.update(row);
     await _mirrorPromptFlag(row);
+    if (Get.isRegistered<SessionsController>()) {
+      Get.find<SessionsController>().syncHostSnapshot(row);
+    }
     await load();
   }
 
@@ -401,6 +404,10 @@ class HostsController extends GetxController {
     // 若删除的是正在运行的 EasyTier 组网条目，先停止实例。
     if (Get.isRegistered<EasyTierController>()) {
       await Get.find<EasyTierController>().stop(id);
+    }
+    // 同步关闭关联的 S3 会话。
+    if (Get.isRegistered<SessionsController>()) {
+      Get.find<SessionsController>().closeS3ForHost(id);
     }
     // 删除进行中传输的目标主机：先取消任务（§10），经会话表反查归属。
     final transfers = Get.find<TransfersController>();
