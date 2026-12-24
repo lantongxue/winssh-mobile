@@ -38,6 +38,7 @@ jobs:
     outputs:
       artifact_name: ${{ steps.meta.outputs.artifact_name }}
       version_label: ${{ steps.meta.outputs.version_label }}
+      build_number: ${{ steps.meta.outputs.build_number }}
 
     steps:
       - name: Checkout repository
@@ -121,6 +122,18 @@ jobs:
             BUILD_NAME=""
           fi
 
+          # Android compares versionCode when deciding whether an APK is an
+          # upgrade. Keep it increasing for every workflow run instead of
+          # reusing pubspec.yaml's development value (+1). The migration base
+          # also keeps the first fixed-versionCode build above old split APKs,
+          # whose versionCode included Flutter's ABI offset.
+          RUN_NUMBER="${GITHUB_RUN_NUMBER:-1}"
+          if ! [[ "$RUN_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid GitHub run number: $RUN_NUMBER" >&2
+            exit 1
+          fi
+          BUILD_NUMBER="$((10000 + RUN_NUMBER))"
+
           SAFE_LABEL="${VERSION_LABEL//\//-}"
           ARTIFACT_NAME="winssh-apk-${SAFE_LABEL}-${BUILD_MODE}"
 
@@ -130,6 +143,7 @@ jobs:
             echo "version_label=${VERSION_LABEL}"
             echo "safe_label=${SAFE_LABEL}"
             echo "build_name=${BUILD_NAME}"
+            echo "build_number=${BUILD_NUMBER}"
             echo "artifact_name=${ARTIFACT_NAME}"
           } >> "$GITHUB_OUTPUT"
 
@@ -191,6 +205,7 @@ jobs:
           SPLIT_PER_ABI: ${{ steps.meta.outputs.split_per_abi }}
           SAFE_LABEL: ${{ steps.meta.outputs.safe_label }}
           BUILD_NAME: ${{ steps.meta.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
         run: |
           set -euo pipefail
 
@@ -199,6 +214,10 @@ jobs:
           if [ -n "$BUILD_NAME" ]; then
             EXTRA_ARGS+=(--build-name="$BUILD_NAME")
           fi
+          # Keep universal and per-ABI APKs on the same versionCode. Flutter
+          # otherwise adds an ABI offset to split APKs, which can make a later
+          # universal APK look like a downgrade.
+          EXTRA_ARGS+=(--build-number="$BUILD_NUMBER" -P force-version-code-ignoring-abi=true)
 
           if [ "$BUILD_MODE" = "debug" ]; then
             flutter build apk --debug ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
@@ -228,6 +247,7 @@ jobs:
       - name: Write build summary
         env:
           VERSION_LABEL: ${{ steps.meta.outputs.version_label }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
           BUILD_MODE: ${{ steps.meta.outputs.build_mode }}
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
@@ -245,6 +265,7 @@ jobs:
             echo "### Android APK Build Summary"
             echo ""
             echo "- **Version**: \`${VERSION_LABEL}\`"
+            echo "- **Android versionCode**: \`${BUILD_NUMBER}\`"
             echo "- **Mode**: \`${BUILD_MODE}\`"
             echo "- **Signing**: ${SIGNING_LABEL}"
             echo "- **Flutter**: \`${FLUTTER_VERSION}\`"
