@@ -1620,7 +1620,12 @@ class _WebdavFab extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(AppIcons.plus, size: 18, color: mc.onPrimary),
+              AppIcon(
+                AppIcons.plus,
+                size: 18,
+                color: mc.onPrimary,
+                preserveColor: true,
+              ),
               const SizedBox(width: 7),
               MiuixText(
                 'sftp.fabLabel'.tr,
@@ -1647,7 +1652,12 @@ class _WebdavFab extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           onPressed: onPressed,
-          icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+          icon: AppIcon(
+            AppIcons.plus,
+            size: 18,
+            color: t.primaryForeground,
+            preserveColor: true,
+          ),
           label: Text(
             'sftp.fabLabel'.tr,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1668,7 +1678,12 @@ class _WebdavFab extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         onPressed: onPressed,
-        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        icon: AppIcon(
+          AppIcons.plus,
+          size: 18,
+          color: t.primaryForeground,
+          preserveColor: true,
+        ),
         label: Text(
           'sftp.fabLabel'.tr,
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),

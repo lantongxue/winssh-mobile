@@ -94,7 +94,12 @@ class AppCheckbox extends StatelessWidget {
             border: Border.all(color: value ? t.primary : t.input, width: 1.5),
           ),
           child: value
-              ? AppIcon(AppIcons.check, size: 14, color: t.primaryForeground)
+              ? AppIcon(
+                  AppIcons.check,
+                  size: 14,
+                  color: t.primaryForeground,
+                  preserveColor: true,
+                )
               : null,
         ),
       ),

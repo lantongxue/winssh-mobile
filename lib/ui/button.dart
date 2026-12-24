@@ -77,7 +77,12 @@ class AppButton extends StatelessWidget {
                       : FCircularProgressSizeVariant.xs,
                 )
               : (icon != null
-                    ? AppIcon(icon!, size: iconDim, color: fg)
+                    ? AppIcon(
+                        icon!,
+                        size: iconDim,
+                        color: fg,
+                        preserveColor: true,
+                      )
                     : null);
           final btn = FButton(
             variant: fVariant,
@@ -133,6 +138,9 @@ class AppButton extends StatelessWidget {
         BorderSide(color: t.destructive.withValues(alpha: 0.30)),
       ),
     };
+    final iconFg = enabled
+        ? (variant == AppButtonVariant.primary ? fg : t.foreground)
+        : t.mutedForeground;
     final content = Row(
       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -140,7 +148,12 @@ class AppButton extends StatelessWidget {
         if (loading)
           AppSpinner(size: 16, color: fg)
         else if (icon != null)
-          AppIcon(icon!, size: AppIconSize.sm, color: fg),
+          AppIcon(
+            icon!,
+            size: AppIconSize.sm,
+            color: iconFg,
+            preserveColor: true,
+          ),
         if (loading || icon != null) const SizedBox(width: AppSpacing.sm),
         if (expanded)
           Flexible(child: Text(label, overflow: TextOverflow.ellipsis))
@@ -231,6 +244,12 @@ class AppButton extends StatelessWidget {
       ),
     };
     final fg = enabled ? colors.contentColor : colors.disabledContentColor;
+    final iconFg = !enabled
+        ? mc.disabledOnSurface
+        : (variant == AppButtonVariant.primary ||
+              variant == AppButtonVariant.danger)
+        ? fg
+        : mc.onSurface;
     final labelWidget = Text(
       label,
       maxLines: 1,
@@ -256,7 +275,12 @@ class AppButton extends StatelessWidget {
           if (loading)
             AppSpinner(size: isMd ? 16 : 14, color: fg)
           else if (icon != null)
-            AppIcon(icon!, size: isMd ? AppIconSize.sm : 15, color: fg),
+            AppIcon(
+              icon!,
+              size: isMd ? AppIconSize.sm : 15,
+              color: iconFg,
+              preserveColor: true,
+            ),
           if (loading || icon != null)
             SizedBox(width: isMd ? AppSpacing.sm : 6),
           if (expanded) Flexible(child: labelWidget) else labelWidget,

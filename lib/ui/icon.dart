@@ -5,13 +5,21 @@ import 'tokens.dart';
 
 /// ui/Icon：原生 Cupertino 图标（双端同源图标字体）。
 /// 页面/封装仍经 [AppIcons] 名字引用；此处单点映射到 CupertinoIcons。
-/// 颜色默认继承环境 IconTheme（不再注入品牌色）。
+/// 普通图标统一使用当前主题前景色。实心按钮等需要保证对比度的公共控件
+/// 通过 [preserveColor] 显式保留按钮前景色。
 class AppIcon extends StatelessWidget {
-  const AppIcon(this.name, {super.key, this.size = AppIconSize.md, this.color});
+  const AppIcon(
+    this.name, {
+    super.key,
+    this.size = AppIconSize.md,
+    this.color,
+    this.preserveColor = false,
+  });
 
   final String name;
   final double size;
   final Color? color;
+  final bool preserveColor;
 
   static const Map<String, IconData> _cupertino = {
     // 导航 / dock
@@ -97,10 +105,14 @@ class AppIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final resolvedColor = preserveColor
+        ? (color ?? IconTheme.of(context).color ?? t.foreground)
+        : t.foreground;
     return Icon(
       _cupertino[name] ?? CupertinoIcons.question_circle,
       size: size,
-      color: color,
+      color: resolvedColor,
     );
   }
 }

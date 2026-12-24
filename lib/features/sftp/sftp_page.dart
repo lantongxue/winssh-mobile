@@ -993,6 +993,7 @@ class _EntryRow extends StatelessWidget {
                             AppIcons.check,
                             size: 12,
                             color: t.primaryForeground,
+                            preserveColor: true,
                           )
                         : null,
                   ),
@@ -1132,7 +1133,12 @@ class _SftpFab extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppIcon(AppIcons.plus, size: 18, color: mc.onPrimary),
+              AppIcon(
+                AppIcons.plus,
+                size: 18,
+                color: mc.onPrimary,
+                preserveColor: true,
+              ),
               const SizedBox(width: 7),
               MiuixText(
                 label,
@@ -1159,7 +1165,12 @@ class _SftpFab extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.lg),
           ),
           onPressed: onPressed,
-          icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+          icon: AppIcon(
+            AppIcons.plus,
+            size: 18,
+            color: t.primaryForeground,
+            preserveColor: true,
+          ),
           label: Text(
             label,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1180,7 +1191,12 @@ class _SftpFab extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
         onPressed: onPressed,
-        icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
+        icon: AppIcon(
+          AppIcons.plus,
+          size: 18,
+          color: t.primaryForeground,
+          preserveColor: true,
+        ),
         label: Text(
           label,
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),

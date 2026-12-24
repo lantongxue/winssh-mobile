@@ -233,16 +233,19 @@ class _KeyCapState extends State<_KeyCap> {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(5.5),
-                border: const Border(
-                  top: BorderSide(color: Color(0x14FFFFFF)),
-                ),
+                border: const Border(top: BorderSide(color: Color(0x14FFFFFF))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (widget.icon != null)
-                    AppIcon(widget.icon!, size: 15, color: fg),
+                    AppIcon(
+                      widget.icon!,
+                      size: 15,
+                      color: fg,
+                      preserveColor: true,
+                    ),
                   if (widget.icon != null && widget.label != null)
                     const SizedBox(width: AppSpacing.xs),
                   if (widget.label != null)
@@ -352,7 +355,12 @@ class _RepeatKeyCapState extends State<_RepeatKeyCap> {
               border: const Border(top: BorderSide(color: Color(0x14FFFFFF))),
             ),
             child: Center(
-              child: AppIcon(widget.icon, size: 15, color: t.terminalFg),
+              child: AppIcon(
+                widget.icon,
+                size: 15,
+                color: t.terminalFg,
+                preserveColor: true,
+              ),
             ),
           ),
         ),

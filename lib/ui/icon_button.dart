@@ -57,7 +57,7 @@ class AppIconButton extends StatelessWidget {
                       : FButtonSizeVariant.md);
             final fg = primary
                 ? fc.primaryForeground
-                : (color ?? (subtle ? fc.mutedForeground : fc.foreground));
+                : (subtle ? fc.mutedForeground : fc.foreground);
             final resolvedIconSize =
                 (primary || tinted || subtle) && iconSize == AppIconSize.md
                 ? 17.0
@@ -76,6 +76,7 @@ class AppIconButton extends StatelessWidget {
                   color: onPressed != null
                       ? fg
                       : fg.withValues(alpha: fc.disabledOpacity),
+                  preserveColor: true,
                 ),
               ),
             );
@@ -96,9 +97,7 @@ class AppIconButton extends StatelessWidget {
                 : (subtle ? mc.secondaryVariant : null));
       final fg = primary
           ? mc.onPrimary
-          : (tinted
-                ? (color ?? mc.onTertiaryContainer)
-                : (color ?? mc.onSurface));
+          : (subtle ? mc.onSurfaceVariantSummary : mc.onSurface);
       final minDim = (primary || tinted || subtle)
           ? (size < 38 ? size : 36.0)
           : (size < MiuixIconButtonDefaults.minWidth
@@ -121,6 +120,7 @@ class AppIconButton extends StatelessWidget {
             icon,
             size: resolvedIconSize,
             color: onPressed != null ? fg : mc.disabledOnSurface,
+            preserveColor: true,
           ),
         ),
       );
@@ -135,7 +135,7 @@ class AppIconButton extends StatelessWidget {
             : (tinted ? t.primaryContainer : t.muted);
         final fg = primary
             ? t.primaryForeground
-            : (tinted ? (color ?? t.primary) : (color ?? t.mutedForeground));
+            : (subtle ? t.mutedForeground : t.foreground);
         final side = primary
             ? BorderSide.none
             : BorderSide(
@@ -155,7 +155,12 @@ class AppIconButton extends StatelessWidget {
               width: boxSize,
               height: boxSize,
               child: Center(
-                child: AppIcon(icon, size: resolvedIconSize, color: fg),
+                child: AppIcon(
+                  icon,
+                  size: resolvedIconSize,
+                  color: fg,
+                  preserveColor: true,
+                ),
               ),
             ),
           ),
@@ -184,8 +189,13 @@ class AppIconButton extends StatelessWidget {
           onPressed: onPressed,
           tooltip: tooltip,
           iconSize: iconSize,
-          color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-          icon: AppIcon(icon, size: iconSize),
+          color: t.mutedForeground,
+          icon: AppIcon(
+            icon,
+            size: iconSize,
+            color: t.mutedForeground,
+            preserveColor: true,
+          ),
         ),
       );
     }
@@ -198,7 +208,7 @@ class AppIconButton extends StatelessWidget {
         : (tinted ? t.primaryContainer : t.muted);
     final fg = primary
         ? t.primaryForeground
-        : (tinted ? (color ?? t.primary) : (color ?? t.mutedForeground));
+        : (subtle ? t.mutedForeground : t.foreground);
     final side = primary
         ? BorderSide.none
         : BorderSide(
@@ -220,7 +230,12 @@ class AppIconButton extends StatelessWidget {
           width: boxSize,
           height: boxSize,
           child: Center(
-            child: AppIcon(icon, size: resolvedIconSize, color: fg),
+            child: AppIcon(
+              icon,
+              size: resolvedIconSize,
+              color: fg,
+              preserveColor: true,
+            ),
           ),
         ),
       ),
