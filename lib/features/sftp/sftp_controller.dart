@@ -59,6 +59,22 @@ class SftpController extends GetxController {
   /// 终端页未挂载时（「仅 SFTP」直连），主机密钥/认证交互由本页负责。
   bool get _ownsSessionPrompts => !entry.terminalAttached;
 
+  bool get isFtp => entry.isFtp;
+
+  String protocolText(String key) {
+    if (!isFtp) return key.tr;
+    final ftpKey = key.replaceFirst('sftp.', 'ftp.');
+    final translated = ftpKey.tr;
+    // Keep generic SFTP copy for FTP-only keys that have no dedicated label.
+    return translated == ftpKey ? key.tr : translated;
+  }
+
+  String protocolTextParams(String key, Map<String, String> params) {
+    if (!isFtp) return key.trParams(params);
+    final ftpKey = key.replaceFirst('sftp.', 'ftp.');
+    return (ftpKey.tr == ftpKey ? key : ftpKey).trParams(params);
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -119,8 +135,7 @@ class SftpController extends GetxController {
       !entry.host.promptEveryTime &&
       ((entry.host.authMethod == 'password' &&
               entry.host.password.isNotEmpty) ||
-          (entry.host.authMethod == 'key' &&
-              entry.host.keyContent.isNotEmpty));
+          (entry.host.authMethod == 'key' && entry.host.keyContent.isNotEmpty));
 
   void _promptAuth(AuthEvent event) {
     if (_authPromptOpen || !_ownsSessionPrompts) return;
@@ -171,12 +186,18 @@ class SftpController extends GetxController {
       final old = _channel;
       _channel = null;
       old?.close();
-      final channel = await Engine.instance.sftp.open(sessionId);
+      final channel = entry.isFtp
+          ? await Engine.instance.ftp.open(sessionId, entry.host)
+          : await Engine.instance.sftp.open(sessionId);
       if (isClosed) {
         channel.close();
         return;
       }
       _channel = channel;
+      if (entry.isFtp) {
+        entry.reason.value = null;
+        entry.state.value = SessionState.ready;
+      }
       var target = initialPath;
       if (target == null && keepPath) {
         // 重连后尽量留在原目录；目录已不存在则回到 home。
@@ -186,11 +207,29 @@ class SftpController extends GetxController {
           target = null;
         }
       }
-      path.value = target ?? await channel.realPath('.');
+      path.value =
+          target ??
+          await channel.realPath(
+            entry.isFtp && entry.ftpPath.value != '.'
+                ? entry.ftpPath.value
+                : '.',
+          );
+      if (entry.isFtp) entry.ftpPath.value = path.value;
       _openedOnce = true;
       await load();
+    } on EngineException catch (e) {
+      error.value = isFtp ? e.message : 'UNKNOWN';
+      if (isFtp) {
+        entry.reason.value = e.message;
+        entry.state.value = SessionState.failed;
+      }
+      loading.value = false;
     } catch (_) {
       error.value = 'UNKNOWN';
+      if (isFtp) {
+        entry.reason.value = 'UNKNOWN';
+        entry.state.value = SessionState.failed;
+      }
       loading.value = false;
     } finally {
       _opening = false;
@@ -204,13 +243,24 @@ class SftpController extends GetxController {
     error.value = null;
     try {
       entries.assignAll(await channel.list(path.value));
+      if (entry.isFtp) entry.ftpEntries.assignAll(entries);
       selected.removeWhere((n) => !entries.any((e) => e.name == n));
     } on SftpError catch (e) {
       error.value = e.code;
+    } on EngineException catch (e) {
+      error.value = isFtp ? e.message : 'UNKNOWN';
     } catch (_) {
       error.value = 'UNKNOWN';
     }
     loading.value = false;
+  }
+
+  Future<void> retry() async {
+    if (_channel == null) {
+      await _open(null);
+    } else {
+      await load();
+    }
   }
 
   /// 可见条目：过滤隐藏文件（除非开启）→ 目录恒在前 → 按排序键，
@@ -270,6 +320,7 @@ class SftpController extends GetxController {
 
   void enterDir(RemoteEntry e) {
     path.value = join(e.name);
+    if (entry.isFtp) entry.ftpPath.value = path.value;
     load();
   }
 
@@ -278,6 +329,7 @@ class SftpController extends GetxController {
     if (path.value == '/') return false;
     final idx = path.value.lastIndexOf('/');
     path.value = idx == 0 ? '/' : path.value.substring(0, idx);
+    if (entry.isFtp) entry.ftpPath.value = path.value;
     load();
     return true;
   }
@@ -286,14 +338,15 @@ class SftpController extends GetxController {
     path.value = index < 0
         ? '/'
         : '/${segments.sublist(0, index + 1).join('/')}';
+    if (entry.isFtp) entry.ftpPath.value = path.value;
     load();
   }
 
   String? _validateName(String value, {String? original}) {
-    if (value.isEmpty) return 'sftp.nameEmpty'.tr;
-    if (value.contains('/')) return 'sftp.nameSlash'.tr;
+    if (value.isEmpty) return protocolText('sftp.nameEmpty');
+    if (value.contains('/')) return protocolText('sftp.nameSlash');
     if (value != original && entries.any((e) => e.name == value)) {
-      return 'sftp.nameExists'.tr;
+      return protocolText('sftp.nameExists');
     }
     return null;
   }
@@ -301,8 +354,8 @@ class SftpController extends GetxController {
   Future<void> mkdir() async {
     final name = await showAppTextDialog(
       Get.context!,
-      title: 'sftp.newDir'.tr,
-      label: 'sftp.dirName'.tr,
+      title: protocolText('sftp.newDir'),
+      label: protocolText('sftp.dirName'),
       confirmLabel: 'common.create'.tr,
       validate: (v) => _validateName(v),
     );
@@ -310,17 +363,19 @@ class SftpController extends GetxController {
     try {
       await _channel!.mkdir(join(name));
       await load();
-      AppToast.success('sftp.dirCreated'.tr);
+      AppToast.success(protocolText('sftp.dirCreated'));
     } on SftpError catch (e) {
       AppToast.error(errorText(e.code));
+    } on EngineException catch (e) {
+      AppToast.error(e.message);
     }
   }
 
   Future<void> rename(RemoteEntry e) async {
     final name = await showAppTextDialog(
       Get.context!,
-      title: 'sftp.rename'.tr,
-      label: 'sftp.newName'.tr,
+      title: protocolText('sftp.rename'),
+      label: protocolText('sftp.newName'),
       initialValue: e.name,
       confirmLabel: 'common.save'.tr,
       validate: (v) => _validateName(v, original: e.name),
@@ -329,9 +384,11 @@ class SftpController extends GetxController {
     try {
       await _channel!.rename(join(e.name), join(name));
       await load();
-      AppToast.success('sftp.renamed'.tr);
+      AppToast.success(protocolText('sftp.renamed'));
     } on SftpError catch (err) {
       AppToast.error(errorText(err.code));
+    } on EngineException catch (err) {
+      AppToast.error(err.message);
     }
   }
 
@@ -339,10 +396,10 @@ class SftpController extends GetxController {
     final isDir = e.kind == RemoteEntryKind.dir;
     final ok = await showAppConfirm(
       Get.context!,
-      title: 'sftp.deleteTitle'.tr,
+      title: protocolText('sftp.deleteTitle'),
       message: isDir
-          ? 'sftp.deleteDirMessage'.trParams({'name': e.name})
-          : 'sftp.deleteFileMessage'.trParams({'name': e.name}),
+          ? protocolTextParams('sftp.deleteDirMessage', {'name': e.name})
+          : protocolTextParams('sftp.deleteFileMessage', {'name': e.name}),
       confirmLabel: 'common.delete'.tr,
       destructive: true,
     );
@@ -354,9 +411,11 @@ class SftpController extends GetxController {
         await _channel!.remove(join(e.name));
       }
       await load();
-      AppToast.success('sftp.deleted'.tr);
+      AppToast.success(protocolText('sftp.deleted'));
     } on SftpError catch (err) {
       AppToast.error(errorText(err.code));
+    } on EngineException catch (err) {
+      AppToast.error(err.message);
     }
   }
 
@@ -368,7 +427,7 @@ class SftpController extends GetxController {
       join(e.name),
       localPath,
     );
-    AppToast.success('sftp.addedToTransfers'.tr);
+    AppToast.success(protocolText('sftp.addedToTransfers'));
   }
 
   /// 批量下载：仅所选文件（目录/链接跳过），逐个入传输队列。
@@ -388,7 +447,7 @@ class SftpController extends GetxController {
         localPath,
       );
     }
-    AppToast.success('sftp.addedToTransfers'.tr);
+    AppToast.success(protocolText('sftp.addedToTransfers'));
     exitSelect();
   }
 
@@ -398,8 +457,10 @@ class SftpController extends GetxController {
     if (items.isEmpty) return;
     final ok = await showAppConfirm(
       Get.context!,
-      title: 'sftp.deleteTitle'.tr,
-      message: 'sftp.batchDeleteMessage'.trParams({'count': '${items.length}'}),
+      title: protocolText('sftp.deleteTitle'),
+      message: protocolTextParams('sftp.batchDeleteMessage', {
+        'count': '${items.length}',
+      }),
       confirmLabel: 'common.delete'.tr,
       destructive: true,
     );
@@ -414,14 +475,18 @@ class SftpController extends GetxController {
         }
       } on SftpError {
         failed++;
+      } on EngineException {
+        failed++;
       }
     }
     exitSelect();
     await load();
     if (failed > 0) {
-      AppToast.error('sftp.batchDeleteFailed'.trParams({'n': '$failed'}));
+      AppToast.error(
+        protocolTextParams('sftp.batchDeleteFailed', {'n': '$failed'}),
+      );
     } else {
-      AppToast.success('sftp.deleted'.tr);
+      AppToast.success(protocolText('sftp.deleted'));
     }
   }
 
@@ -443,9 +508,9 @@ class SftpController extends GetxController {
           file.readAsByteStream(),
         );
       }
-      AppToast.success('sftp.addedToTransfers'.tr);
+      AppToast.success(protocolText('sftp.addedToTransfers'));
     } catch (_) {
-      AppToast.error('sftp.uploadFailed'.tr);
+      AppToast.error(protocolText('sftp.uploadFailed'));
     } finally {
       uploading.value = false;
     }
@@ -484,13 +549,13 @@ class SftpController extends GetxController {
     await Engine.instance.transfers.uploadCommit(stageId);
   }
 
-  static String errorText(String code) => switch (code) {
-    'ENOENT' => 'sftp.errNotExist'.tr,
-    'EACCES' => 'sftp.errPermission'.tr,
-    'EEXIST' => 'sftp.errExists'.tr,
-    'ENOTDIR' => 'sftp.errNotDir'.tr,
-    'ENOTEMPTY' => 'sftp.errNotEmpty'.tr,
-    _ => 'sftp.errUnknown'.tr,
+  String errorText(String code) => switch (code) {
+    'ENOENT' => protocolText('sftp.errNotExist'),
+    'EACCES' => protocolText('sftp.errPermission'),
+    'EEXIST' => protocolText('sftp.errExists'),
+    'ENOTDIR' => protocolText('sftp.errNotDir'),
+    'ENOTEMPTY' => protocolText('sftp.errNotEmpty'),
+    _ => isFtp && code != 'UNKNOWN' ? code : protocolText('sftp.errUnknown'),
   };
 
   @override
@@ -499,7 +564,7 @@ class SftpController extends GetxController {
     _authWorker.dispose();
     _stateWorker.dispose();
     _transferSub?.cancel();
-    _channel?.close();
+    if (!entry.isFtp) _channel?.close();
     super.onClose();
   }
 }

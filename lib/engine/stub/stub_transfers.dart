@@ -12,13 +12,14 @@ import 'stub_webdav.dart';
 
 /// 占位传输引擎：进度节流 ≤4 次/秒/任务（§3.5），
 /// 同一连接最多 2 个并行传输、其余排队（§5.6 设计常量）。
-class StubTransfersApi implements TransfersApi {
+class StubTransfersApi implements TransfersApi, FtpTransfersApi {
   StubTransfersApi(
     this._files,
     this._fsResolver,
     this._hostLabelResolver, {
     this.s3,
     this.webdav,
+    this.ftp,
   });
 
   static const int maxParallelPerSession = 2;
@@ -29,6 +30,7 @@ class StubTransfersApi implements TransfersApi {
   final String Function(String sessionId) _hostLabelResolver;
   final StubS3Api? s3;
   final StubWebdavApi? webdav;
+  final FtpApi? ftp;
 
   final Map<String, TransferProgress> _tasks = {};
   final Map<String, Timer> _timers = {};
@@ -37,6 +39,7 @@ class StubTransfersApi implements TransfersApi {
   final Map<String, Uint8List> _s3Payloads = {};
   final Map<String, HostRow> _webdavHosts = {};
   final Map<String, Uint8List> _webdavPayloads = {};
+  final Map<String, HostRow> _ftpHosts = {};
   final _progress = StreamController<TransferProgress>.broadcast();
   int _seq = 0;
 
@@ -230,6 +233,9 @@ class StubTransfersApi implements TransfersApi {
       TransferProgress(
         id: id,
         direction: TransferDirection.down,
+        protocol: sessionId.startsWith('ftp_')
+            ? TransferProtocol.ftp
+            : TransferProtocol.sftp,
         sessionId: sessionId,
         remotePath: remotePath,
         localPath: localPath,
@@ -237,7 +243,7 @@ class StubTransfersApi implements TransfersApi {
         total: total,
         bytesPerSec: 0,
         state: TransferState.queued,
-        hostLabel: _hostLabelResolver(sessionId),
+        hostLabel: _hostLabel(sessionId),
         createdAt: DateTime.now(),
       ),
     );
@@ -278,6 +284,9 @@ class StubTransfersApi implements TransfersApi {
       TransferProgress(
         id: id,
         direction: TransferDirection.up,
+        protocol: stage.sessionId.startsWith('ftp_')
+            ? TransferProtocol.ftp
+            : TransferProtocol.sftp,
         sessionId: stage.sessionId,
         remotePath: stage.remotePath,
         localPath: '',
@@ -285,7 +294,7 @@ class StubTransfersApi implements TransfersApi {
         total: stage.totalSize,
         bytesPerSec: 0,
         state: TransferState.queued,
-        hostLabel: _hostLabelResolver(stage.sessionId),
+        hostLabel: _hostLabel(stage.sessionId),
         createdAt: DateTime.now(),
       ),
     );
@@ -443,6 +452,50 @@ class StubTransfersApi implements TransfersApi {
   }
 
   @override
+  Future<String> ftpDownload(
+    HostRow host,
+    String remotePath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final sessionId = await _prepareFtpSession(host);
+    return download(sessionId, remotePath, localPath);
+  }
+
+  @override
+  Future<String> ftpUpload(
+    HostRow host,
+    String remotePath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final sessionId = await _prepareFtpSession(host);
+    final stageId = await uploadStage(sessionId, remotePath, totalSize);
+    try {
+      await for (final chunk in data) {
+        if (chunk.isEmpty) continue;
+        await uploadChunk(stageId, base64Encode(chunk));
+      }
+      return await uploadCommit(stageId);
+    } catch (_) {
+      uploadAbort(stageId);
+      rethrow;
+    }
+  }
+
+  Future<String> _prepareFtpSession(HostRow host) async {
+    final ftpApi = ftp;
+    if (ftpApi == null) {
+      throw const EngineUnavailableException('测试引擎不执行 FTP 文件传输');
+    }
+    final sessionId = 'ftp_transfer_${host.id}';
+    final channel = await ftpApi.openTransfer(host);
+    channel.close();
+    _ftpHosts[sessionId] = host;
+    return sessionId;
+  }
+
+  @override
   void cancel(String transferId) {
     final t = _tasks[transferId];
     if (t == null) return;
@@ -525,6 +578,9 @@ class StubTransfersApi implements TransfersApi {
     _timers.clear();
     _progress.close();
   }
+
+  String _hostLabel(String sessionId) =>
+      _ftpHosts[sessionId]?.displayName ?? _hostLabelResolver(sessionId);
 }
 
 class _Stage {

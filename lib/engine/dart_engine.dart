@@ -2,7 +2,7 @@
 ///
 /// - hosts / credentials / trusted_hosts / settings：磁盘 SQLite（与桌面端
 ///   同一 schema，§6.2）；
-/// - SSH / SFTP / Transfers：dartssh2（§3.3–3.5）；
+/// - SSH / SFTP / Transfers：dartssh2，FTP/FTPS：ftpconnect（§3.3–3.5）；
 /// - 备份：真实的 `.wspbak` 导出/导入/恢复；WebDAV/S3 同步。
 library;
 
@@ -20,6 +20,7 @@ import 'backup_api.dart';
 import 'backup_sync_api.dart';
 import 'easytier/native_easytier_api.dart';
 import 'file_store_base.dart';
+import 'ftp/dart_ftp_api.dart';
 import 's3/dart_s3_api.dart';
 import 'sftp/dart_sftp_api.dart';
 import 'ssh/dart_ssh_api.dart';
@@ -32,16 +33,18 @@ import '../db/repositories.dart';
 import '../db/rows.dart';
 import '../domain/enums.dart';
 
-/// 真实 Dart 引擎：SQLite 数据层 + dartssh2 SSH/SFTP/传输 + .wspbak 备份。
+/// 真实 Dart 引擎：SQLite 数据层 + dartssh2 SSH/SFTP + ftpconnect FTP/FTPS
+/// + 传输 + .wspbak 备份。
 ///
 /// 创建时打开（或创建）磁盘库文件，初始化 schema 与默认分组；
 /// 备份能力通过 [DartBackupApi] / [DartBackupSyncApi] 提供真实实现。
-class DartEngineApi implements EngineApi {
+class DartEngineApi implements EngineApi, FtpEngineApi {
   DartEngineApi._({
     required DatabaseService dbService,
     required String dbPath,
     required SshApi sshApi,
     required SftpApi sftpApi,
+    required FtpApi ftpApi,
     required S3Api s3Api,
     required WebdavApi webdavApi,
     required TransfersApi transfersApi,
@@ -54,6 +57,7 @@ class DartEngineApi implements EngineApi {
     settings = _DartSettingsApi(_dbService);
     ssh = sshApi;
     sftp = sftpApi;
+    ftp = ftpApi;
     s3 = s3Api;
     webdav = webdavApi;
     transfers = transfersApi;
@@ -78,14 +82,16 @@ class DartEngineApi implements EngineApi {
     dbService.ensureDefaultGroup();
 
     final sshApi = DartSshApi(dbService);
+    final ftpApi = DartFtpApi();
     return DartEngineApi._(
       dbService: dbService,
       dbPath: dbService.persistent ? dbPath : '',
       sshApi: sshApi,
       sftpApi: DartSftpApi(sshApi),
+      ftpApi: ftpApi,
       s3Api: const DartS3Api(),
       webdavApi: const DartWebdavApi(),
-      transfersApi: DartTransfersApi(sshApi),
+      transfersApi: DartTransfersApi(sshApi, ftp: ftpApi),
       easytierApi: NativeEasyTierApi(),
     );
   }
@@ -105,6 +111,8 @@ class DartEngineApi implements EngineApi {
   late final SshApi ssh;
   @override
   late final SftpApi sftp;
+  @override
+  late final FtpApi ftp;
   @override
   late final S3Api s3;
   @override
@@ -132,6 +140,7 @@ class DartEngineApi implements EngineApi {
       dbPath: dbPath,
       sshApi: stub.ssh,
       sftpApi: stub.sftp,
+      ftpApi: stub.ftp,
       s3Api: stub.s3,
       webdavApi: stub.webdav,
       transfersApi: stub.transfers,
@@ -190,6 +199,7 @@ class _DartHostsApi implements HostsApi {
       proxy: record.proxy,
       easytierSettings: record.easytierSettings,
       s3Settings: record.s3Settings,
+      ftpSettings: record.ftpSettings,
       webdavSettings: record.webdavSettings,
       favorites: record.favorites,
       terminalScheme: record.terminalScheme,
@@ -226,7 +236,9 @@ class _DartHostsApi implements HostsApi {
     final groupRepo = HostGroupRepository(_dbService.db);
     final existing = groupRepo.getById(id);
     if (existing == null) return;
-    groupRepo.update(HostGroupRow(id: id, name: name, sortOrder: existing.sortOrder));
+    groupRepo.update(
+      HostGroupRow(id: id, name: name, sortOrder: existing.sortOrder),
+    );
   }
 
   @override
@@ -235,7 +247,10 @@ class _DartHostsApi implements HostsApi {
     if (!deleteHosts) {
       // 保留主机：迁到第一个其他分组（与 groups() 同排序），再删分组
       // （外键 CASCADE 不会触发）。无处可迁时调用方应已强制 deleteHosts。
-      final target = groupRepo.list().firstWhere((g) => g.id != id, orElse: () => groupRepo.getById(id)!);
+      final target = groupRepo.list().firstWhere(
+        (g) => g.id != id,
+        orElse: () => groupRepo.getById(id)!,
+      );
       _repo.moveToGroup(id, target.id);
     }
     // deleteHosts = true 时直接删分组，外键 CASCADE 连带删组内主机。
@@ -284,9 +299,7 @@ class _DartCredentialsApi implements CredentialsApi {
       );
     } on ssh2.SSHKeyDecryptError catch (e) {
       throw FormatException(
-        e.message.toLowerCase().contains('encrypted')
-            ? '私钥已加密，需要口令'
-            : '私钥口令错误',
+        e.message.toLowerCase().contains('encrypted') ? '私钥已加密，需要口令' : '私钥口令错误',
       );
     } on ssh2.SSHKeyDecodeError {
       throw const FormatException('不是有效的私钥文件');
@@ -303,7 +316,8 @@ class _DartCredentialsApi implements CredentialsApi {
     // 与桌面端 `key.fingerprint(Sha256)` / `ssh-keygen -lf` 同口径：
     // 公钥 wire 字节的 SHA256，标准 base64 去 padding（不是私钥文本的哈希）。
     final digest = sha256.convert(key.toPublicKey().encode());
-    final fingerprint = 'SHA256:${base64.encode(digest.bytes).replaceAll('=', '')}';
+    final fingerprint =
+        'SHA256:${base64.encode(digest.bytes).replaceAll('=', '')}';
     final id = _generateId();
 
     final row = CredentialRow(

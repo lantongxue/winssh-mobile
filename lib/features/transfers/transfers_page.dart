@@ -341,10 +341,7 @@ Future<({bool confirmed, bool deleteLocalFiles})> _confirmDeleteTransfers(
                     padding: const EdgeInsets.only(left: 30, bottom: 2),
                     child: Text(
                       'transfers.deleteLocalFileWarning'.tr,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: t.destructive,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: t.destructive),
                     ),
                   ),
               ],
@@ -359,20 +356,21 @@ Future<({bool confirmed, bool deleteLocalFiles})> _confirmDeleteTransfers(
         variant: AppButtonVariant.secondary,
         size: AppButtonSize.sm,
         expanded: true,
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(false),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
       ),
       AppButton(
         label: 'common.delete'.tr,
         variant: AppButtonVariant.danger,
         size: AppButtonSize.sm,
         expanded: true,
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(true),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
       ),
     ],
   );
-  return (confirmed: ok == true, deleteLocalFiles: ok == true && deleteFiles.value);
+  return (
+    confirmed: ok == true,
+    deleteLocalFiles: ok == true && deleteFiles.value,
+  );
 }
 
 Future<void> _deleteSingle(
@@ -387,10 +385,9 @@ Future<void> _deleteSingle(
     targets: [p],
   );
   if (!decision.confirmed) return;
-  final res = await c.removeTasks(
-    [p],
-    deleteLocalFiles: decision.deleteLocalFiles,
-  );
+  final res = await c.removeTasks([
+    p,
+  ], deleteLocalFiles: decision.deleteLocalFiles);
   if (res.records == 0) return;
   AppToast.success(
     res.files > 0 ? 'transfers.deletedWithFiles'.tr : 'transfers.deleted'.tr,
@@ -583,10 +580,8 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4, top: 4, bottom: 8),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -631,11 +626,7 @@ class _TransferCard extends StatelessWidget {
         t.warning,
         t.warning.withValues(alpha: 0.14),
       ),
-      TransferState.cancelled => (
-        AppIcons.circleX,
-        t.mutedForeground,
-        t.well,
-      ),
+      TransferState.cancelled => (AppIcons.circleX, t.mutedForeground, t.well),
     };
 
     final eta = p.bytesPerSec > 0
@@ -671,9 +662,7 @@ class _TransferCard extends StatelessWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              onTap: selecting && deletable
-                  ? () => c.toggleSelect(p.id)
-                  : null,
+              onTap: selecting && deletable ? () => c.toggleSelect(p.id) : null,
               onLongPress: !selecting && deletable
                   ? () => c.enterSelect(p.id)
                   : null,
@@ -727,11 +716,15 @@ class _TransferCard extends StatelessWidget {
                                     AppBadge(
                                       label: p.isS3
                                           ? 'S3'
+                                          : p.isFtp
+                                          ? 'FTP'
                                           : p.isWebdav
                                           ? 'WebDAV'
                                           : 'SFTP',
                                       tone: p.isS3
                                           ? AppBadgeTone.warning
+                                          : p.isFtp
+                                          ? AppBadgeTone.teal
                                           : p.isWebdav
                                           ? AppBadgeTone.teal
                                           : AppBadgeTone.muted,
@@ -997,10 +990,7 @@ class _SavedLocationBar extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 '${'transfers.savedTo'.tr}:',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: t.mutedForeground,
-                ),
+                style: TextStyle(fontSize: 11, color: t.mutedForeground),
               ),
               const SizedBox(width: 6),
               Expanded(

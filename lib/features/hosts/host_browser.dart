@@ -1380,6 +1380,13 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   bg: t.tealSoft,
                                   monospace: true,
                                 )
+                              else if (host.isFtp)
+                                _MicroBadge(
+                                  label: host.ftpSettings.security.label,
+                                  fg: t.teal,
+                                  bg: t.tealSoft,
+                                  monospace: true,
+                                )
                               else if (host.isEasyTier)
                                 _MicroBadge(
                                   label:
@@ -1461,7 +1468,8 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   ),
                                 ] else if (host.isWebdav) ...[
                                   Flexible(
-                                    child: host.webdavSettings.root
+                                    child:
+                                        host.webdavSettings.root
                                             .trim()
                                             .isNotEmpty
                                         ? _TagMicroPill(
@@ -1480,6 +1488,19 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                               color: t.faintForeground,
                                             ),
                                           ),
+                                  ),
+                                ] else if (host.isFtp) ...[
+                                  Flexible(
+                                    child: Text(
+                                      host.ftpSettings.security.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontFamily: 'JetBrains Mono',
+                                        fontSize: 10,
+                                        color: t.teal,
+                                      ),
+                                    ),
                                   ),
                                 ] else if (host.tags.isNotEmpty)
                                   Flexible(
@@ -1522,6 +1543,47 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w600,
                                                 color: t.coral,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else if (host.isFtp)
+                                  Material(
+                                    color: t.tealSoft,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(7),
+                                      side: BorderSide(
+                                        color: t.teal.withValues(alpha: 0.28),
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () => shell.openFtp(host.id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6.5,
+                                          vertical: 4,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            AppIcon(
+                                              AppIcons.folder,
+                                              size: 11,
+                                              color: t.teal,
+                                            ),
+                                            const SizedBox(width: 3.5),
+                                            Text(
+                                              host.ftpSettings.security.label,
+                                              style: TextStyle(
+                                                fontFamily: 'JetBrains Mono',
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: t.teal,
                                                 height: 1.0,
                                               ),
                                             ),
@@ -1892,6 +1954,19 @@ class _HostRowState extends State<_HostRow>
                                     },
                                   ),
                                   const SizedBox(width: 6),
+                                ] else if (widget.host.isFtp) ...[
+                                  _SwipeActionPill(
+                                    icon: AppIcons.folder,
+                                    label:
+                                        widget.host.ftpSettings.security.label,
+                                    fg: t.teal,
+                                    bg: t.tealSoft,
+                                    onTap: () {
+                                      _closeSwipe();
+                                      shell.openFtp(widget.host.id);
+                                    },
+                                  ),
+                                  const SizedBox(width: 6),
                                 ] else if (widget.host.isS3) ...[
                                   _SwipeActionPill(
                                     icon: AppIcons.hardDrive,
@@ -2235,6 +2310,16 @@ Widget _hostTileBody(
                           ),
                         ],
                       ] else if (host.isSupported &&
+                          host.isFtp &&
+                          showExtra) ...[
+                        const SizedBox(width: 5.5),
+                        _MicroBadge(
+                          label: host.ftpSettings.security.label,
+                          fg: t.teal,
+                          bg: t.tealSoft,
+                          monospace: true,
+                        ),
+                      ] else if (host.isSupported &&
                           host.isEasyTier &&
                           showExtra) ...[
                         const SizedBox(width: 5.5),
@@ -2287,7 +2372,7 @@ Widget _hostTileBody(
                         ),
                       ),
                     ],
-                  ] else if ((host.isS3 || host.isWebdav) &&
+                  ] else if ((host.isS3 || host.isWebdav || host.isFtp) &&
                       !dense &&
                       lastMs != null) ...[
                     const SizedBox(width: 6),
@@ -2321,7 +2406,7 @@ Widget _hostTileBody(
             ],
           ),
         ),
-        if ((host.isS3 || host.isWebdav) && !dense) ...[
+        if ((host.isS3 || host.isWebdav || host.isFtp) && !dense) ...[
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 2),
@@ -2332,9 +2417,31 @@ Widget _hostTileBody(
             ),
           ),
         ],
-        if (host.connectable && !dense) ...[
+        if ((host.connectable || host.isFtp) && !dense) ...[
           const SizedBox(width: 8),
-          if (interactive)
+          if (interactive && host.isFtp)
+            Tooltip(
+              message: 'ftp.openBrowser'.tr,
+              child: Material(
+                color: t.tealSoft,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(classic ? 10 : 11),
+                  side: BorderSide(color: t.teal.withValues(alpha: 0.28)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => shell.openFtp(host.id),
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Center(
+                      child: AppIcon(AppIcons.folder, size: 15, color: t.teal),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else if (interactive)
             Tooltip(
               message: 'hosts.sftpShortcut'.tr,
               child: Material(

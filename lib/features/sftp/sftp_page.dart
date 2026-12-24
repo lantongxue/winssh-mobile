@@ -33,7 +33,10 @@ export 'sftp_controller.dart';
 /// 性能优化：拆分 Obx 作用域，多选勾选仅重绘单行 + 顶栏计数 + 底部栏，
 /// 消除整目录重复排序与全页重建；中间行免除 ClipRRect。
 class SftpPage extends StatelessWidget {
-  const SftpPage({super.key});
+  const SftpPage({super.key, this.controllerTag});
+
+  /// FTP 路由使用独立 tag，避免与导航栈中仍挂载的无 tag SFTP 控制器冲突。
+  final String? controllerTag;
 
   static const _codeExts = {
     'env',
@@ -81,7 +84,9 @@ class SftpPage extends StatelessWidget {
     }
     final name = entry.name.toLowerCase();
     final dot = name.lastIndexOf('.');
-    final ext = dot >= 0 && dot < name.length - 1 ? name.substring(dot + 1) : '';
+    final ext = dot >= 0 && dot < name.length - 1
+        ? name.substring(dot + 1)
+        : '';
     if (name.startsWith('.env') || _codeExts.contains(ext)) {
       return (AppIcons.fileText, t.teal, t.tealSoft);
     }
@@ -103,21 +108,21 @@ class SftpPage extends StatelessWidget {
       ),
       AppMenuEntry(
         id: 'upload',
-        label: 'sftp.upload'.tr,
+        label: c.protocolText('sftp.upload'),
         icon: AppIcons.upload,
         iconColor: t.primary,
         onTap: c.upload,
       ),
       AppMenuEntry(
         id: 'mkdir',
-        label: 'sftp.newDir'.tr,
+        label: c.protocolText('sftp.newDir'),
         icon: AppIcons.folderPlus,
         iconColor: t.coral,
         onTap: c.mkdir,
       ),
       AppMenuEntry(
         id: 'sortName',
-        label: 'sftp.sortName'.tr,
+        label: c.protocolText('sftp.sortName'),
         icon: AppIcons.arrowUpDown,
         checked: c.sort.value == SftpSort.name,
         separatorBefore: true,
@@ -125,21 +130,21 @@ class SftpPage extends StatelessWidget {
       ),
       AppMenuEntry(
         id: 'sortSize',
-        label: 'sftp.sortSize'.tr,
+        label: c.protocolText('sftp.sortSize'),
         icon: AppIcons.arrowUpDown,
         checked: c.sort.value == SftpSort.size,
         onTap: () => c.sort.value = SftpSort.size,
       ),
       AppMenuEntry(
         id: 'sortTime',
-        label: 'sftp.sortTime'.tr,
+        label: c.protocolText('sftp.sortTime'),
         icon: AppIcons.arrowUpDown,
         checked: c.sort.value == SftpSort.time,
         onTap: () => c.sort.value = SftpSort.time,
       ),
       AppMenuEntry(
         id: 'hidden',
-        label: 'sftp.showHidden'.tr,
+        label: c.protocolText('sftp.showHidden'),
         icon: AppIcons.eye,
         checked: c.showHidden.value,
         separatorBefore: true,
@@ -147,7 +152,7 @@ class SftpPage extends StatelessWidget {
       ),
       AppMenuEntry(
         id: 'select',
-        label: 'sftp.select'.tr,
+        label: c.protocolText('sftp.select'),
         icon: AppIcons.circleCheck,
         iconColor: t.teal,
         separatorBefore: true,
@@ -162,28 +167,28 @@ class SftpPage extends StatelessWidget {
       if (e.kind == RemoteEntryKind.file)
         AppMenuEntry(
           id: 'download',
-          label: 'sftp.download'.tr,
+          label: c.protocolText('sftp.download'),
           icon: AppIcons.download,
           iconColor: t.primary,
           onTap: () => c.download(e),
         ),
       AppMenuEntry(
         id: 'rename',
-        label: 'sftp.rename'.tr,
+        label: c.protocolText('sftp.rename'),
         icon: AppIcons.pencil,
         iconColor: t.sky,
         onTap: () => c.rename(e),
       ),
       AppMenuEntry(
         id: 'details',
-        label: 'sftp.details'.tr,
+        label: c.protocolText('sftp.details'),
         icon: AppIcons.info,
         iconColor: t.mutedForeground,
         onTap: () => _showDetails(context, c, e),
       ),
       AppMenuEntry(
         id: 'copyPath',
-        label: 'sftp.copyPath'.tr,
+        label: c.protocolText('sftp.copyPath'),
         icon: AppIcons.copy,
         iconColor: t.mutedForeground,
         onTap: () => c.copyPath(e),
@@ -205,30 +210,34 @@ class SftpPage extends StatelessWidget {
     final (icon, color, bg) = visualTypeOf(e, t);
     final rows = <Widget>[
       _DetailRow(
-        label: 'sftp.fullPath'.tr,
+        label: c.protocolText('sftp.fullPath'),
         value: c.join(e.name),
         copyable: true,
       ),
-      if (!isDir) _DetailRow(label: 'sftp.size'.tr, value: Fmt.bytes(e.size)),
+      if (!isDir)
+        _DetailRow(
+          label: c.protocolText('sftp.size'),
+          value: Fmt.bytes(e.size),
+        ),
       _DetailRow(
-        label: 'sftp.mode'.tr,
+        label: c.protocolText('sftp.mode'),
         value:
             '${Fmt.mode(e.mode, isDir: isDir, isLink: e.kind == RemoteEntryKind.link)} · ${Fmt.modeOctal(e.mode)}',
         monospace: true,
       ),
       _DetailRow(
-        label: 'sftp.owner'.tr,
+        label: c.protocolText('sftp.owner'),
         value: '${e.uid} : ${e.gid}',
         monospace: true,
       ),
       _DetailRow(
-        label: 'sftp.modified'.tr,
+        label: c.protocolText('sftp.modified'),
         value: Fmt.dateTime(DateTime.fromMillisecondsSinceEpoch(e.mtimeMs)),
         monospace: true,
       ),
       if (e.linkTarget != null)
         _DetailRow(
-          label: 'sftp.linkTarget'.tr,
+          label: c.protocolText('sftp.linkTarget'),
           value: e.linkTarget!,
           monospace: true,
         ),
@@ -286,7 +295,7 @@ class SftpPage extends StatelessWidget {
                   Expanded(
                     flex: 14,
                     child: AppButton(
-                      label: 'sftp.download'.tr,
+                      label: c.protocolText('sftp.download'),
                       icon: AppIcons.download,
                       size: AppButtonSize.sm,
                       expanded: true,
@@ -301,7 +310,7 @@ class SftpPage extends StatelessWidget {
                 Expanded(
                   flex: 10,
                   child: AppButton(
-                    label: 'sftp.rename'.tr,
+                    label: c.protocolText('sftp.rename'),
                     variant: AppButtonVariant.secondary,
                     size: AppButtonSize.sm,
                     expanded: true,
@@ -342,8 +351,8 @@ class SftpPage extends StatelessWidget {
                 icon: AppIcons.upload,
                 color: t.primary,
               ),
-              title: 'sftp.upload'.tr,
-              subtitle: 'sftp.uploadHint'.tr,
+              title: c.protocolText('sftp.upload'),
+              subtitle: c.protocolText('sftp.uploadHint'),
               onTap: () {
                 Navigator.of(sheetCtx).pop();
                 c.upload();
@@ -354,7 +363,7 @@ class SftpPage extends StatelessWidget {
                 icon: AppIcons.folderPlus,
                 color: t.coral,
               ),
-              title: 'sftp.newDir'.tr,
+              title: c.protocolText('sftp.newDir'),
               onTap: () {
                 Navigator.of(sheetCtx).pop();
                 c.mkdir();
@@ -374,15 +383,17 @@ class SftpPage extends StatelessWidget {
     };
   }
 
-  String _sortLabel(SftpSort sort) => switch (sort) {
-    SftpSort.name => 'sftp.sortName'.tr,
-    SftpSort.size => 'sftp.sortSize'.tr,
-    SftpSort.time => 'sftp.sortTime'.tr,
+  String _sortLabel(SftpSort sort, SftpController c) => switch (sort) {
+    SftpSort.name => c.protocolText('sftp.sortName'),
+    SftpSort.size => c.protocolText('sftp.sortSize'),
+    SftpSort.time => c.protocolText('sftp.sortTime'),
   };
 
   @override
   Widget build(BuildContext context) {
-    final c = Get.find<SftpController>();
+    final c = controllerTag == null
+        ? Get.find<SftpController>()
+        : Get.find<SftpController>(tag: controllerTag);
     final shell = Get.find<ShellController>();
     final transfers = Get.find<TransfersController>();
     final t = context.tokens;
@@ -403,9 +414,11 @@ class SftpPage extends StatelessWidget {
         },
         child: AppPage(
           title: selecting
-              ? 'sftp.selectedCount'.trParams({'count': '$selCount'})
+              ? c.protocolTextParams('sftp.selectedCount', {
+                  'count': '$selCount',
+                })
               : c.entry.host.displayName,
-          subtitle: selecting ? null : 'sftp.channelReused'.tr,
+          subtitle: selecting ? null : c.protocolText('sftp.channelReused'),
           subtitleLeading: selecting
               ? null
               : AppStatusDot(color: t.teal, size: 6, glow: true),
@@ -448,7 +461,7 @@ class SftpPage extends StatelessWidget {
                         minimumSize: const Size(0, 34),
                       ),
                       child: Text(
-                        'sftp.selectAll'.tr,
+                        c.protocolText('sftp.selectAll'),
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
@@ -525,7 +538,10 @@ class SftpPage extends StatelessWidget {
                 ],
           floatingActionButton: selecting
               ? null
-              : _SftpFab(onPressed: () => _showAddSheet(context, c)),
+              : _SftpFab(
+                  label: c.protocolText('sftp.fabLabel'),
+                  onPressed: () => _showAddSheet(context, c),
+                ),
           body: Stack(
             children: [
               Column(
@@ -539,7 +555,7 @@ class SftpPage extends StatelessWidget {
                       controller: c,
                       selecting: selecting,
                       onCycleSort: () => _cycleSort(c),
-                      sortLabel: _sortLabel,
+                      sortLabel: (sort) => _sortLabel(sort, c),
                       onEntryMenu: (ctx, e) => _showEntryMenu(ctx, c, e),
                       onDetails: (e) => _showDetails(context, c, e),
                     ),
@@ -590,7 +606,7 @@ class _SftpBreadcrumbBar extends StatelessWidget {
                 icon: AppIcons.arrowUp,
                 size: 32,
                 iconSize: 15,
-                tooltip: 'sftp.parentDirectory'.tr,
+                tooltip: controller.protocolText('sftp.parentDirectory'),
                 onPressed: isRoot ? null : controller.goUp,
               ),
               Expanded(
@@ -644,9 +660,9 @@ class _SftpDirectoryBody extends StatelessWidget {
       if (error != null) {
         return AppEmpty(
           icon: AppIcons.circleAlert,
-          title: SftpController.errorText(error),
+          title: c.errorText(error),
           actionLabel: 'common.retry'.tr,
-          onAction: c.load,
+          onAction: c.retry,
         );
       }
       final visibleList = c.visible;
@@ -654,7 +670,7 @@ class _SftpDirectoryBody extends StatelessWidget {
       if (visibleList.isEmpty && !showParentRow) {
         return AppEmpty(
           icon: AppIcons.folder,
-          title: 'sftp.emptyDir'.tr,
+          title: c.protocolText('sftp.emptyDir'),
         );
       }
       final totalRows = visibleList.length + (showParentRow ? 1 : 0);
@@ -673,7 +689,7 @@ class _SftpDirectoryBody extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '${'sftp.itemsCount'.trParams({'n': '${visibleList.length}'})}${c.showHidden.value ? ' · ${'sftp.withHidden'.tr}' : ''}',
+                      '${c.protocolTextParams('sftp.itemsCount', {'n': '${visibleList.length}'})}${c.showHidden.value ? ' · ${c.protocolText('sftp.withHidden')}' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -691,7 +707,7 @@ class _SftpDirectoryBody extends StatelessWidget {
                   const SizedBox(width: 6),
                   _MiniToolPill(
                     icon: AppIcons.circleCheck,
-                    label: 'sftp.select'.tr,
+                    label: c.protocolText('sftp.select'),
                     onTap: c.enterSelect,
                   ),
                 ],
@@ -728,7 +744,10 @@ class _SftpDirectoryBody extends StatelessWidget {
 
                   final Widget rowWidget;
                   if (showParentRow && i == 0) {
-                    rowWidget = _ParentDirRow(onTap: c.goUp);
+                    rowWidget = _ParentDirRow(
+                      onTap: c.goUp,
+                      label: c.protocolText('sftp.parentDirectory'),
+                    );
                   } else {
                     final e = visibleList[showParentRow ? i - 1 : i];
                     rowWidget = _EntryRow(
@@ -766,10 +785,7 @@ class _SftpDirectoryBody extends StatelessWidget {
                         ),
                       ),
                       child: hasCorners
-                          ? ClipRRect(
-                              borderRadius: borderRadius!,
-                              child: inner,
-                            )
+                          ? ClipRRect(borderRadius: borderRadius!, child: inner)
                           : inner,
                     ),
                   );
@@ -785,9 +801,10 @@ class _SftpDirectoryBody extends StatelessWidget {
 
 /// V2 内联 `..` 返回上级目录行，单手拇指无需够顶部面包屑即可回退。
 class _ParentDirRow extends StatelessWidget {
-  const _ParentDirRow({required this.onTap});
+  const _ParentDirRow({required this.onTap, required this.label});
 
   final VoidCallback onTap;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -830,7 +847,7 @@ class _ParentDirRow extends StatelessWidget {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'sftp.parentDirectory'.tr,
+                        label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1084,8 +1101,9 @@ class _EntryRow extends StatelessWidget {
 
 /// V2 SFTP 悬浮新建/上传胶囊（Classic 实色主按钮 / Glass 折射 prominent 液态玻璃胶囊）。
 class _SftpFab extends StatelessWidget {
-  const _SftpFab({required this.onPressed});
+  const _SftpFab({required this.label, required this.onPressed});
 
+  final String label;
   final VoidCallback onPressed;
 
   @override
@@ -1104,7 +1122,7 @@ class _SftpFab extends StatelessWidget {
               AppIcon(AppIcons.plus, size: 18, color: mc.onPrimary),
               const SizedBox(width: 7),
               MiuixText(
-                'sftp.fabLabel'.tr,
+                label,
                 style: MiuixTheme.of(context).textStyles.body2,
                 fontWeight: FontWeight.w600,
                 color: mc.onPrimary,
@@ -1130,7 +1148,7 @@ class _SftpFab extends StatelessWidget {
           onPressed: onPressed,
           icon: AppIcon(AppIcons.plus, size: 18, color: t.primaryForeground),
           label: Text(
-            'sftp.fabLabel'.tr,
+            label,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
@@ -1139,7 +1157,7 @@ class _SftpFab extends StatelessWidget {
     return RepaintBoundary(
       child: GlassButton.custom(
         onTap: onPressed,
-        label: 'sftp.fabLabel'.tr,
+        label: label,
         style: GlassButtonStyle.prominent,
         tintColor: t.primary,
         useOwnLayer: true,
@@ -1154,7 +1172,7 @@ class _SftpFab extends StatelessWidget {
               const AppIcon(AppIcons.plus, size: 18, color: Colors.white),
               const SizedBox(width: 7),
               Text(
-                'sftp.fabLabel'.tr,
+                label,
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
@@ -1183,14 +1201,17 @@ class _BatchBar extends StatelessWidget {
       final fileCount = c.selectedFileCount;
       final totalBytes = c.entries
           .where(
-            (e) => c.selected.contains(e.name) && e.kind == RemoteEntryKind.file,
+            (e) =>
+                c.selected.contains(e.name) && e.kind == RemoteEntryKind.file,
           )
           .fold<int>(0, (acc, e) => acc + e.size);
       final row = Row(
         children: [
           Expanded(
             child: Text(
-              'sftp.totalSize'.trParams({'size': Fmt.bytes(totalBytes)}),
+              c.protocolTextParams('sftp.totalSize', {
+                'size': Fmt.bytes(totalBytes),
+              }),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1201,7 +1222,7 @@ class _BatchBar extends StatelessWidget {
             ),
           ),
           AppButton(
-            label: 'sftp.download'.tr,
+            label: c.protocolText('sftp.download'),
             icon: AppIcons.download,
             size: AppButtonSize.sm,
             onPressed: fileCount == 0 ? null : c.batchDownload,

@@ -29,6 +29,7 @@ List<GetPage> hostTabPages() => [
   GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
   _sftpPage(),
+  _ftpPage(),
   _transfersPage(),
   GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
   GetPage(name: Routes.backup, page: () => const BackupPage()),
@@ -43,6 +44,7 @@ List<GetPage> sessionTabPages() => [
   _hostEditPage(),
   _sessionPage(),
   _sftpPage(),
+  _ftpPage(),
   _transfersPage(),
   GetPage(name: Routes.downloads, page: () => const DownloadsPage()),
 ];
@@ -67,6 +69,7 @@ List<GetPage> contentPages() => [
   GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
   _sftpPage(),
+  _ftpPage(),
   _hostEditPage(),
   _transfersPage(),
   GetPage(name: Routes.sessions, page: () => const SessionsPage()),
@@ -106,3 +109,19 @@ GetPage _sftpPage() => GetPage(
 
 GetPage _transfersPage() =>
     GetPage(name: Routes.transfers, page: () => const TransfersPage());
+
+GetPage _ftpPage() => GetPage(
+  name: Routes.ftp,
+  page: () => SftpPage(controllerTag: _ftpControllerTag()),
+  binding: BindingsBuilder(() {
+    Get.lazyPut(() => SftpController(), tag: _ftpControllerTag());
+  }),
+);
+
+String _ftpControllerTag() {
+  final args = Get.arguments;
+  final sessionId = args is Map ? args['sessionId'] : null;
+  return sessionId is String && sessionId.isNotEmpty
+      ? 'ftp:$sessionId'
+      : 'ftp:route';
+}

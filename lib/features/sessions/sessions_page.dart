@@ -238,6 +238,7 @@ class _ActiveSessionCard extends StatelessWidget {
       final state = e.state.value;
       final isReady = state == SessionState.ready;
       final isS3 = e.isS3;
+      final isFtp = e.isFtp;
       final isWebdav = e.isWebdav;
       final isStorage = e.isStatelessStorage;
       final _ = e.hostRevision.value;
@@ -247,14 +248,21 @@ class _ActiveSessionCard extends StatelessWidget {
       final s3Count = e.s3Entries.length;
       final webdavPath = e.webdavPath.value;
       final webdavCount = e.webdavEntries.length;
+      final ftpPath = e.ftpPath.value;
+      final ftpCount = e.ftpEntries.length;
+      final itemCount = isS3
+          ? s3Count
+          : isFtp
+          ? ftpCount
+          : webdavCount;
       final webdavAuth =
           e.webdavDetectedAuth.value ?? e.host.webdavSettings.auth;
       final isS3RootList =
-          isS3 &&
-          e.host.s3Settings.bucket.trim().isEmpty &&
-          s3Path == '/';
+          isS3 && e.host.s3Settings.bucket.trim().isEmpty && s3Path == '/';
       final subtitle = isS3
           ? '${'s3.preset.${e.host.s3Settings.preset}'.tr} · ${displayS3Endpoint(e.host.hostname)}'
+          : isFtp
+          ? '${e.host.ftpSettings.security.label} · ${e.host.endpoint}'
           : isWebdav
           ? displayWebdavEndpoint(e.host.hostname)
           : '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}';
@@ -320,6 +328,14 @@ class _ActiveSessionCard extends StatelessWidget {
                                       const AppBadge(
                                         label: 'S3',
                                         tone: AppBadgeTone.warning,
+                                        monospace: true,
+                                      ),
+                                    ] else if (isFtp) ...[
+                                      const SizedBox(width: 6),
+                                      AppBadge(
+                                        label:
+                                            e.host.ftpSettings.security.label,
+                                        tone: AppBadgeTone.teal,
                                         monospace: true,
                                       ),
                                     ] else if (isWebdav) ...[
@@ -420,7 +436,7 @@ class _ActiveSessionCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isS3 || isWebdav)
+                    if (isS3 || isWebdav || isFtp)
                       Container(
                         margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
                         padding: const EdgeInsets.symmetric(
@@ -439,6 +455,8 @@ class _ActiveSessionCard extends StatelessWidget {
                                   ? (isS3RootList
                                         ? AppIcons.hardDrive
                                         : AppIcons.folderOpen)
+                                  : isFtp
+                                  ? AppIcons.folderOpen
                                   : (webdavPath == '/'
                                         ? AppIcons.cloud
                                         : AppIcons.folderOpen),
@@ -452,6 +470,8 @@ class _ActiveSessionCard extends StatelessWidget {
                                     ? (isS3RootList
                                           ? 's3.allBuckets'.tr
                                           : e.s3DisplayPath)
+                                    : isFtp
+                                    ? ftpPath
                                     : webdavPath,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -462,12 +482,10 @@ class _ActiveSessionCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if ((isS3 ? s3Count : webdavCount) > 0) ...[
+                            if (itemCount > 0) ...[
                               const SizedBox(width: 8),
                               Text(
-                                'sftp.itemsCount'.trParams({
-                                  'n': '${isS3 ? s3Count : webdavCount}',
-                                }),
+                                'sftp.itemsCount'.trParams({'n': '$itemCount'}),
                                 style: TextStyle(
                                   fontFamily: 'JetBrains Mono',
                                   fontSize: 10.5,

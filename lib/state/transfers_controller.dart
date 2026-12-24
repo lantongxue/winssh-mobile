@@ -104,6 +104,7 @@ class TransfersController extends GetxController {
   String? sessionHostId(String sessionId) {
     if (sessionId.startsWith('s3:')) return sessionId.substring(3);
     if (sessionId.startsWith('webdav:')) return sessionId.substring(7);
+    if (sessionId.startsWith('ftp:')) return sessionId.substring(4);
     return Get.find<SessionsController>().hostIdOfSession(sessionId);
   }
 

@@ -1,7 +1,7 @@
 /// 引擎边界契约（design-v1.md §3.5，纯 Dart）。
 ///
-/// 唯一引擎入口：Dart 引擎（dartssh2 + sqlite3 + pointycastle）提供真实的
-/// SSH / SFTP / 传输 / 数据持久化 / 备份能力。列名/枚举口径与桌面端
+/// 唯一引擎入口：Dart 引擎（dartssh2 + ftpconnect + sqlite3 + pointycastle）
+/// 提供真实的 SSH / SFTP / FTP / 传输 / 数据持久化 / 备份能力。列名/枚举口径与桌面端
 /// winssh-db 逐字一致（§6.2）。
 library;
 
@@ -44,6 +44,7 @@ class HostRow {
     this.proxy = const HostProxy(),
     this.easytierSettings = const EasyTierSettings(),
     this.s3Settings = const S3Settings(),
+    this.ftpSettings = const FtpSettings(),
     this.webdavSettings = const WebdavSettings(),
     this.passthrough = const {},
   });
@@ -57,7 +58,7 @@ class HostRow {
   final String platform;
 
   /// ssh/sftp/ftp/s3/webdav/vnc/rdp/telnet/serial/easytier；
-  /// 仅 ssh/sftp 可打开连接，其余只读兼容（§2.3）。
+  /// ssh/sftp 打开终端或 SFTP，ftp 打开文件浏览器，其余只读兼容（§2.3）。
   final String kind;
 
   /// password/key/agent（桌面端口径，小写匹配）。
@@ -84,6 +85,9 @@ class HostRow {
   /// S3 对象存储配置（hosts.s3_settings，kind == 's3' 时生效）。
   final S3Settings s3Settings;
 
+  /// FTP/FTPS 连接配置（hosts.ftp_settings，kind == 'ftp' 时生效）。
+  final FtpSettings ftpSettings;
+
   /// WebDAV 连接配置（hosts.webdav_settings，kind == 'webdav' 时生效）。
   final WebdavSettings webdavSettings;
 
@@ -96,10 +100,13 @@ class HostRow {
 
   bool get isS3 => kind == 's3';
 
+  bool get isFtp => kind == 'ftp';
+
   bool get isWebdav => kind == 'webdav';
 
-  /// 当前移动端支持打开/交互的类型（SSH / SFTP / S3 / WebDAV / EasyTier）。
-  bool get isSupported => connectable || isEasyTier || isS3 || isWebdav;
+  /// 当前移动端支持打开/交互的类型（SSH / SFTP / FTP / S3 / WebDAV / EasyTier）。
+  bool get isSupported =>
+      connectable || isEasyTier || isS3 || isFtp || isWebdav;
 
   String get displayName => name.isEmpty ? hostname : name;
 
@@ -126,6 +133,7 @@ class HostRow {
     HostProxy? proxy,
     EasyTierSettings? easytierSettings,
     S3Settings? s3Settings,
+    FtpSettings? ftpSettings,
     WebdavSettings? webdavSettings,
     Map<String, String>? passthrough,
   }) {
@@ -150,6 +158,7 @@ class HostRow {
       proxy: proxy ?? this.proxy,
       easytierSettings: easytierSettings ?? this.easytierSettings,
       s3Settings: s3Settings ?? this.s3Settings,
+      ftpSettings: ftpSettings ?? this.ftpSettings,
       webdavSettings: webdavSettings ?? this.webdavSettings,
       passthrough: passthrough ?? this.passthrough,
     );
@@ -177,6 +186,7 @@ class HostRow {
       proxy: proxy,
       easytierSettings: easytierSettings,
       s3Settings: s3Settings,
+      ftpSettings: ftpSettings,
       webdavSettings: webdavSettings,
       favorites: decodeFavorites(favorites),
       terminalScheme: terminalScheme,
@@ -206,6 +216,7 @@ class HostRow {
       proxy: r.proxy,
       easytierSettings: r.easytierSettings,
       s3Settings: r.s3Settings,
+      ftpSettings: r.ftpSettings,
       webdavSettings: r.webdavSettings,
       passthrough: r.passthrough,
     );
@@ -464,6 +475,59 @@ abstract interface class SftpApi {
   Future<SftpChannelApi> open(String sessionId);
 }
 
+/// FTP/FTPS 浏览通道。FTP 没有 SFTP 的 POSIX 属性，因此共用目录条目
+/// 抽象，权限/uid/gid 对 FTP 通道统一为 0。
+abstract interface class FtpChannelApi implements SftpChannelApi {
+  Future<void> download(
+    String remotePath,
+    String localPath, {
+    void Function(int done, int total)? onProgress,
+  });
+
+  Future<void> upload(
+    String localPath,
+    String remotePath, {
+    void Function(int done, int total)? onProgress,
+  });
+
+  @override
+  void close();
+}
+
+class FtpTestResult {
+  const FtpTestResult({
+    required this.latencyMs,
+    required this.itemCount,
+    required this.currentDirectory,
+  });
+
+  final int latencyMs;
+  final int itemCount;
+  final String currentDirectory;
+}
+
+/// FTP/FTPS 引擎。浏览会话按 sessionId 复用控制连接，传输任务会另开
+/// 独立连接，避免 FTP 控制通道上的 LIST 与数据连接互相阻塞。
+abstract interface class FtpApi {
+  Future<FtpChannelApi> open(String sessionId, HostRow host);
+  Future<FtpChannelApi> openTransfer(HostRow host);
+  Future<FtpTestResult> testConnection(HostRow host);
+  HostRow? hostForSession(String sessionId);
+  void close(String sessionId);
+}
+
+/// FTP 引擎能力单独通过可选接口暴露，避免给已有的测试/插件引擎实现
+/// 增加必填成员。
+abstract interface class FtpEngineApi {
+  FtpApi get ftp;
+}
+
+extension EngineFtpExtension on EngineApi {
+  FtpApi get ftp => this is FtpEngineApi
+      ? (this as FtpEngineApi).ftp
+      : (throw const EngineUnavailableException('FTP 引擎未接入'));
+}
+
 /// SFTP 错误（code = ENOENT / EACCES / EEXIST / ENOTDIR / EISDIR / ENOTEMPTY）。
 class SftpError implements Exception {
   const SftpError(this.code);
@@ -478,7 +542,7 @@ class SftpError implements Exception {
 
 enum TransferDirection { up, down }
 
-enum TransferProtocol { sftp, s3, webdav }
+enum TransferProtocol { sftp, ftp, s3, webdav }
 
 enum TransferState { queued, running, done, failed, cancelled }
 
@@ -520,6 +584,8 @@ class TransferProgress {
   final DateTime? createdAt;
 
   bool get isS3 => protocol == TransferProtocol.s3;
+
+  bool get isFtp => protocol == TransferProtocol.ftp;
 
   bool get isWebdav => protocol == TransferProtocol.webdav;
 
@@ -619,6 +685,47 @@ abstract interface class TransfersApi {
 
   /// 删除单条已结束记录（不删文件，§5.6）。App 侧扩展。
   void remove(String transferId);
+}
+
+extension TransfersFtpExtension on TransfersApi {
+  /// FTP/FTPS 流式下载到本地路径并进入统一传输队列。
+  Future<String> ftpDownload(
+    HostRow host,
+    String remotePath,
+    String localPath, {
+    int totalSize = 0,
+  }) => this is FtpTransfersApi
+      ? (this as FtpTransfersApi).ftpDownload(
+          host,
+          remotePath,
+          localPath,
+          totalSize: totalSize,
+        )
+      : throw const EngineUnavailableException('FTP 传输引擎未接入');
+
+  Future<String> ftpUpload(
+    HostRow host,
+    String remotePath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) => this is FtpTransfersApi
+      ? (this as FtpTransfersApi).ftpUpload(host, remotePath, totalSize, data)
+      : throw const EngineUnavailableException('FTP 传输引擎未接入');
+}
+
+abstract interface class FtpTransfersApi {
+  Future<String> ftpDownload(
+    HostRow host,
+    String remotePath,
+    String localPath, {
+    int totalSize = 0,
+  });
+  Future<String> ftpUpload(
+    HostRow host,
+    String remotePath,
+    int totalSize,
+    Stream<Uint8List> data,
+  );
 }
 
 // ── 备份（.wspbak，与桌面端同格式，§6.5）──────────────────────

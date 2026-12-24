@@ -23,9 +23,10 @@ import '../ssh/dart_ssh_api.dart';
 import '../ssh/dart_ssh_session.dart';
 import '../webdav/dart_webdav_api.dart';
 
-class DartTransfersApi implements TransfersApi {
+class DartTransfersApi implements TransfersApi, FtpTransfersApi {
   DartTransfersApi(
     this._ssh, {
+    this._ftp,
     Future<Directory> Function()? stagingDir,
   }) : _stagingDirProvider = stagingDir;
 
@@ -38,6 +39,7 @@ class DartTransfersApi implements TransfersApi {
   static const Duration _s3AbortTimeout = Duration(seconds: 30);
 
   final DartSshApi _ssh;
+  final FtpApi? _ftp;
   final Future<Directory> Function()? _stagingDirProvider;
 
   final Map<String, _Task> _tasks = {};
@@ -51,8 +53,7 @@ class DartTransfersApi implements TransfersApi {
 
   // ── 上传暂存（§8.2）────────────────────────────────────────
 
-  Future<Directory> _stagingDir() =>
-      _stagingDirFuture ??= _createStagingDir();
+  Future<Directory> _stagingDir() => _stagingDirFuture ??= _createStagingDir();
 
   Future<Directory> _createStagingDir() async {
     if (_stagingDirProvider != null) return _stagingDirProvider();
@@ -73,6 +74,7 @@ class DartTransfersApi implements TransfersApi {
       sessionId: sessionId,
       remotePath: remotePath,
       totalSize: totalSize,
+      ftpHost: _ftp?.hostForSession(sessionId),
     );
     return id;
   }
@@ -101,21 +103,28 @@ class DartTransfersApi implements TransfersApi {
       await File(stage.path!).writeAsBytes(const []);
     }
     final id = 't${++_seq}';
-    final task = _Task(
-      TransferProgress(
-        id: id,
-        direction: TransferDirection.up,
-        sessionId: stage.sessionId,
-        remotePath: stage.remotePath,
-        localPath: '',
-        done: 0,
-        total: stage.totalSize,
-        bytesPerSec: 0,
-        state: TransferState.queued,
-        hostLabel: _ssh.hostLabel(stage.sessionId),
-        createdAt: DateTime.now(),
-      ),
-    )..stagingPath = stage.path;
+    final task =
+        _Task(
+            TransferProgress(
+              id: id,
+              direction: TransferDirection.up,
+              protocol: stage.ftpHost == null
+                  ? TransferProtocol.sftp
+                  : TransferProtocol.ftp,
+              sessionId: stage.sessionId,
+              remotePath: stage.remotePath,
+              localPath: '',
+              done: 0,
+              total: stage.totalSize,
+              bytesPerSec: 0,
+              state: TransferState.queued,
+              hostLabel:
+                  stage.ftpHost?.displayName ?? _ssh.hostLabel(stage.sessionId),
+              createdAt: DateTime.now(),
+            ),
+          )
+          ..stagingPath = stage.path
+          ..ftpHost = stage.ftpHost;
     _tasks[id] = task;
     _publish(task);
     _pump();
@@ -155,6 +164,9 @@ class DartTransfersApi implements TransfersApi {
       TransferProgress(
         id: id,
         direction: TransferDirection.down,
+        protocol: _ftp?.hostForSession(sessionId) == null
+            ? TransferProtocol.sftp
+            : TransferProtocol.ftp,
         sessionId: sessionId,
         remotePath: remotePath,
         localPath: localPath,
@@ -162,10 +174,13 @@ class DartTransfersApi implements TransfersApi {
         total: 0,
         bytesPerSec: 0,
         state: TransferState.queued,
-        hostLabel: _ssh.hostLabel(sessionId),
+        hostLabel:
+            _ftp?.hostForSession(sessionId)?.displayName ??
+            _ssh.hostLabel(sessionId),
         createdAt: DateTime.now(),
       ),
     );
+    task.ftpHost = _ftp?.hostForSession(sessionId);
     _tasks[id] = task;
     _publish(task);
     _pump();
@@ -236,24 +251,25 @@ class DartTransfersApi implements TransfersApi {
 
     final finalSize = actualSize > 0 ? actualSize : totalSize;
     final id = 't${++_seq}';
-    final task = _Task(
-      TransferProgress(
-        id: id,
-        direction: TransferDirection.up,
-        protocol: TransferProtocol.s3,
-        sessionId: 's3:${host.id}',
-        remotePath: panelPath,
-        localPath: '',
-        done: 0,
-        total: finalSize,
-        bytesPerSec: 0,
-        state: TransferState.queued,
-        hostLabel: '${host.displayName} · ${loc.bucket}',
-        createdAt: DateTime.now(),
-      ),
-    )
-      ..stagingPath = stagingPath
-      ..s3Host = host;
+    final task =
+        _Task(
+            TransferProgress(
+              id: id,
+              direction: TransferDirection.up,
+              protocol: TransferProtocol.s3,
+              sessionId: 's3:${host.id}',
+              remotePath: panelPath,
+              localPath: '',
+              done: 0,
+              total: finalSize,
+              bytesPerSec: 0,
+              state: TransferState.queued,
+              hostLabel: '${host.displayName} · ${loc.bucket}',
+              createdAt: DateTime.now(),
+            ),
+          )
+          ..stagingPath = stagingPath
+          ..s3Host = host;
     _tasks[id] = task;
     _publish(task);
     _pump();
@@ -332,24 +348,112 @@ class DartTransfersApi implements TransfersApi {
 
     final finalSize = actualSize > 0 ? actualSize : totalSize;
     final id = 't${++_seq}';
+    final task =
+        _Task(
+            TransferProgress(
+              id: id,
+              direction: TransferDirection.up,
+              protocol: TransferProtocol.webdav,
+              sessionId: 'webdav:${host.id}',
+              remotePath: norm,
+              localPath: '',
+              done: 0,
+              total: finalSize,
+              bytesPerSec: 0,
+              state: TransferState.queued,
+              hostLabel: host.displayName,
+              createdAt: DateTime.now(),
+            ),
+          )
+          ..stagingPath = stagingPath
+          ..webdavHost = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> ftpDownload(
+    HostRow host,
+    String remotePath,
+    String localPath, {
+    int totalSize = 0,
+  }) async {
+    final id = 't${++_seq}';
     final task = _Task(
       TransferProgress(
         id: id,
-        direction: TransferDirection.up,
-        protocol: TransferProtocol.webdav,
-        sessionId: 'webdav:${host.id}',
-        remotePath: norm,
-        localPath: '',
+        direction: TransferDirection.down,
+        protocol: TransferProtocol.ftp,
+        sessionId: 'ftp:${host.id}',
+        remotePath: remotePath,
+        localPath: localPath,
         done: 0,
-        total: finalSize,
+        total: totalSize,
         bytesPerSec: 0,
         state: TransferState.queued,
         hostLabel: host.displayName,
         createdAt: DateTime.now(),
       ),
-    )
-      ..stagingPath = stagingPath
-      ..webdavHost = host;
+    )..ftpHost = host;
+    _tasks[id] = task;
+    _publish(task);
+    _pump();
+    return id;
+  }
+
+  @override
+  Future<String> ftpUpload(
+    HostRow host,
+    String remotePath,
+    int totalSize,
+    Stream<Uint8List> data,
+  ) async {
+    final dir = await _stagingDir();
+    final stagingPath = '${dir.path}/ftp_${++_seq}.part';
+    final raf = await File(stagingPath).open(mode: FileMode.write);
+    var actualSize = 0;
+    try {
+      await for (final chunk in data) {
+        if (chunk.isEmpty) continue;
+        await raf.writeFrom(chunk);
+        actualSize += chunk.length;
+      }
+      await raf.flush();
+    } catch (_) {
+      try {
+        await raf.close();
+      } catch (_) {}
+      try {
+        await File(stagingPath).delete();
+      } catch (_) {}
+      rethrow;
+    } finally {
+      try {
+        await raf.close();
+      } catch (_) {}
+    }
+    final id = 't${++_seq}';
+    final task =
+        _Task(
+            TransferProgress(
+              id: id,
+              direction: TransferDirection.up,
+              protocol: TransferProtocol.ftp,
+              sessionId: 'ftp:${host.id}',
+              remotePath: remotePath,
+              localPath: '',
+              done: 0,
+              total: actualSize > 0 ? actualSize : totalSize,
+              bytesPerSec: 0,
+              state: TransferState.queued,
+              hostLabel: host.displayName,
+              createdAt: DateTime.now(),
+            ),
+          )
+          ..stagingPath = stagingPath
+          ..ftpHost = host;
     _tasks[id] = task;
     _publish(task);
     _pump();
@@ -387,12 +491,129 @@ class DartTransfersApi implements TransfersApi {
       run = task.progress.direction == TransferDirection.up
           ? _runWebdavUpload(task)
           : _runWebdavDownload(task);
+    } else if (task.progress.isFtp) {
+      run = task.progress.direction == TransferDirection.up
+          ? _runFtpUpload(task)
+          : _runFtpDownload(task);
     } else {
       run = task.progress.direction == TransferDirection.up
           ? _runUpload(task)
           : _runDownload(task);
     }
     unawaited(run.whenComplete(_pump));
+  }
+
+  Future<void> _runFtpDownload(_Task task) async {
+    final host = task.ftpHost;
+    final ftpApi = _ftp;
+    if (host == null || ftpApi == null) {
+      _fail(task, '缺少 FTP 主机配置');
+      return;
+    }
+    FtpChannelApi? channel;
+    try {
+      if (task.cancelled) {
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final local = File(task.progress.localPath);
+      await local.parent.create(recursive: true);
+      channel = await ftpApi.openTransfer(host);
+      final active = channel;
+      task.abort = () async {
+        active.close();
+      };
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        return;
+      }
+      await active.download(
+        task.progress.remotePath,
+        task.progress.localPath,
+        onProgress: (done, total) {
+          if (total > 0) _setTotal(task, total);
+          _progress(task, done);
+        },
+      );
+      if (task.cancelled) {
+        await _deleteLocal(task.progress.localPath);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final total = task.progress.total;
+      if (total > 0) _progress(task, total, force: true);
+      _setState(task, TransferState.done);
+    } catch (e) {
+      await _deleteLocal(task.progress.localPath);
+      if (task.cancelled) {
+        _setState(task, TransferState.cancelled);
+      } else {
+        _fail(task, e is FileSystemException ? '写盘失败' : _ftpError(e));
+      }
+    } finally {
+      task.abort = null;
+      channel?.close();
+    }
+  }
+
+  Future<void> _runFtpUpload(_Task task) async {
+    final host = task.ftpHost;
+    final ftpApi = _ftp;
+    final stagingPath = task.stagingPath;
+    if (host == null || ftpApi == null) {
+      _fail(task, '缺少 FTP 主机配置');
+      return;
+    }
+    if (stagingPath == null || !await File(stagingPath).exists()) {
+      _fail(task, '暂存文件已丢失');
+      return;
+    }
+    FtpChannelApi? channel;
+    try {
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      final file = File(stagingPath);
+      final total = await file.length();
+      _setTotal(task, total);
+      channel = await ftpApi.openTransfer(host);
+      final active = channel;
+      task.abort = () async {
+        active.close();
+      };
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        return;
+      }
+      await active.upload(
+        stagingPath,
+        task.progress.remotePath,
+        onProgress: (done, size) {
+          if (size > 0) _setTotal(task, size);
+          _progress(task, done);
+        },
+      );
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+        return;
+      }
+      _progress(task, total, force: true);
+      _setState(task, TransferState.done);
+      await _deleteStaging(task);
+    } catch (e) {
+      if (task.cancelled) {
+        await _deleteStaging(task);
+        _setState(task, TransferState.cancelled);
+      } else {
+        _fail(task, e is FileSystemException ? '读盘失败' : _ftpError(e));
+      }
+    } finally {
+      task.abort = null;
+      channel?.close();
+    }
   }
 
   Future<void> _runWebdavDownload(_Task task) async {
@@ -840,7 +1061,8 @@ class DartTransfersApi implements TransfersApi {
       }
       remote = await sftp.open(
         task.progress.remotePath,
-        mode: ssh2.SftpFileOpenMode.write |
+        mode:
+            ssh2.SftpFileOpenMode.write |
             ssh2.SftpFileOpenMode.create |
             ssh2.SftpFileOpenMode.truncate,
       );
@@ -1019,16 +1241,13 @@ class DartTransfersApi implements TransfersApi {
     _publish(task);
   }
 
-  void _setState(
-    _Task task,
-    TransferState state, {
-    String? error,
-  }) {
+  void _setState(_Task task, TransferState state, {String? error}) {
     task.progress = _rebuild(
       task.progress,
       state: state,
       bytesPerSec: 0,
-      error: error ?? (state == TransferState.failed ? task.progress.error : ''),
+      error:
+          error ?? (state == TransferState.failed ? task.progress.error : ''),
     );
     _publish(task);
   }
@@ -1101,11 +1320,7 @@ class DartTransfersApi implements TransfersApi {
     } catch (_) {}
   }
 
-  String _mapError(
-    Object e,
-    DartSshSession session, {
-    required bool download,
-  }) {
+  String _mapError(Object e, DartSshSession session, {required bool download}) {
     if (e is ssh2.SftpStatusError) {
       return switch (e.code) {
         2 => '文件不存在',
@@ -1120,6 +1335,10 @@ class DartTransfersApi implements TransfersApi {
     if (session.state != SessionState.ready) return '连接中断';
     return '传输失败';
   }
+
+  String _ftpError(Object error) => error is EngineException
+      ? error.message
+      : error.toString().replaceFirst('FTPConnectException: ', '');
 
   void dispose() {
     for (final task in _tasks.values) {
@@ -1145,6 +1364,7 @@ class _Task {
   String? stagingPath;
   HostRow? s3Host;
   HostRow? webdavHost;
+  HostRow? ftpHost;
   int lastTickMs = 0;
   int lastBytes = 0;
 }
@@ -1154,11 +1374,13 @@ class _Stage {
     required this.sessionId,
     required this.remotePath,
     required this.totalSize,
+    this.ftpHost,
   });
 
   final String sessionId;
   final String remotePath;
   final int totalSize;
+  final HostRow? ftpHost;
   String? path;
   RandomAccessFile? file;
 }

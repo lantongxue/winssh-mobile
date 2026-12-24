@@ -78,7 +78,13 @@ class HostEditController extends GetxController {
   final webdavTestOk = RxnBool();
   final webdavTestMessage = RxnString();
 
-  /// 当前编辑类型：'ssh' | 'sftp' | 's3' | 'webdav' | 'easytier'。
+  // ── FTP / FTPS 专属字段 ──
+  final ftpSecurity = FtpSecurity.plain.obs;
+  final testingFtp = false.obs;
+  final ftpTestOk = RxnBool();
+  final ftpTestMessage = RxnString();
+
+  /// 当前编辑类型：'ssh' | 'sftp' | 'ftp' | 's3' | 'webdav' | 'easytier'。
   final kind = 'ssh'.obs;
   final authMethod = 'password'.obs; // password | key
   final selectedKeyId = RxnString();
@@ -95,6 +101,7 @@ class HostEditController extends GetxController {
   bool get isEasyTier => kind.value == 'easytier';
   bool get isS3 => kind.value == 's3';
   bool get isWebdav => kind.value == 'webdav';
+  bool get isFtp => kind.value == 'ftp';
 
   String? get inferredS3Region => inferS3Region(s3EndpointText.value);
 
@@ -162,6 +169,7 @@ class HostEditController extends GetxController {
       webdavAuth.value = wd.auth;
       webdavRootCtrl.text = wd.root;
       webdavAllowInvalidCerts.value = wd.allowInvalidCerts;
+      ftpSecurity.value = o.ftpSettings.security;
     } else {
       final groups = Get.find<HostsController>().groups;
       selectedGroupId.value = groups.isEmpty ? 1 : groups.first.id;
@@ -179,6 +187,9 @@ class HostEditController extends GetxController {
             (preset['presetEasyTierId'] as String).isNotEmpty) {
           proxyMode.value = ProxyMode.easyTier;
           proxyNetwork.value = preset['presetEasyTierId'] as String;
+        }
+        if (kind.value == 'ftp' && portCtrl.text.trim() == '22') {
+          portCtrl.text = '${ftpSecurity.value.defaultPort}';
         }
       }
     }
@@ -283,6 +294,16 @@ class HostEditController extends GetxController {
 
   bool validate() {
     errors.clear();
+    if (isFtp) {
+      if (hostCtrl.text.trim().isEmpty) {
+        errors['host'] = 'ftp.endpointRequired'.tr;
+      }
+      final port = int.tryParse(portCtrl.text.trim());
+      if (port == null || port < 1 || port > 65535) {
+        errors['port'] = 'edit.portInvalid'.tr;
+      }
+      return errors.isEmpty;
+    }
     if (isWebdav) {
       final rawEndpoint = hostCtrl.text.trim();
       if (rawEndpoint.isEmpty) {
@@ -452,6 +473,55 @@ class HostEditController extends GetxController {
     );
   }
 
+  FtpSettings _buildFtpSettings() => FtpSettings(security: ftpSecurity.value);
+
+  HostRow _buildFtpRow() {
+    return HostRow(
+      id: original?.id ?? '',
+      groupId: selectedGroupId.value ?? original?.groupId ?? 1,
+      name: nameCtrl.text.trim(),
+      user: userCtrl.text.trim(),
+      hostname: hostCtrl.text.trim(),
+      port: int.tryParse(portCtrl.text.trim()) ?? ftpSecurity.value.defaultPort,
+      platform: original?.platform ?? '',
+      kind: 'ftp',
+      authMethod: 'password',
+      promptEveryTime: false,
+      password: passwordCtrl.text,
+      tags: original?.tags ?? const [],
+      sortOrder: original?.sortOrder ?? 0,
+      favorites: original?.favorites ?? '',
+      terminalScheme: original?.terminalScheme ?? '',
+      ftpSettings: _buildFtpSettings(),
+      s3Settings: original?.s3Settings ?? const S3Settings(),
+      webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
+      passthrough: original?.passthrough ?? const {},
+    );
+  }
+
+  Future<void> testFtpConnection() async {
+    if (!validate()) return;
+    testingFtp.value = true;
+    ftpTestOk.value = null;
+    ftpTestMessage.value = null;
+    try {
+      final res = await Engine.instance.ftp.testConnection(_buildFtpRow());
+      ftpTestOk.value = true;
+      ftpTestMessage.value = 'ftp.testOk'.trParams({
+        'n': '${res.itemCount}',
+        'ms': '${res.latencyMs}',
+      });
+    } on EngineException catch (e) {
+      ftpTestOk.value = false;
+      ftpTestMessage.value = e.message;
+    } catch (e) {
+      ftpTestOk.value = false;
+      ftpTestMessage.value = '$e';
+    } finally {
+      testingFtp.value = false;
+    }
+  }
+
   HostRow _buildWebdavRow() {
     return HostRow(
       id: original?.id ?? '',
@@ -470,6 +540,7 @@ class HostEditController extends GetxController {
       favorites: original?.favorites ?? '',
       terminalScheme: original?.terminalScheme ?? '',
       s3Settings: original?.s3Settings ?? const S3Settings(),
+      ftpSettings: original?.ftpSettings ?? const FtpSettings(),
       webdavSettings: _buildWebdavSettings(),
       passthrough: original?.passthrough ?? const {},
     );
@@ -525,6 +596,7 @@ class HostEditController extends GetxController {
       favorites: original?.favorites ?? '',
       terminalScheme: original?.terminalScheme ?? '',
       s3Settings: _buildS3Settings(),
+      ftpSettings: original?.ftpSettings ?? const FtpSettings(),
       webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
       passthrough: original?.passthrough ?? const {},
     );
@@ -566,7 +638,9 @@ class HostEditController extends GetxController {
     saving.value = true;
     try {
       final HostRow row;
-      if (isWebdav) {
+      if (isFtp) {
+        row = _buildFtpRow();
+      } else if (isWebdav) {
         row = _buildWebdavRow();
       } else if (isS3) {
         row = _buildS3Row();
@@ -589,6 +663,7 @@ class HostEditController extends GetxController {
           terminalScheme: original?.terminalScheme ?? '',
           easytierSettings: _buildEasyTierSettings(),
           s3Settings: original?.s3Settings ?? const S3Settings(),
+          ftpSettings: original?.ftpSettings ?? const FtpSettings(),
           webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
           passthrough: original?.passthrough ?? const {},
         );
@@ -620,6 +695,7 @@ class HostEditController extends GetxController {
           easytierSettings:
               original?.easytierSettings ?? const EasyTierSettings(),
           s3Settings: original?.s3Settings ?? const S3Settings(),
+          ftpSettings: original?.ftpSettings ?? const FtpSettings(),
           webdavSettings: original?.webdavSettings ?? const WebdavSettings(),
           passthrough: original?.passthrough ?? const {},
         );
@@ -771,7 +847,10 @@ class HostEditPage extends StatelessWidget {
           top: 0,
           bottom: 0,
           right: rightWidth,
-          child: SizedBox(width: 1, child: ColoredBox(color: t.dividerHairline)),
+          child: SizedBox(
+            width: 1,
+            child: ColoredBox(color: t.dividerHairline),
+          ),
         ),
       ],
     );
@@ -921,11 +1000,7 @@ class HostEditPage extends StatelessWidget {
                   children: [
                     for (final cred in c.credentials)
                       AppListItem(
-                        leading: AppIcon(
-                          AppIcons.key,
-                          size: 17,
-                          color: t.teal,
-                        ),
+                        leading: AppIcon(AppIcons.key, size: 17, color: t.teal),
                         title: cred.name,
                         subtitle:
                             '${cred.algorithm} · ${cred.fingerprint.length > 16 ? cred.fingerprint.substring(0, 16) : cred.fingerprint}…',
@@ -1177,10 +1252,191 @@ class HostEditPage extends StatelessWidget {
             Expanded(
               child: Text(
                 'webdav.interopHint'.tr,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: t.mutedForeground,
-                  height: 1.45,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: t.mutedForeground, height: 1.45),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildFtpSections(BuildContext context, HostEditController c) {
+    final t = context.tokens;
+    return [
+      _sectionLabel(context, 'ftp.sectionConnection'.tr),
+      _formCard(context, [
+        _formRow(
+          _splitFormRow(
+            context,
+            left: Obx(
+              () => AppTextField(
+                controller: c.hostCtrl,
+                label: 'ftp.endpoint'.tr,
+                required: true,
+                hint: 'ftp.endpointHint'.tr,
+                error: c.errors['host'],
+                keyboardType: TextInputType.url,
+                borderless: true,
+                monospace: true,
+              ),
+            ),
+            right: AppTextField(
+              controller: c.portCtrl,
+              label: 'edit.port'.tr,
+              error: c.errors['port'],
+              keyboardType: TextInputType.number,
+              borderless: true,
+              monospace: true,
+            ),
+          ),
+        ),
+        _formRow(
+          Obx(() {
+            final security = c.ftpSecurity.value;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ftp.security'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: t.mutedForeground,
+                  ),
                 ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: AppSegmentedControl<FtpSecurity>(
+                    value: security,
+                    segments: [
+                      AppSegment(
+                        value: FtpSecurity.plain,
+                        label: 'ftp.plain'.tr,
+                      ),
+                      AppSegment(
+                        value: FtpSecurity.explicit,
+                        label: 'ftp.explicit'.tr,
+                      ),
+                      AppSegment(
+                        value: FtpSecurity.implicit,
+                        label: 'ftp.implicit'.tr,
+                      ),
+                    ],
+                    onChanged: (v) {
+                      c.ftpSecurity.value = v;
+                      final current = int.tryParse(c.portCtrl.text.trim());
+                      if (current == null || current == 21 || current == 990) {
+                        c.portCtrl.text = '${v.defaultPort}';
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  'ftp.securityHint'.tr,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: t.mutedForeground,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      _sectionLabel(context, 'ftp.sectionAuth'.tr),
+      _formCard(context, [
+        _formRow(
+          AppTextField(
+            controller: c.userCtrl,
+            label: 'ftp.username'.tr,
+            hint: 'ftp.usernameHint'.tr,
+            borderless: true,
+            monospace: true,
+          ),
+        ),
+        _formRow(
+          AppTextField(
+            controller: c.passwordCtrl,
+            label: 'ftp.password'.tr,
+            hint: 'ftp.passwordHint'.tr,
+            secure: true,
+            borderless: true,
+          ),
+        ),
+      ]),
+      const SizedBox(height: AppSpacing.md),
+      Obx(
+        () => AppButton(
+          label: 'ftp.testConnection'.tr,
+          icon: AppIcons.zap,
+          variant: AppButtonVariant.secondary,
+          expanded: true,
+          loading: c.testingFtp.value,
+          onPressed: c.testFtpConnection,
+        ),
+      ),
+      Obx(() {
+        final msg = c.ftpTestMessage.value;
+        final ok = c.ftpTestOk.value;
+        if (msg == null || ok == null) return const SizedBox.shrink();
+        final fg = ok ? t.teal : t.destructive;
+        final bg = ok ? t.tealSoft : t.destructiveContainer;
+        return Container(
+          margin: const EdgeInsets.only(top: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: ok ? t.tealRing : t.destructive.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppIcon(
+                ok ? AppIcons.circleCheck : AppIcons.circleAlert,
+                size: 15,
+                color: fg,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+      const SizedBox(height: AppSpacing.md),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: AppIcon(AppIcons.lock, size: 13, color: t.primary),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'ftp.interopHint'.tr,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: t.mutedForeground, height: 1.45),
               ),
             ),
           ],
@@ -1491,10 +1747,8 @@ class HostEditPage extends StatelessWidget {
             Expanded(
               child: Text(
                 's3.interopHint'.tr,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: t.mutedForeground,
-                  height: 1.45,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: t.mutedForeground, height: 1.45),
               ),
             ),
           ],
@@ -1766,10 +2020,7 @@ class HostEditPage extends StatelessWidget {
               () => AppSegmentedControl<String>(
                 value: c.authMethod.value,
                 segments: [
-                  AppSegment(
-                    value: 'password',
-                    label: 'edit.authPassword'.tr,
-                  ),
+                  AppSegment(value: 'password', label: 'edit.authPassword'.tr),
                   AppSegment(value: 'key', label: 'edit.authKey'.tr),
                 ],
                 onChanged: (v) => c.authMethod.value = v,
@@ -1892,10 +2143,7 @@ class HostEditPage extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         c.errors['key']!,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: t.destructive,
-                        ),
+                        style: TextStyle(fontSize: 11.5, color: t.destructive),
                       ),
                     ],
                     const SizedBox(height: 10),
@@ -2123,10 +2371,8 @@ class HostEditPage extends StatelessWidget {
             Expanded(
               child: Text(
                 'edit.credsHint'.tr,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: t.mutedForeground,
-                  height: 1.45,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: t.mutedForeground, height: 1.45),
               ),
             ),
           ],
@@ -2170,7 +2416,9 @@ class HostEditPage extends StatelessWidget {
         children: [
           if (c.original == null) ...[
             Obx(() {
-              final current = c.isWebdav
+              final current = c.isFtp
+                  ? 'ftp'
+                  : c.isWebdav
                   ? 'webdav'
                   : c.isS3
                   ? 's3'
@@ -2185,6 +2433,7 @@ class HostEditPage extends StatelessWidget {
                   t.primary,
                   t.primaryContainer,
                 ),
+                ('ftp', 'edit.kindFtp'.tr, AppIcons.folder, t.teal, t.tealSoft),
                 (
                   's3',
                   'edit.kindS3'.tr,
@@ -2233,6 +2482,18 @@ class HostEditPage extends StatelessWidget {
                               c.s3TestMessage.value = null;
                               c.webdavTestOk.value = null;
                               c.webdavTestMessage.value = null;
+                              c.ftpTestOk.value = null;
+                              c.ftpTestMessage.value = null;
+                              if (item.$1 == 'ftp' &&
+                                  (c.portCtrl.text.trim().isEmpty ||
+                                      c.portCtrl.text.trim() == '22')) {
+                                c.portCtrl.text =
+                                    '${c.ftpSecurity.value.defaultPort}';
+                              } else if (item.$1 == 'ssh' &&
+                                  (c.portCtrl.text.trim() == '21' ||
+                                      c.portCtrl.text.trim() == '990')) {
+                                c.portCtrl.text = '22';
+                              }
                               c.kind.value = item.$1;
                             },
                           ),
@@ -2346,7 +2607,9 @@ class HostEditPage extends StatelessWidget {
           Obx(
             () => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: c.isWebdav
+              children: c.isFtp
+                  ? _buildFtpSections(context, c)
+                  : c.isWebdav
                   ? _buildWebdavSections(context, c)
                   : c.isS3
                   ? _buildS3Sections(context, c)

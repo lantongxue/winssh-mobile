@@ -71,7 +71,7 @@ class ShellController extends GetxController {
     return false;
   }
 
-  /// 点按主机行 → SSH/SFTP 创建会话打开终端；S3 打开对象浏览器；WebDAV 打开文件浏览器；EasyTier 打开组网控制台（§4.3）。
+  /// 点按主机行 → SSH/SFTP 终端、FTP/S3/WebDAV 文件浏览器或 EasyTier 控制台。
   Future<void> connectHost(HostRow host) async {
     if (host.isS3) {
       openS3(host.id);
@@ -79,6 +79,10 @@ class ShellController extends GetxController {
     }
     if (host.isWebdav) {
       openWebdav(host.id);
+      return;
+    }
+    if (host.isFtp) {
+      openFtp(host.id);
       return;
     }
     if (host.isEasyTier) {
@@ -99,6 +103,10 @@ class ShellController extends GetxController {
 
   /// V2 主机行快捷 SFTP 入口：若该主机已有活跃会话直接复用，否则直连后打开 SFTP。
   Future<void> openHostSftp(HostRow host) async {
+    if (host.isFtp) {
+      openFtp(host.id);
+      return;
+    }
     if (!host.connectable) {
       AppToast.info('hosts.desktopOnly'.tr);
       return;
@@ -122,11 +130,7 @@ class ShellController extends GetxController {
   }
 
   /// 打开或复用 S3 会话并进入对象浏览器（留在全局会话中，保留深层路径）。
-  void openS3(
-    String hostId, {
-    bool createNew = false,
-    String? initialPath,
-  }) {
+  void openS3(String hostId, {bool createNew = false, String? initialPath}) {
     if (Get.isRegistered<HostsController>()) {
       Get.find<HostsController>().recordConnect(hostId);
     }
@@ -183,6 +187,28 @@ class ShellController extends GetxController {
     );
   }
 
+  /// 打开或复用 FTP/FTPS 会话并进入共享文件浏览器。
+  void openFtp(String hostId, {bool createNew = false}) {
+    final hosts = Get.isRegistered<HostsController>()
+        ? Get.find<HostsController>()
+        : null;
+    final host = hosts?.byId(hostId);
+    final sessions = Get.isRegistered<SessionsController>()
+        ? Get.find<SessionsController>()
+        : null;
+    // SftpController 需要具体会话。主机已删除或控制器尚未就绪时不推入裸 hostId。
+    if (host == null || sessions == null) {
+      return;
+    }
+    hosts!.recordConnect(hostId);
+    final sessionId = sessions.openFtp(host, createNew: createNew).id;
+    Get.toNamed(
+      Routes.ftp,
+      id: _currentNavId,
+      arguments: {'sessionId': sessionId, 'hostId': hostId},
+    );
+  }
+
   void openSession(String sessionId) {
     if (Get.isRegistered<SessionsController>()) {
       final entry = Get.find<SessionsController>().byId(sessionId);
@@ -202,13 +228,24 @@ class ShellController extends GetxController {
         );
         return;
       }
+      if (entry != null && entry.isFtp) {
+        Get.toNamed(
+          Routes.ftp,
+          id: _currentNavId,
+          arguments: {'sessionId': entry.id, 'hostId': entry.host.id},
+        );
+        return;
+      }
     }
     Get.toNamed(Routes.session, id: _currentNavId, arguments: sessionId);
   }
 
   void openSftp(String sessionId, {String? path}) {
+    final entry = Get.isRegistered<SessionsController>()
+        ? Get.find<SessionsController>().byId(sessionId)
+        : null;
     Get.toNamed(
-      Routes.sftp,
+      entry?.isFtp == true ? Routes.ftp : Routes.sftp,
       id: _currentNavId,
       arguments: {'sessionId': sessionId, 'path': path},
     );

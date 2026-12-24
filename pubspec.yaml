@@ -71,6 +71,8 @@ dependencies:
   # EasyTier Rust C-ABI 绑定（rust/easytier_ffi → dart:ffi）
   ffi: ^2.2.0
   flutter_miuix: ^1.4.0
+  ftpconnect: 2.0.10
+  path: 1.9.1
 
 dev_dependencies:
   flutter_test:

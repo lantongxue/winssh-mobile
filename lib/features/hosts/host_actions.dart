@@ -47,6 +47,10 @@ Future<void> showHostMenu(
       h.isWebdav &&
       Get.isRegistered<SessionsController>() &&
       Get.find<SessionsController>().hasActiveSessionForHost(h.id);
+  final hasFtpSession =
+      h.isFtp &&
+      Get.isRegistered<SessionsController>() &&
+      Get.find<SessionsController>().hasActiveSessionForHost(h.id);
   final t = context.tokens;
   await showAppMenu(
     context,
@@ -98,6 +102,30 @@ Future<void> showHostMenu(
           icon: AppIcons.zap,
           iconColor: t.teal,
           onTap: () => testWebdavHost(h),
+        ),
+      if (h.isFtp)
+        AppMenuEntry(
+          id: 'ftp_open',
+          label: 'ftp.openBrowser'.tr,
+          icon: AppIcons.folder,
+          iconColor: t.teal,
+          onTap: () => shell.openFtp(h.id),
+        ),
+      if (hasFtpSession)
+        AppMenuEntry(
+          id: 'ftp_new_session',
+          label: 'ftp.newSession'.tr,
+          icon: AppIcons.plus,
+          iconColor: t.teal,
+          onTap: () => shell.openFtp(h.id, createNew: true),
+        ),
+      if (h.isFtp)
+        AppMenuEntry(
+          id: 'ftp_test',
+          label: 'ftp.testConnection'.tr,
+          icon: AppIcons.zap,
+          iconColor: t.teal,
+          onTap: () => testFtpHost(h),
         ),
       if (h.isEasyTier)
         AppMenuEntry(
@@ -219,6 +247,23 @@ Future<void> testWebdavHost(HostRow h) async {
     AppToast.success(
       'webdav.testOk'.trParams({
         'auth': authText,
+        'n': '${res.itemCount}',
+        'ms': '${res.latencyMs}',
+      }),
+    );
+  } on EngineException catch (e) {
+    AppToast.error(e.message);
+  } catch (e) {
+    AppToast.error('$e');
+  }
+}
+
+/// 测试一台 FTP/FTPS 主机连通性并弹出结果提示。
+Future<void> testFtpHost(HostRow h) async {
+  try {
+    final res = await Engine.instance.ftp.testConnection(h);
+    AppToast.success(
+      'ftp.testOk'.trParams({
         'n': '${res.itemCount}',
         'ms': '${res.latencyMs}',
       }),

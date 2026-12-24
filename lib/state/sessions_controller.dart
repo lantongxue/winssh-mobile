@@ -12,12 +12,13 @@ import 'easytier_controller.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
 
-/// 会话类型：SSH 终端会话 / S3 对象存储浏览会话 / WebDAV 文件浏览会话。
-enum SessionKind { ssh, s3, webdav }
+/// 会话类型：SSH 终端会话 / SFTP 复用会话 / FTP 文件浏览会话 /
+/// S3 对象存储浏览会话 / WebDAV 文件浏览会话。
+enum SessionKind { ssh, ftp, s3, webdav }
 
 /// 会话条目：会话是全局对象，页面只是视图（§4.3）。
 /// - SSH 会话持有持久底层连接与 2 行实时终端尾输出预览；
-/// - S3 / WebDAV 会话记忆当前浏览的深层路径、排序、过滤与列表缓存，
+/// - FTP / S3 / WebDAV 会话记忆当前浏览的深层路径、排序、过滤与列表缓存，
 ///   离开页面或切换其他主机后可从「会话」或「主机」一键回到原目录。
 class SessionEntry {
   SessionEntry({required this.host, required SshSessionApi session})
@@ -49,12 +50,24 @@ class SessionEntry {
     webdavPath.value = normalizeWebdavPanelPath(initialPath);
   }
 
+  SessionEntry.ftp({
+    required this.host,
+    required this.id,
+    String initialPath = '.',
+  }) : kind = SessionKind.ftp,
+       _sshSession = null,
+       state = SessionState.connecting.obs,
+       createdAt = DateTime.now() {
+    ftpPath.value = initialPath.isEmpty ? '.' : initialPath;
+  }
+
   final SessionKind kind;
   final String id;
 
   bool get isS3 => kind == SessionKind.s3;
+  bool get isFtp => kind == SessionKind.ftp;
   bool get isWebdav => kind == SessionKind.webdav;
-  bool get isStatelessStorage => isS3 || isWebdav;
+  bool get isStatelessStorage => isS3 || isFtp || isWebdav;
 
   /// 连接时的主机快照。会话内改主机级偏好（如终端配色）时整份替换，
   /// 并递增 [hostRevision] 通知视图（桌面端会话面板同语义：先本会话生效再落库）。
@@ -82,6 +95,11 @@ class SessionEntry {
   String webdavSortName = 'name';
   String webdavFilter = '';
   final webdavDetectedAuth = Rxn<WebdavAuthMode>();
+
+  /// FTP 会话当前目录。FTP 服务器的 home 目录不一定是 `/`，因此使用
+  /// 引擎返回的真实路径作为起点。
+  final ftpPath = '.'.obs;
+  final ftpEntries = <RemoteEntry>[].obs;
 
   /// WebDAV 会话当前可读路径。
   String get webdavDisplayPath => webdavPath.value;
@@ -126,6 +144,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   final entries = <SessionEntry>[].obs;
   int _s3Seq = 0;
   int _webdavSeq = 0;
+  int _ftpSeq = 0;
 
   SessionEntry? byId(String id) {
     for (final e in entries) {
@@ -164,7 +183,9 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     if (!createNew) {
       for (var i = entries.length - 1; i >= 0; i--) {
         final e = entries[i];
-        if (e.isS3 && e.host.id == host.id && e.state.value == SessionState.ready) {
+        if (e.isS3 &&
+            e.host.id == host.id &&
+            e.state.value == SessionState.ready) {
           e.host = host;
           e.hostRevision.value++;
           if (initialPath != null && initialPath.isNotEmpty) {
@@ -233,15 +254,95 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     return entry;
   }
 
-  /// 主机配置更新后同步刷新关联 S3 / WebDAV 会话的主机快照。
+  /// 打开或复用一台 FTP/FTPS 主机的浏览会话。
+  SessionEntry openFtp(HostRow host, {bool createNew = false}) {
+    if (!createNew) {
+      for (var i = entries.length - 1; i >= 0; i--) {
+        final e = entries[i];
+        if (e.isFtp &&
+            e.host.id == host.id &&
+            (e.state.value == SessionState.ready ||
+                e.state.value == SessionState.connecting ||
+                e.state.value == SessionState.failed)) {
+          _syncFtpHost(e, host);
+          return e;
+        }
+      }
+    }
+    final entry = SessionEntry.ftp(
+      host: host,
+      id: 'ftp_sess_${++_ftpSeq}_${host.id}',
+    );
+    entries.add(entry);
+    return entry;
+  }
+
+  /// 主机配置更新后同步刷新关联存储会话的主机快照。
   void syncHostSnapshot(HostRow host) {
     for (final e in entries) {
-      if (e.isStatelessStorage && e.host.id == host.id) {
+      if (e.host.id != host.id) continue;
+      if (e.isFtp) {
+        _syncFtpHost(e, host);
+      } else if (e.isStatelessStorage) {
         e.host = host;
         e.hostRevision.value++;
       }
     }
   }
+
+  void _syncFtpHost(SessionEntry entry, HostRow host) {
+    final changed = !_sameFtpConnection(entry.host, host);
+    entry.host = host;
+    entry.hostRevision.value++;
+    if (!changed) {
+      unawaited(_refreshFtpHostSnapshot(entry));
+      return;
+    }
+    Engine.instance.ftp.close(entry.id);
+    if (entry.state.value == SessionState.ready ||
+        entry.state.value == SessionState.connecting ||
+        entry.state.value == SessionState.failed) {
+      entry.state.value = SessionState.connecting;
+      unawaited(_reconnectFtp(entry));
+    }
+  }
+
+  Future<void> _refreshFtpHostSnapshot(SessionEntry entry) async {
+    try {
+      await Engine.instance.ftp.open(entry.id, entry.host);
+    } catch (_) {
+      // A display-only edit should not make an otherwise healthy session fail.
+    }
+  }
+
+  Future<void> _reconnectFtp(SessionEntry entry) async {
+    try {
+      await Engine.instance.ftp.open(entry.id, entry.host);
+      if (!entries.contains(entry)) {
+        Engine.instance.ftp.close(entry.id);
+        return;
+      }
+      entry.reason.value = null;
+      entry.state.value = SessionState.ready;
+    } on EngineException catch (e) {
+      if (entries.contains(entry)) {
+        entry.reason.value = e.message;
+        entry.state.value = SessionState.failed;
+      }
+    } catch (e) {
+      if (entries.contains(entry)) {
+        entry.reason.value = '$e';
+        entry.state.value = SessionState.failed;
+      }
+    }
+  }
+
+  static bool _sameFtpConnection(HostRow a, HostRow b) =>
+      a.hostname.trim() == b.hostname.trim() &&
+      a.port == b.port &&
+      a.user.trim() == b.user.trim() &&
+      a.password == b.password &&
+      a.ftpSettings.security == b.ftpSettings.security;
 
   /// 主机被删除时关闭其关联的 S3 会话，避免会话中心残留悬空条目。
   void closeS3ForHost(String hostId) {
@@ -263,6 +364,16 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  /// 主机被删除时关闭其关联 FTP 会话。
+  void closeFtpForHost(String hostId) {
+    final toClose = entries
+        .where((e) => e.isFtp && e.host.id == hostId)
+        .toList();
+    for (final e in toClose) {
+      close(e);
+    }
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -274,6 +385,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     for (final e in entries) {
       e.dispose();
+      if (e.isFtp) Engine.instance.ftp.close(e.id);
       if (!e.isStatelessStorage) e.session.dispose();
     }
     super.onClose();
@@ -282,7 +394,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 回前台立即探活（§5.4）；死链 → disconnected，页面横幅 + 重连。
-    // S3 / WebDAV 走无状态 HTTP，无需探活长连接。
+    // FTP / S3 / WebDAV 走文件浏览器会话，不参与 SSH 探活。
     if (state == AppLifecycleState.resumed) {
       for (final e in entries) {
         if (!e.isStatelessStorage && e.state.value == SessionState.ready) {
@@ -383,13 +495,10 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
       entry._previewTimer = null;
       _flushPreview(entry, now);
     } else {
-      entry._previewTimer ??= Timer(
-        _previewThrottle - elapsed,
-        () {
-          entry._previewTimer = null;
-          _flushPreview(entry, DateTime.now());
-        },
-      );
+      entry._previewTimer ??= Timer(_previewThrottle - elapsed, () {
+        entry._previewTimer = null;
+        _flushPreview(entry, DateTime.now());
+      });
     }
   }
 
@@ -450,6 +559,20 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> reconnect(SessionEntry entry) async {
+    if (entry.isFtp) {
+      try {
+        await Engine.instance.ftp.open(entry.id, entry.host);
+        entry.reason.value = null;
+        entry.state.value = SessionState.ready;
+      } on EngineException catch (e) {
+        entry.reason.value = e.message;
+        entry.state.value = SessionState.failed;
+      } catch (e) {
+        entry.reason.value = '$e';
+        entry.state.value = SessionState.failed;
+      }
+      return;
+    }
     if (entry.isStatelessStorage) return;
     await entry.session.reconnect();
   }
@@ -464,6 +587,7 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   void close(SessionEntry entry) {
     entry.dispose();
+    if (entry.isFtp) Engine.instance.ftp.close(entry.id);
     if (!entry.isStatelessStorage) entry.session.dispose();
     entries.remove(entry);
   }

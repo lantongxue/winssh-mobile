@@ -208,12 +208,10 @@ class HostsController extends GetxController {
     final searching = q.isNotEmpty;
     final narrowed =
         searching || kind != null || onlyActive || selectedGroup != null;
-    final sessions =
-        onlyActive && Get.isRegistered<SessionsController>()
+    final sessions = onlyActive && Get.isRegistered<SessionsController>()
         ? Get.find<SessionsController>()
         : null;
-    final easytier =
-        onlyActive && Get.isRegistered<EasyTierController>()
+    final easytier = onlyActive && Get.isRegistered<EasyTierController>()
         ? Get.find<EasyTierController>()
         : null;
     final views = <HostGroupView>[];
@@ -363,7 +361,11 @@ class HostsController extends GetxController {
   /// [deleteHosts] = false：组内主机迁到第一个其他分组，只删分组；
   /// [deleteHosts] = true：分组与组内主机一起删（外键 CASCADE）。
   Future<void> deleteGroup(int id, {bool deleteHosts = false}) async {
+    final deletedHostIds = deleteHosts
+        ? hosts.where((h) => h.groupId == id).map((h) => h.id).toSet()
+        : <String>{};
     await _api.deleteGroup(id, deleteHosts: deleteHosts);
+    await _cleanupDeletedHosts(deletedHostIds);
     collapsedGroups.remove(id);
     await load();
   }
@@ -402,25 +404,7 @@ class HostsController extends GetxController {
   }
 
   Future<void> remove(String id) async {
-    // 若删除的是正在运行的 EasyTier 组网条目，先停止实例。
-    if (Get.isRegistered<EasyTierController>()) {
-      await Get.find<EasyTierController>().stop(id);
-    }
-    // 同步关闭关联的 S3 / WebDAV 会话。
-    if (Get.isRegistered<SessionsController>()) {
-      final sessions = Get.find<SessionsController>();
-      sessions.closeS3ForHost(id);
-      sessions.closeWebdavForHost(id);
-    }
-    // 删除进行中传输的目标主机：先取消任务（§10），经会话表反查归属。
-    final transfers = Get.find<TransfersController>();
-    for (final t in transfers.tasks) {
-      if ((t.state == TransferState.queued ||
-              t.state == TransferState.running) &&
-          transfers.sessionHostId(t.sessionId) == id) {
-        transfers.cancel(t.id);
-      }
-    }
+    await _cleanupDeletedHosts({id});
     await _api.remove(id);
     final ids = await _promptHostIds();
     ids.remove(id);
@@ -429,6 +413,45 @@ class HostsController extends GetxController {
       jsonEncode(ids.toList()),
     );
     await load();
+  }
+
+  /// 清理删除主机关联的运行时资源。传输必须先取消，再关闭会话，
+  /// 否则会话表反查不到 FTP/SFTP 任务的归属。
+  Future<void> _cleanupDeletedHosts(Set<String> hostIds) async {
+    if (hostIds.isEmpty) return;
+    if (Get.isRegistered<EasyTierController>()) {
+      final easytier = Get.find<EasyTierController>();
+      for (final id in hostIds) {
+        await easytier.stop(id);
+      }
+    }
+    if (Get.isRegistered<TransfersController>()) {
+      final transfers = Get.find<TransfersController>();
+      for (final t in transfers.tasks.toList()) {
+        if ((t.state == TransferState.queued ||
+                t.state == TransferState.running) &&
+            hostIds.contains(transfers.sessionHostId(t.sessionId))) {
+          transfers.cancel(t.id);
+        }
+      }
+    }
+    if (Get.isRegistered<SessionsController>()) {
+      final sessions = Get.find<SessionsController>();
+      for (final id in hostIds) {
+        sessions.closeS3ForHost(id);
+        sessions.closeWebdavForHost(id);
+        sessions.closeFtpForHost(id);
+      }
+    }
+    final promptIds = await _promptHostIds();
+    final hadPromptIds = promptIds.any(hostIds.contains);
+    promptIds.removeAll(hostIds);
+    if (hadPromptIds) {
+      await Engine.instance.settings.set(
+        SettingsController.kPromptHosts,
+        jsonEncode(promptIds.toList()),
+      );
+    }
   }
 
   Future<void> recordConnect(String id) async {
