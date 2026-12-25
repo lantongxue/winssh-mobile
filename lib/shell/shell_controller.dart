@@ -125,6 +125,26 @@ class ShellController extends GetxController {
     }
   }
 
+  /// 主机快捷服务器性能监控入口：优先复用该主机活跃 SSH 会话，否则直连后进入监控页。
+  Future<void> openHostMonitor(HostRow host) async {
+    if (!host.connectable) {
+      AppToast.info('hosts.desktopOnly'.tr);
+      return;
+    }
+    final sessions = Get.find<SessionsController>();
+    final existing = sessions.activeSessionForHost(host.id);
+    if (existing != null) {
+      openMonitor(existing.id);
+      return;
+    }
+    try {
+      final entry = await sessions.connect(host);
+      openMonitor(entry.id);
+    } on EngineException catch (e) {
+      AppToast.error(e.message);
+    }
+  }
+
   void openEasyTier(String hostId) {
     Get.toNamed(Routes.easytier, id: _currentNavId, arguments: hostId);
   }
@@ -238,6 +258,10 @@ class ShellController extends GetxController {
       }
     }
     Get.toNamed(Routes.session, id: _currentNavId, arguments: sessionId);
+  }
+
+  void openMonitor(String sessionId) {
+    Get.toNamed(Routes.monitor, id: _currentNavId, arguments: sessionId);
   }
 
   void openSftp(String sessionId, {String? path}) {

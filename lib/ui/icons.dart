@@ -61,6 +61,11 @@ abstract final class AppIcons {
   static const String wifiOff = 'wifi-off';
   static const String activity = 'activity';
   static const String zap = 'zap';
+  static const String cpu = 'cpu';
+  static const String gauge = 'gauge';
+  static const String pause = 'pause';
+  static const String play = 'play';
+  static const String minus = 'minus';
 
   // 安全 / 设置
   static const String shieldCheck = 'shield-check';

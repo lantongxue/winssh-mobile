@@ -34,6 +34,7 @@ class TerminalController extends GetxController {
   final savePassword = false.obs;
   final authBusy = false.obs;
   final bannerVisible = false.obs;
+  final monitorPaneOpen = false.obs;
 
   final StringBuffer _copyBuffer = StringBuffer();
   final StringBuffer _terminalPending = StringBuffer();
@@ -223,6 +224,10 @@ class TerminalController extends GetxController {
   }
 
   void openSftp() => Get.find<ShellController>().openSftp(entry.id);
+
+  void openMonitor() => Get.find<ShellController>().openMonitor(entry.id);
+
+  void toggleMonitorPane() => monitorPaneOpen.value = !monitorPaneOpen.value;
 
   void disconnect() => sessions.disconnect(entry);
 

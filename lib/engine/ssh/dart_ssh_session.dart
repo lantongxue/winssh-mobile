@@ -751,6 +751,51 @@ class DartSshSession implements SshSessionApi {
   }
 
   @override
+  Future<SshExecResult> exec(
+    String command, {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final client = _client;
+    if (_disposed ||
+        client == null ||
+        client.isClosed ||
+        _state != SessionState.ready) {
+      throw const EngineException('连接已断开');
+    }
+
+    ssh2.SSHSession? session;
+    try {
+      session = await client.execute(command).timeout(timeout);
+      final outFuture = session.stdout
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join();
+      final errFuture = session.stderr
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join();
+      final results = await Future.wait([
+        outFuture,
+        errFuture,
+        session.done,
+      ]).timeout(timeout);
+      return SshExecResult(
+        stdout: results[0] as String,
+        stderr: results[1] as String,
+        exitCode: session.exitCode,
+      );
+    } on TimeoutException {
+      session?.close();
+      throw const EngineException('采集超时');
+    } catch (e) {
+      session?.close();
+      if (e is EngineException) rethrow;
+      final network = _networkErrorText(e, orNull: true);
+      throw EngineException(network ?? '命令执行失败：$e');
+    }
+  }
+
+  @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;

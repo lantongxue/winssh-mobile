@@ -5,6 +5,7 @@ import '../features/hosts/host_edit_page.dart';
 import '../features/hosts/hosts_page.dart';
 import '../features/lock/app_lock_settings_page.dart';
 import '../features/lock/app_lock_setup_page.dart';
+import '../features/monitor/monitor_page.dart';
 import '../features/s3/s3_page.dart';
 import '../features/sessions/sessions_page.dart';
 import '../features/settings/about_page.dart';
@@ -29,6 +30,7 @@ List<GetPage> hostTabPages() => [
   GetPage(name: Routes.s3, page: () => const S3Page()),
   GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
+  _monitorPage(),
   _sftpPage(),
   _ftpPage(),
   _transfersPage(),
@@ -45,6 +47,7 @@ List<GetPage> sessionTabPages() => [
   GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _hostEditPage(),
   _sessionPage(),
+  _monitorPage(),
   _sftpPage(),
   _ftpPage(),
   _transfersPage(),
@@ -73,6 +76,7 @@ List<GetPage> contentPages() => [
   GetPage(name: Routes.s3, page: () => const S3Page()),
   GetPage(name: Routes.webdav, page: () => const WebdavPage()),
   _sessionPage(),
+  _monitorPage(),
   _sftpPage(),
   _ftpPage(),
   _hostEditPage(),
@@ -106,6 +110,9 @@ GetPage _sessionPage() => GetPage(
     Get.lazyPut(() => TerminalController());
   }),
 );
+
+GetPage _monitorPage() =>
+    GetPage(name: Routes.monitor, page: () => const MonitorPage());
 
 GetPage _sftpPage() => GetPage(
   name: Routes.sftp,

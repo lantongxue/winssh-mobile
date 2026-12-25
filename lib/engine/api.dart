@@ -41,6 +41,8 @@ class HostRow {
     this.sortOrder = 0,
     this.favorites = '',
     this.terminalScheme = '',
+    this.monitorIntervalSecs = 3,
+    this.statusIntervalSecs = 8,
     this.proxy = const HostProxy(),
     this.easytierSettings = const EasyTierSettings(),
     this.s3Settings = const S3Settings(),
@@ -75,6 +77,10 @@ class HostRow {
 
   /// 终端配色方案 id（hosts.terminal_scheme，桌面端同列）：空串 = 跟随全局。
   final String terminalScheme;
+
+  /// 监控采集节奏（hosts.monitor_interval_secs / status_interval_secs，与桌面端同列）。
+  final int monitorIntervalSecs;
+  final int statusIntervalSecs;
 
   /// 主机代理配置（hosts.proxy，支持 disabled / global / custom / easytier）。
   final HostProxy proxy;
@@ -112,6 +118,11 @@ class HostRow {
 
   String get endpoint => '$user@$hostname:$port';
 
+  MonitorIntervals get monitorIntervals => MonitorIntervals(
+    monitorSecs: monitorIntervalSecs,
+    statusSecs: statusIntervalSecs,
+  ).clamped();
+
   HostRow copyWith({
     String? id,
     int? groupId,
@@ -130,6 +141,8 @@ class HostRow {
     int? sortOrder,
     String? favorites,
     String? terminalScheme,
+    int? monitorIntervalSecs,
+    int? statusIntervalSecs,
     HostProxy? proxy,
     EasyTierSettings? easytierSettings,
     S3Settings? s3Settings,
@@ -155,6 +168,8 @@ class HostRow {
       sortOrder: sortOrder ?? this.sortOrder,
       favorites: favorites ?? this.favorites,
       terminalScheme: terminalScheme ?? this.terminalScheme,
+      monitorIntervalSecs: monitorIntervalSecs ?? this.monitorIntervalSecs,
+      statusIntervalSecs: statusIntervalSecs ?? this.statusIntervalSecs,
       proxy: proxy ?? this.proxy,
       easytierSettings: easytierSettings ?? this.easytierSettings,
       s3Settings: s3Settings ?? this.s3Settings,
@@ -190,6 +205,8 @@ class HostRow {
       webdavSettings: webdavSettings,
       favorites: decodeFavorites(favorites),
       terminalScheme: terminalScheme,
+      monitorIntervalSecs: monitorIntervalSecs,
+      statusIntervalSecs: statusIntervalSecs,
       passthrough: passthrough,
     );
   }
@@ -213,6 +230,8 @@ class HostRow {
       sortOrder: r.sortOrder,
       favorites: encodeFavorites(r.favorites),
       terminalScheme: r.terminalScheme,
+      monitorIntervalSecs: r.monitorIntervalSecs,
+      statusIntervalSecs: r.statusIntervalSecs,
       proxy: r.proxy,
       easytierSettings: r.easytierSettings,
       s3Settings: r.s3Settings,
@@ -402,6 +421,18 @@ class ConnectOptions {
   final ProxyConfig? socks5Proxy;
 }
 
+class SshExecResult {
+  const SshExecResult({
+    required this.stdout,
+    this.stderr = '',
+    this.exitCode,
+  });
+
+  final String stdout;
+  final String stderr;
+  final int? exitCode;
+}
+
 abstract interface class SshSessionApi {
   String get id;
 
@@ -424,6 +455,12 @@ abstract interface class SshSessionApi {
 
   /// 回前台探活（§5.4）：true = 连接仍存活。
   Future<bool> probe();
+
+  /// 在同一 SSH 连接上另开独立 exec channel 执行单次命令（不干扰 PTY shell）。
+  Future<SshExecResult> exec(
+    String command, {
+    Duration timeout = const Duration(seconds: 15),
+  });
 
   /// 重开页面时回放最近输出（≤256KB，§3.4）。
   Future<String> backlog();

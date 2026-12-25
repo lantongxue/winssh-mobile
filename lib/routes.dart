@@ -12,6 +12,7 @@ abstract final class Routes {
 
   static const String sessions = '/sessions';
   static const String session = '/session';
+  static const String monitor = '/monitor';
   static const String sftp = '/sftp';
   static const String ftp = '/ftp';
   static const String transfers = '/transfers';

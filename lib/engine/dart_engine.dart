@@ -203,6 +203,8 @@ class _DartHostsApi implements HostsApi {
       webdavSettings: record.webdavSettings,
       favorites: record.favorites,
       terminalScheme: record.terminalScheme,
+      monitorIntervalSecs: record.monitorIntervalSecs,
+      statusIntervalSecs: record.statusIntervalSecs,
       passthrough: {...existing.passthrough, ...record.passthrough},
     );
     _repo.update(merged);

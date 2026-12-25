@@ -21,6 +21,8 @@ import '../../ui/surface.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle.dart';
 import '../../ui/tokens.dart';
+import '../monitor/monitor_view.dart';
+import '../monitor/terminal_monitor_strip.dart';
 import 'terminal_controller.dart';
 
 export 'terminal_controller.dart';
@@ -37,6 +39,8 @@ class TerminalPage extends StatelessWidget {
   void _showMenu(BuildContext context, TerminalController c) {
     final t = context.tokens;
     final ready = c.entry.state.value == SessionState.ready;
+    final isRegular =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.regular;
     showAppMenu(context, [
       AppMenuEntry(
         id: 'sftp',
@@ -44,6 +48,15 @@ class TerminalPage extends StatelessWidget {
         icon: AppIcons.folder,
         iconColor: t.coral,
         onTap: c.openSftp,
+      ),
+      AppMenuEntry(
+        id: 'monitor',
+        label: (isRegular && c.monitorPaneOpen.value)
+            ? 'monitor.closePane'.tr
+            : 'monitor.open'.tr,
+        icon: AppIcons.activity,
+        iconColor: t.teal,
+        onTap: isRegular ? c.toggleMonitorPane : c.openMonitor,
       ),
       if (ready)
         AppMenuEntry(
@@ -113,6 +126,34 @@ class TerminalPage extends StatelessWidget {
       );
       final customHeader =
           AppStyle.isMiuix(context) || AppStyle.isForui(context);
+      final isRegular =
+          MediaQuery.sizeOf(context).width >= AppBreakpoints.regular;
+      final openMonitorAction = isRegular ? c.toggleMonitorPane : c.openMonitor;
+      final terminalPane = Column(
+        children: [
+          TerminalMonitorStrip(
+            entry: c.entry,
+            surfaceBg: surfaceBg,
+            surfaceFg: surfaceFg,
+            onTap: openMonitorAction,
+          ),
+          _DisconnectBanner(controller: c),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _TerminalCanvas(
+                  controller: c,
+                  surfaceBg: surfaceBg,
+                  surfaceFg: surfaceFg,
+                  lightSurface: lightSurface,
+                ),
+                _StateOverlay(controller: c),
+              ],
+            ),
+          ),
+        ],
+      );
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value:
             (lightSurface
@@ -131,20 +172,24 @@ class TerminalPage extends StatelessWidget {
           body: Column(
             children: [
               if (customHeader) header,
-              _DisconnectBanner(controller: c),
               Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _TerminalCanvas(
-                      controller: c,
-                      surfaceBg: surfaceBg,
-                      surfaceFg: surfaceFg,
-                      lightSurface: lightSurface,
-                    ),
-                    _StateOverlay(controller: c),
-                  ],
-                ),
+                child: Obx(() {
+                  // 无论是否宽屏都先读 monitorPaneOpen，避免短屏短路跳过 Rx 订阅。
+                  final paneOpen = c.monitorPaneOpen.value;
+                  final showSplit =
+                      isRegular && paneOpen && c.entry.monitor != null;
+                  if (!showSplit) return terminalPane;
+                  return Row(
+                    children: [
+                      Expanded(child: terminalPane),
+                      VerticalDivider(width: 1, color: t.border),
+                      SizedBox(
+                        width: 340,
+                        child: _TerminalMonitorSplitPane(controller: c),
+                      ),
+                    ],
+                  );
+                }),
               ),
             ],
           ),
@@ -589,6 +634,95 @@ class _AuthCard extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 360),
           child: card,
         ),
+      ),
+    );
+  }
+}
+
+/// 平板横屏（RegularShell >= 600dp）终端右侧性能监控分屏面板。
+/// 经终端页 [⋯] 二级菜单或迷你性能条展开/收起，不在终端标题栏增加按钮。
+class _TerminalMonitorSplitPane extends StatelessWidget {
+  const _TerminalMonitorSplitPane({required this.controller});
+
+  final TerminalController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final monitor = controller.entry.monitor!;
+
+    return ColoredBox(
+      color: t.background,
+      child: Column(
+        children: [
+          Obx(() {
+            final data = monitor.telemetry.value;
+            final err = monitor.error.value;
+            final ready = controller.entry.state.value == SessionState.ready;
+            final dotColor = ready
+                ? (err != null ? t.warning : t.teal)
+                : t.mutedForeground;
+            return Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: t.recessed,
+                border: Border(bottom: BorderSide(color: t.dividerHairline)),
+              ),
+              child: Row(
+                children: [
+                  AppStatusDot(color: dotColor, size: 7, glow: ready && err == null),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'monitor.title'.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.foreground,
+                      ),
+                    ),
+                  ),
+                  if (data != null) ...[
+                    AppBadge(
+                      label: '${data.latencyMs}ms',
+                      tone: data.latencyMs >= 200
+                          ? AppBadgeTone.destructive
+                          : (data.latencyMs >= 80
+                                ? AppBadgeTone.warning
+                                : AppBadgeTone.teal),
+                      monospace: true,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  AppIconButton(
+                    icon: AppIcons.refresh,
+                    size: 30,
+                    iconSize: 14,
+                    tooltip: 'common.refresh'.tr,
+                    onPressed: ready ? monitor.refreshNow : null,
+                  ),
+                  AppIconButton(
+                    icon: AppIcons.x,
+                    size: 30,
+                    iconSize: 14,
+                    tooltip: 'monitor.closePane'.tr,
+                    onPressed: controller.toggleMonitorPane,
+                  ),
+                ],
+              ),
+            );
+          }),
+          Expanded(
+            child: MonitorContentView(
+              monitor: monitor,
+              compact: true,
+              onRunInTerminal: controller.focusTerminal,
+            ),
+          ),
+        ],
       ),
     );
   }

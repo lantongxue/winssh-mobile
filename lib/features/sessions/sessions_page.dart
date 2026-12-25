@@ -244,13 +244,17 @@ class _ActiveSessionCard extends StatelessWidget {
           e.webdavDetectedAuth.value ?? e.host.webdavSettings.auth;
       final isS3RootList =
           isS3 && e.host.s3Settings.bucket.trim().isEmpty && s3Path == '/';
+      final liveTelemetry = e.existingMonitor?.telemetry.value;
+      final monitorSummary = liveTelemetry != null
+          ? ' · CPU ${liveTelemetry.cpuPercent.round()}% · MEM ${liveTelemetry.mem.usedPercent.round()}%'
+          : '';
       final subtitle = isS3
           ? '${'s3.preset.${e.host.s3Settings.preset}'.tr} · ${displayS3Endpoint(e.host.hostname)}'
           : isFtp
           ? '${e.host.ftpSettings.security.label} · ${e.host.endpoint}'
           : isWebdav
           ? displayWebdavEndpoint(e.host.hostname)
-          : '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}';
+          : '${e.host.endpoint} · ${SessionsPage.stateLabel(state)}$monitorSummary';
 
       return AppSolidScope(
         child: Container(
@@ -359,6 +363,33 @@ class _ActiveSessionCard extends StatelessWidget {
                           ),
                           if (!isStorage && isReady) ...[
                             const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'monitor.open'.tr,
+                              child: Material(
+                                color: t.well,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  side: BorderSide(color: t.cardBorder),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => shell.openMonitor(e.id),
+                                  child: SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: Center(
+                                      child: AppIcon(
+                                        AppIcons.activity,
+                                        size: 14,
+                                        color: t.teal,
+                                        preserveColor: true,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
                             Tooltip(
                               message: 'session.openSftp'.tr,
                               child: Material(

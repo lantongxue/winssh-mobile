@@ -78,6 +78,11 @@ class AppIcon extends StatelessWidget {
     AppIcons.wifiOff: CupertinoIcons.wifi_slash,
     AppIcons.activity: CupertinoIcons.waveform,
     AppIcons.zap: CupertinoIcons.bolt,
+    AppIcons.cpu: CupertinoIcons.square_grid_3x2,
+    AppIcons.gauge: CupertinoIcons.gauge,
+    AppIcons.pause: CupertinoIcons.pause,
+    AppIcons.play: CupertinoIcons.play_arrow,
+    AppIcons.minus: CupertinoIcons.minus,
     // 安全 / 设置
     AppIcons.shieldCheck: CupertinoIcons.checkmark_shield,
     AppIcons.shieldAlert: CupertinoIcons.exclamationmark_shield,

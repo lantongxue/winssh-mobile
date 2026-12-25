@@ -8,6 +8,7 @@ import '../domain/models.dart';
 import '../domain/s3.dart';
 import '../domain/webdav.dart';
 import '../engine/api.dart';
+import '../features/monitor/session_monitor.dart';
 import 'easytier_controller.dart';
 import 'hosts_controller.dart';
 import 'settings_controller.dart';
@@ -128,7 +129,19 @@ class SessionEntry {
   bool shellOpened = false;
   final List<StreamSubscription<dynamic>> subscriptions = [];
 
+  /// 懒加载的会话性能监控运行时（仅 SSH 会话持有；零观察者时零轮询）。
+  SessionMonitor? _monitor;
+  SessionMonitor? get monitor {
+    if (isStatelessStorage) return null;
+    return _monitor ??= SessionMonitor(this);
+  }
+
+  /// 当前是否已经初始化了监控实例（供列表页只读最新遥测而不主动拉起轮询）。
+  SessionMonitor? get existingMonitor => _monitor;
+
   void dispose() {
+    _monitor?.dispose();
+    _monitor = null;
     _previewTimer?.cancel();
     _previewTimer = null;
     _previewPending.clear();
@@ -467,6 +480,9 @@ class SessionsController extends GetxController with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    for (final e in entries) {
+      e.existingMonitor?.onAppLifecycleChanged(state);
+    }
     // 回前台立即探活（§5.4）；死链 → disconnected，页面横幅 + 重连。
     // FTP / S3 / WebDAV 走文件浏览器会话，不参与 SSH 探活。
     if (state == AppLifecycleState.resumed) {

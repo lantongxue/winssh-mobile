@@ -24,6 +24,8 @@ class SettingsController extends GetxController {
   static const String kPromptHosts = 'app.prompt_hosts';
   static const String kSidebarCollapsed = 'app.sidebar_collapsed';
   static const String kHostsViewMode = 'app.hosts_view_mode';
+  static const String kTerminalMonitorStrip = 'app.terminal_monitor_strip';
+  static const String kMonitorPauseBackground = 'app.monitor_pause_background';
 
   final themeMode = ThemeMode.system.obs;
   final terminalScheme = ''.obs;
@@ -33,6 +35,8 @@ class SettingsController extends GetxController {
   final keepaliveSecs = 30.obs;
   final sidebarCollapsed = false.obs;
   final hostsGridView = false.obs;
+  final terminalMonitorStrip = true.obs;
+  final monitorPauseInBackground = true.obs;
   final loaded = false.obs;
 
   SettingsApi get _api => Engine.instance.settings;
@@ -70,6 +74,9 @@ class SettingsController extends GetxController {
         int.tryParse(await _api.get(kKeepaliveSecs) ?? '') ?? 30;
     sidebarCollapsed.value = (await _api.get(kSidebarCollapsed)) == '1';
     hostsGridView.value = (await _api.get(kHostsViewMode)) == 'grid';
+    terminalMonitorStrip.value = (await _api.get(kTerminalMonitorStrip)) != '0';
+    monitorPauseInBackground.value =
+        (await _api.get(kMonitorPauseBackground)) != '0';
     loaded.value = true;
     Get.changeThemeMode(themeMode.value);
   }
@@ -123,5 +130,17 @@ class SettingsController extends GetxController {
   void setHostsGridView(bool grid) {
     hostsGridView.value = grid;
     _api.set(kHostsViewMode, grid ? 'grid' : 'list');
+  }
+
+  /// 终端顶部迷你性能监控条显隐：即时 + 持久化（默认开启）。
+  void setTerminalMonitorStrip(bool visible) {
+    terminalMonitorStrip.value = visible;
+    _api.set(kTerminalMonitorStrip, visible ? '1' : '0');
+  }
+
+  /// App 切至后台时自动挂起性能采集以省电省流量（默认开启）。
+  void setMonitorPauseInBackground(bool pause) {
+    monitorPauseInBackground.value = pause;
+    _api.set(kMonitorPauseBackground, pause ? '1' : '0');
   }
 }

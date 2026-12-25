@@ -153,6 +153,14 @@ Future<void> showHostMenu(
         ),
       if (h.connectable)
         AppMenuEntry(
+          id: 'monitor',
+          label: 'monitor.open'.tr,
+          icon: AppIcons.activity,
+          iconColor: t.teal,
+          onTap: () => shell.openHostMonitor(h),
+        ),
+      if (h.connectable)
+        AppMenuEntry(
           id: 'sftp',
           label: 'hosts.sftpOnly'.tr,
           icon: AppIcons.folder,
