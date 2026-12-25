@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:forui/forui.dart';
 import 'package:get/get.dart';
@@ -12,6 +13,7 @@ import 'state/settings_controller.dart';
 import 'ui/style.dart';
 import 'ui/theme.dart';
 import 'ui/toast.dart';
+import 'ui/tokens.dart';
 
 /// GetMaterialApp：GetX 承担路由 / DI / 状态 / i18n。
 /// 主题双端同源（§7.0）；外观默认跟随系统，设置页可强制。
@@ -55,29 +57,36 @@ class WinSshApp extends StatelessWidget {
         // 3. HyperOS 体系挂载原生 MiuixSnackbarHost；Forui 体系挂载原生 FToaster。
         builder: (context, child) {
           final brightness = Theme.of(context).brightness;
+          final t = context.tokens;
           final content = DefaultTextStyle(
             style: Theme.of(context).textTheme.bodyMedium!,
             child: child ?? const SizedBox.shrink(),
           );
           final gated = AppLockGate(child: content);
-          return MiuixThemeBridge(
-            child: ForuiThemeBridge.root(
-              brightness: brightness,
-              child: switch (vs) {
-                VisualStyle.forui => AppForuiToastHost(child: gated),
-                VisualStyle.miuix => Stack(
-                  children: [
-                    gated,
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: MediaQuery.paddingOf(context).bottom + 72,
-                      child: const AppMiuixToastHost(),
-                    ),
-                  ],
-                ),
-                VisualStyle.classic => gated,
-              },
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: systemUiOverlayStyleFor(
+              brightness,
+              navigationBarColor: t.background,
+            ),
+            child: MiuixThemeBridge(
+              child: ForuiThemeBridge.root(
+                brightness: brightness,
+                child: switch (vs) {
+                  VisualStyle.forui => AppForuiToastHost(child: gated),
+                  VisualStyle.miuix => Stack(
+                    children: [
+                      gated,
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: MediaQuery.paddingOf(context).bottom + 72,
+                        child: const AppMiuixToastHost(),
+                      ),
+                    ],
+                  ),
+                  VisualStyle.classic => gated,
+                },
+              ),
             ),
           );
         },

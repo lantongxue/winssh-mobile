@@ -117,11 +117,16 @@ class TerminalPage extends StatelessWidget {
       final surfaceFg = scheme?.foreground ?? t.terminalFg;
       final lightSurface = scheme?.isLight ?? false;
       final headerBg = scheme?.background ?? t.terminalChrome;
+      final overlayStyle = systemUiOverlayStyleFor(
+        lightSurface ? Brightness.light : Brightness.dark,
+        navigationBarColor: surfaceBg,
+      );
       final header = _TerminalHeader(
         controller: c,
         headerBg: headerBg,
         surfaceFg: surfaceFg,
         lightSurface: lightSurface,
+        overlayStyle: overlayStyle,
         onMenu: (ctx) => _showMenu(ctx, c),
       );
       final customHeader =
@@ -155,17 +160,7 @@ class TerminalPage extends StatelessWidget {
         ],
       );
       return AnnotatedRegion<SystemUiOverlayStyle>(
-        value:
-            (lightSurface
-                    ? SystemUiOverlayStyle.dark
-                    : SystemUiOverlayStyle.light)
-                .copyWith(
-                  statusBarColor: Colors.transparent,
-                  systemNavigationBarColor: surfaceBg,
-                  systemNavigationBarIconBrightness: lightSurface
-                      ? Brightness.dark
-                      : Brightness.light,
-                ),
+        value: overlayStyle,
         child: Scaffold(
           backgroundColor: surfaceBg,
           appBar: customHeader ? null : header,
@@ -206,6 +201,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.headerBg,
     required this.surfaceFg,
     required this.lightSurface,
+    required this.overlayStyle,
     required this.onMenu,
   });
 
@@ -213,6 +209,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
   final Color headerBg;
   final Color surfaceFg;
   final bool lightSurface;
+  final SystemUiOverlayStyle overlayStyle;
   final void Function(BuildContext) onMenu;
 
   @override
@@ -243,6 +240,7 @@ class _TerminalHeader extends StatelessWidget implements PreferredSizeWidget {
         bordered: true,
         backgroundColor: headerBg,
         foregroundColor: surfaceFg,
+        systemOverlayStyle: overlayStyle,
         actions: [
           AppIconButton(
             icon: AppIcons.keyboard,

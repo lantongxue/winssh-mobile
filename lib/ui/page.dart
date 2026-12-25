@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:forui/forui.dart';
 import 'package:get/get.dart';
@@ -93,6 +94,13 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final overlayBrightness = headerBackgroundColor == null
+        ? Theme.of(context).brightness
+        : ThemeData.estimateBrightnessForColor(headerBackgroundColor!);
+    final overlayStyle = systemUiOverlayStyleFor(
+      overlayBrightness,
+      navigationBarColor: backgroundColor ?? t.background,
+    );
     final header = AppHeader(
       title: title,
       titleTrailing: titleTrailing,
@@ -107,6 +115,7 @@ class AppPage extends StatelessWidget {
       bordered: bordered,
       backgroundColor: headerBackgroundColor,
       foregroundColor: headerForegroundColor,
+      systemOverlayStyle: overlayStyle,
       onBack: onBack,
     );
     // Forui 体系：原版 FScaffold + FHeader / FHeader.nested。
@@ -136,9 +145,13 @@ class AppPage extends StatelessWidget {
         child: ForuiThemeBridge(
           child: FScaffold(
             childPad: false,
-            scaffoldStyle: backgroundColor == null
+            scaffoldStyle:
+                backgroundColor == null && headerBackgroundColor == null
                 ? const FScaffoldStyleDelta.context()
-                : FScaffoldStyleDelta.delta(backgroundColor: backgroundColor),
+                : FScaffoldStyleDelta.delta(
+                    backgroundColor: backgroundColor,
+                    systemOverlayStyle: overlayStyle,
+                  ),
             header: header,
             footer: bottomNavigationBar,
             child: content,
@@ -147,27 +160,31 @@ class AppPage extends StatelessWidget {
       );
     }
     // HyperOS 体系：flutter_miuix 原版 MiuixScaffold + MiuixTopAppBar/MiuixSmallTopAppBar。
-    // MiuixScaffold 内置 MiuixSurface、MiuixPopupScope/MiuixPopupHost 与原生 FAB 定位；
+    // MiuixScaffold 内置 MiuixSurface、MiuixPopupScope/MiuixPopupHost 与原生 FAB 定位，
+    // 但不带 AnnotatedRegion；由外层显式声明状态栏与导航栏样式，确保从终端等深色页返回后即时复位。
     // 底部叠合软键盘 viewInsets，保证表单页不遮挡输入。
     if (AppStyle.isMiuix(context)) {
       final imeBottom = MediaQuery.viewInsetsOf(context).bottom;
-      return RepaintBoundary(
-        child: MiuixThemeBridge(
-          child: MiuixScaffold(
-            containerColor: backgroundColor,
-            topBar: header,
-            bottomBar: bottomNavigationBar,
-            floatingActionButton: floatingActionButton,
-            content: (padding) => Material(
-              type: MaterialType.transparency,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  padding.left,
-                  padding.top,
-                  padding.right,
-                  math.max(safeBottom ? padding.bottom : 0, imeBottom),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: RepaintBoundary(
+          child: MiuixThemeBridge(
+            child: MiuixScaffold(
+              containerColor: backgroundColor,
+              topBar: header,
+              bottomBar: bottomNavigationBar,
+              floatingActionButton: floatingActionButton,
+              content: (padding) => Material(
+                type: MaterialType.transparency,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    padding.left,
+                    padding.top,
+                    padding.right,
+                    math.max(safeBottom ? padding.bottom : 0, imeBottom),
+                  ),
+                  child: body,
                 ),
-                child: body,
               ),
             ),
           ),
@@ -176,7 +193,22 @@ class AppPage extends StatelessWidget {
     }
     // 经典体系：M3 Scaffold + 实色页头；布局/安全区与 Miuix 体系一致。
     if (AppStyle.isClassic(context)) {
-      return RepaintBoundary(
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: RepaintBoundary(
+          child: Scaffold(
+            backgroundColor: backgroundColor ?? t.background,
+            appBar: header,
+            bottomNavigationBar: bottomNavigationBar,
+            floatingActionButton: floatingActionButton,
+            body: SafeArea(top: false, bottom: safeBottom, child: body),
+          ),
+        ),
+      );
+    }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: RepaintBoundary(
         child: Scaffold(
           backgroundColor: backgroundColor ?? t.background,
           appBar: header,
@@ -184,15 +216,6 @@ class AppPage extends StatelessWidget {
           floatingActionButton: floatingActionButton,
           body: SafeArea(top: false, bottom: safeBottom, child: body),
         ),
-      );
-    }
-    return RepaintBoundary(
-      child: Scaffold(
-        backgroundColor: backgroundColor ?? t.background,
-        appBar: header,
-        bottomNavigationBar: bottomNavigationBar,
-        floatingActionButton: floatingActionButton,
-        body: SafeArea(top: false, bottom: safeBottom, child: body),
       ),
     );
   }

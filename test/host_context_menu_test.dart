@@ -102,4 +102,50 @@ void main() {
     expect(find.text('Duplicate Config'), findsNothing);
     expect(find.byType(HostCardPreview), findsNothing);
   });
+
+  testWidgets('多主机分组下长按非末行（手机端 + 平板侧栏 dense）无底部 1px 溢出', (
+    tester,
+  ) async {
+    await native.hosts.create(
+      const HostRow(
+        id: '',
+        name: 'prod-web-02',
+        user: 'root',
+        hostname: '10.0.0.9',
+      ),
+    );
+
+    // 1. 手机端紧凑壳（dense: false），长按首行（isLast == false）
+    useCompact(tester);
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.longPress(find.text('prod-web-01').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(HostCardPreview), findsOneWidget);
+
+    await tester.tapAt(const Offset(200, 800));
+    await tester.pumpAndSettle();
+
+    // 2. 平板端常规壳侧栏（dense: true），长按非末行（isLast == false）
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1.0;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    Get.reset();
+    Engine.register(native);
+
+    await tester.pumpWidget(const WinSshApp());
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.longPress(find.text('prod-web-01').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(HostCardPreview), findsOneWidget);
+
+    await tester.tapAt(const Offset(800, 700));
+    await tester.pumpAndSettle();
+    expect(find.byType(HostCardPreview), findsNothing);
+  });
 }

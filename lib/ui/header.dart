@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart';
 import 'package:forui/forui.dart';
 import 'package:get/get.dart';
@@ -30,6 +31,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     this.bordered = false,
     this.backgroundColor,
     this.foregroundColor,
+    this.systemOverlayStyle,
     this.onBack,
   });
 
@@ -46,6 +48,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool bordered;
   final Color? backgroundColor;
   final Color? foregroundColor;
+  final SystemUiOverlayStyle? systemOverlayStyle;
   final VoidCallback? onBack;
 
   @override
@@ -197,6 +200,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             );
 
       final headerStyle = FHeaderStyleDelta.delta(
+        systemOverlayStyle: systemOverlayStyle,
         decoration: backgroundColor == null
             ? null
             : DecorationDelta.value(BoxDecoration(color: backgroundColor)),
@@ -359,12 +363,21 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
 
     // 经典体系（V2 现代极简）：实色页头，二级页可开启底部 1px 细分隔线。
     final toolbarH = subtitle != null ? 60.0 : (large ? 52.0 : kToolbarHeight);
+    final effectiveOverlayStyle =
+        systemOverlayStyle ??
+        (backgroundColor == null
+            ? null
+            : systemUiOverlayStyleFor(
+                ThemeData.estimateBrightnessForColor(backgroundColor!),
+                navigationBarColor: backgroundColor,
+              ));
     if (AppStyle.isClassic(context)) {
       return AppBar(
         centerTitle: centerTitle,
         toolbarHeight: toolbarH,
         backgroundColor: backgroundColor ?? t.background,
         foregroundColor: fg,
+        systemOverlayStyle: effectiveOverlayStyle,
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
@@ -389,6 +402,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
       toolbarHeight: toolbarH,
       backgroundColor: backgroundColor ?? t.background,
       foregroundColor: fg,
+      systemOverlayStyle: effectiveOverlayStyle,
       elevation: 0,
       scrolledUnderElevation: 0,
       automaticallyImplyLeading: false,

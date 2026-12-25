@@ -1595,13 +1595,9 @@ class _HostRowState extends State<_HostRow>
     _closeSwipe();
     final box = _shellKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    final full = box.localToGlobal(Offset.zero) & box.size;
-    final rect = Rect.fromLTRB(
-      full.left,
-      full.top,
-      full.right,
-      full.bottom - (widget.isLast ? 0 : 1),
-    );
+    // _RackRowShell 已取消行间 1px 分隔线，抬升锚点直接取完整渲染盒尺寸，
+    // 避免非末行高度被扣减 1px 导致 HostCardPreview 内 Column 底部溢出。
+    final rect = box.localToGlobal(Offset.zero) & box.size;
     setState(() => _lifted = true);
     try {
       await showHostMenu(

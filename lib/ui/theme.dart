@@ -62,6 +62,25 @@ abstract final class SystemFonts {
   };
 }
 
+/// 根据页面/顶栏表面亮度生成一致的系统状态栏与导航栏样式（iOS / Android 同源）。
+/// - 浅色面（[Brightness.light]）：深色状态栏字/图标 + 深色导航栏图标；
+/// - 深色面（[Brightness.dark]）：浅色状态栏字/图标 + 浅色导航栏图标；
+/// - 透明状态栏，避免 Android 上默认叠加半透明灰底。
+SystemUiOverlayStyle systemUiOverlayStyleFor(
+  Brightness surfaceBrightness, {
+  Color? navigationBarColor,
+}) {
+  final isLight = surfaceBrightness == Brightness.light;
+  final iconBrightness = isLight ? Brightness.dark : Brightness.light;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarBrightness: surfaceBrightness,
+    statusBarIconBrightness: iconBrightness,
+    systemNavigationBarColor: navigationBarColor,
+    systemNavigationBarIconBrightness: iconBrightness,
+  );
+}
+
 /// 确保子树拥有与当前 [Theme] 亮度同步的 [MiuixTheme]。
 /// [WinSshApp] 根部已全局注入；页面骨架 / 独立组件测试若缺少祖先或明暗不同步，
 /// 由本桥接兜底补齐原版 [MiuixThemeData.of]，零颜色篡改。
@@ -103,15 +122,19 @@ class ForuiThemeBridge extends StatelessWidget {
   static final FThemeData _darkTheme = _buildForuiTheme(Brightness.dark);
 
   static FThemeData _buildForuiTheme(Brightness brightness) {
-    final fallback = SystemFonts.uiFallback;
-    if (fallback == null) {
-      return brightness == Brightness.dark
-          ? FTheme.neutral.dark.touch
-          : FTheme.neutral.light.touch;
-    }
-    final colors = brightness == Brightness.dark
+    final baseColors = brightness == Brightness.dark
         ? FColors.neutralDark
         : FColors.neutralLight;
+    final colors = baseColors.copyWith(
+      systemOverlayStyle: systemUiOverlayStyleFor(
+        brightness,
+        navigationBarColor: baseColors.background,
+      ),
+    );
+    final fallback = SystemFonts.uiFallback;
+    if (fallback == null) {
+      return FThemeData(touch: true, colors: colors);
+    }
     final typeface = FTypeface(fontFamilyFallback: fallback);
     return FThemeData(
       touch: true,
@@ -307,9 +330,10 @@ ThemeData buildAppTheme(
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      systemOverlayStyle: brightness == Brightness.light
-          ? SystemUiOverlayStyle.dark
-          : SystemUiOverlayStyle.light,
+      systemOverlayStyle: systemUiOverlayStyleFor(
+        brightness,
+        navigationBarColor: t.background,
+      ),
     ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: t.primary,

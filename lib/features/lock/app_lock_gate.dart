@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../state/app_lock_controller.dart';
+import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 import 'app_lock_verify_view.dart';
 
@@ -108,32 +110,36 @@ class _AppLockScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Material(
-      color: t.background,
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: AppSpacing.xl,
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - AppSpacing.xl * 2).clamp(
-                    0,
-                    double.infinity,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemUiOverlayStyleFor(
+        Theme.of(context).brightness,
+        navigationBarColor: t.background,
+      ),
+      child: Material(
+        color: t.background,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xl,
+                  vertical: AppSpacing.xl,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - AppSpacing.xl * 2)
+                        .clamp(0, double.infinity),
+                  ),
+                  child: Center(
+                    child: AppLockVerifyView(
+                      controller: controller,
+                      unlockApp: true,
+                    ),
                   ),
                 ),
-                child: Center(
-                  child: AppLockVerifyView(
-                    controller: controller,
-                    unlockApp: true,
-                  ),
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
