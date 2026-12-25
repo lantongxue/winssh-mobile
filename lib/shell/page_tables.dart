@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import '../features/easytier/easytier_console_page.dart';
 import '../features/hosts/host_edit_page.dart';
 import '../features/hosts/hosts_page.dart';
+import '../features/lock/app_lock_settings_page.dart';
+import '../features/lock/app_lock_setup_page.dart';
 import '../features/s3/s3_page.dart';
 import '../features/sessions/sessions_page.dart';
 import '../features/settings/about_page.dart';
@@ -52,6 +54,8 @@ List<GetPage> sessionTabPages() => [
 /// 设置 tab 栈：settings → 各子页。
 List<GetPage> settingsTabPages() => [
   GetPage(name: Routes.settings, page: () => const SettingsPage()),
+  GetPage(name: Routes.appLock, page: () => const AppLockSettingsPage()),
+  GetPage(name: Routes.appLockSetup, page: () => const AppLockSetupPage()),
   GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
   GetPage(name: Routes.keys, page: () => const KeysPage()),
   // 保留旧路径作为兼容别名，但不再提供本地导出/导入页。
@@ -75,6 +79,8 @@ List<GetPage> contentPages() => [
   _transfersPage(),
   GetPage(name: Routes.sessions, page: () => const SessionsPage()),
   GetPage(name: Routes.settings, page: () => const SettingsPage()),
+  GetPage(name: Routes.appLock, page: () => const AppLockSettingsPage()),
+  GetPage(name: Routes.appLockSetup, page: () => const AppLockSetupPage()),
   GetPage(name: Routes.knownHosts, page: () => const KnownHostsPage()),
   GetPage(name: Routes.keys, page: () => const KeysPage()),
   // 保留旧路径作为兼容别名，但不再提供本地导出/导入页。

@@ -140,6 +140,26 @@ void main() {
       expect(pathsXml.existsSync(), isTrue);
       expect(pathsXml.readAsStringSync().contains('updates/'), isTrue);
     });
+
+    test('main 清单声明 USE_BIOMETRIC 权限且注册 BiometricAuthPlugin.kt', () {
+      final xml = File(
+        'android/app/src/main/AndroidManifest.xml',
+      ).readAsStringSync();
+      expect(
+        _hasAndroidPermission(xml, 'android.permission.USE_BIOMETRIC'),
+        isTrue,
+      );
+      expect(
+        File(
+          'android/app/src/main/kotlin/net/winssh/app/BiometricAuthPlugin.kt',
+        ).existsSync(),
+        isTrue,
+      );
+      final mainActivity = File(
+        'android/app/src/main/kotlin/net/winssh/app/MainActivity.kt',
+      ).readAsStringSync();
+      expect(mainActivity.contains('BiometricAuthPlugin'), isTrue);
+    });
   });
 
   group('iOS Info.plist', () {
@@ -205,6 +225,25 @@ void main() {
         'ios/Runner.xcodeproj/project.pbxproj',
       ).readAsStringSync();
       expect(pbxproj.contains('AppUpdaterBridge.swift in Sources'), isTrue);
+    });
+
+    test('iOS 声明 NSFaceIDUsageDescription 并注册 BiometricAuthBridge.swift', () {
+      final xml = File(path).readAsStringSync();
+      final match = RegExp(
+        '<key>NSFaceIDUsageDescription</key>\\s*<string>([^<]*)</string>',
+      ).firstMatch(xml);
+      expect(match, isNotNull);
+      expect(match!.group(1)!.trim(), isNotEmpty);
+
+      expect(File('ios/Runner/BiometricAuthBridge.swift').existsSync(), isTrue);
+      final appDelegate = File(
+        'ios/Runner/AppDelegate.swift',
+      ).readAsStringSync();
+      expect(appDelegate.contains('BiometricAuthBridge'), isTrue);
+      final pbxproj = File(
+        'ios/Runner.xcodeproj/project.pbxproj',
+      ).readAsStringSync();
+      expect(pbxproj.contains('BiometricAuthBridge.swift in Sources'), isTrue);
     });
   });
 }

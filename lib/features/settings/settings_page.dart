@@ -7,9 +7,11 @@ import 'package:get/get.dart';
 
 import '../../routes.dart';
 import '../../shell/shell_controller.dart';
+import '../../state/app_lock_controller.dart';
 import '../../state/downloads_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/update_controller.dart';
+import '../lock/app_lock_verify_view.dart';
 import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/floating_dock.dart';
@@ -583,6 +585,32 @@ class SettingsPage extends StatelessWidget {
           AppGroup(
             title: 'settings.security'.tr,
             children: [
+              if (Get.isRegistered<AppLockController>())
+                Obx(() {
+                  final lock = Get.find<AppLockController>();
+                  final statusText = lock.enabled.value
+                      ? lockTypeLabel(lock.lockType.value)
+                      : 'settings.appLockOff'.tr;
+                  return AppListItem(
+                    leading: AppIconTile(
+                      icon: AppIcons.lockFill,
+                      color: t.primary,
+                    ),
+                    title: 'settings.appLock'.tr,
+                    trailing: _valueTrailing(context, statusText),
+                    onTap: () => shell.push(Routes.appLock),
+                  );
+                })
+              else
+                AppListItem(
+                  leading: AppIconTile(
+                    icon: AppIcons.lockFill,
+                    color: t.primary,
+                  ),
+                  title: 'settings.appLock'.tr,
+                  trailing: _chevron(t),
+                  onTap: () => shell.push(Routes.appLock),
+                ),
               AppListItem(
                 leading: AppIconTile(
                   icon: AppIcons.shieldCheckFill,

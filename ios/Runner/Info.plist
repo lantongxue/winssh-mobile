@@ -35,6 +35,8 @@
 	     连公网地址（如 https://alist.example.com）不受此限制。 -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>WinSSH 需要访问本地网络，以便连接局域网内的 SSH / SFTP / WebDAV 服务器。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>WinSSH 需要使用面容 ID 解锁应用，保护你的服务器连接与凭据安全。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

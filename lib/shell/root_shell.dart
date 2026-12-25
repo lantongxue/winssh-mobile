@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../routes.dart';
+import '../state/app_lock_controller.dart';
 import '../state/backup_sync_controller.dart';
 import '../state/downloads_controller.dart';
 import '../state/easytier_controller.dart';
@@ -19,6 +21,9 @@ import 'shell_controller.dart';
 class RootBinding extends Bindings {
   @override
   void dependencies() {
+    if (!Get.isRegistered<AppLockController>()) {
+      Get.put(AppLockController(), permanent: true);
+    }
     Get.put(SettingsController(), permanent: true);
     Get.put(HostsController(), permanent: true);
     Get.put(EasyTierController(), permanent: true);
@@ -54,13 +59,22 @@ class RootShell extends StatelessWidget {
     final regular = width >= AppBreakpoints.regular;
     final shell = Get.find<ShellController>();
     shell.regular = regular;
+    final lock = Get.isRegistered<AppLockController>()
+        ? Get.find<AppLockController>()
+        : null;
     final child = regular ? const RegularShell() : const CompactShell();
     return Obx(() {
-      final intercept = shell.shouldInterceptBack(isRegular: regular);
+      final isAppLocked = lock?.isLocked.value ?? false;
+      final intercept =
+          isAppLocked || shell.shouldInterceptBack(isRegular: regular);
       return PopScope(
         canPop: !intercept,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
+          if (isAppLocked) {
+            SystemNavigator.pop();
+            return;
+          }
           shell.handleSystemBack(isRegular: regular);
         },
         child: NotificationListener<NavigationNotification>(

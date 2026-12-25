@@ -17,6 +17,8 @@ abstract final class Routes {
   static const String transfers = '/transfers';
 
   static const String settings = '/settings';
+  static const String appLock = '/settings/app-lock';
+  static const String appLockSetup = '/settings/app-lock/setup';
   static const String knownHosts = '/settings/known-hosts';
   static const String keys = '/settings/keys';
   static const String backup = '/settings/backup';

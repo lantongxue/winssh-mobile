@@ -1,13 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
 import 'app.dart';
 import 'engine/api.dart';
 import 'engine/registry.dart';
+import 'security/app_lock_storage.dart';
+import 'state/app_lock_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 首帧前预加载启动密码状态，已启用时冷启动首帧即落锁，避免闪现主机/凭据内容。
+  final lockSnapshot = await SharedPreferencesAppLockStorage.preload();
+  Get.put(AppLockController(initialSnapshot: lockSnapshot), permanent: true);
   // 真实 Dart 引擎：dartssh2 + sqlite3 + pointycastle（§3.5）。
   Engine.register(await createEngineApi());
   _registerAssetLicenses();

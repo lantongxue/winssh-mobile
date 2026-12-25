@@ -7,6 +7,7 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity() {
     private var easyTierVpnPlugin: EasyTierVpnPlugin? = null
     private var appUpdaterPlugin: AppUpdaterPlugin? = null
+    private var biometricAuthPlugin: BiometricAuthPlugin? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -15,6 +16,10 @@ class MainActivity : FlutterActivity() {
             messenger = flutterEngine.dartExecutor.binaryMessenger,
         )
         appUpdaterPlugin = AppUpdaterPlugin(
+            activity = this,
+            messenger = flutterEngine.dartExecutor.binaryMessenger,
+        )
+        biometricAuthPlugin = BiometricAuthPlugin(
             activity = this,
             messenger = flutterEngine.dartExecutor.binaryMessenger,
         )
@@ -36,6 +41,8 @@ class MainActivity : FlutterActivity() {
         easyTierVpnPlugin = null
         appUpdaterPlugin?.dispose()
         appUpdaterPlugin = null
+        biometricAuthPlugin?.dispose()
+        biometricAuthPlugin = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

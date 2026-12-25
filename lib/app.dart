@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 
+import 'features/lock/app_lock_gate.dart';
 import 'l10n/translations.dart';
 import 'routes.dart';
 import 'shell/root_shell.dart';
@@ -58,14 +59,15 @@ class WinSshApp extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium!,
             child: child ?? const SizedBox.shrink(),
           );
+          final gated = AppLockGate(child: content);
           return MiuixThemeBridge(
             child: ForuiThemeBridge.root(
               brightness: brightness,
               child: switch (vs) {
-                VisualStyle.forui => AppForuiToastHost(child: content),
+                VisualStyle.forui => AppForuiToastHost(child: gated),
                 VisualStyle.miuix => Stack(
                   children: [
-                    content,
+                    gated,
                     Positioned(
                       left: 0,
                       right: 0,
@@ -74,7 +76,7 @@ class WinSshApp extends StatelessWidget {
                     ),
                   ],
                 ),
-                VisualStyle.classic => content,
+                VisualStyle.classic => gated,
               },
             ),
           );

@@ -68,6 +68,8 @@ abstract final class AppIcons {
   static const String key = 'key-round';
   static const String lock = 'lock';
   static const String fingerprint = 'fingerprint';
+  static const String biometric = 'biometric';
+  static const String backspace = 'backspace';
   static const String sun = 'sun';
   static const String moon = 'moon';
   static const String monitor = 'monitor';
@@ -102,6 +104,13 @@ abstract final class AppIcons {
   static const String keepaliveFill = 'keepalive-fill';
   static const String shieldCheckFill = 'shield-check-fill';
   static const String keyFill = 'key-fill';
+  static const String lockFill = 'lock-fill';
+  static const String lockOpenFill = 'lock-open-fill';
+  static const String lockCircleFill = 'lock-circle-fill';
+  static const String biometricFill = 'biometric-fill';
+  static const String pinFill = 'pin-fill';
+  static const String patternFill = 'pattern-fill';
+  static const String timerFill = 'timer-fill';
   static const String infoFill = 'info-fill';
   static const String gridFill = 'grid-fill';
   static const String refreshFill = 'refresh-fill';

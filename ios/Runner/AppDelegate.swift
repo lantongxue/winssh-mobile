@@ -18,5 +18,8 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppUpdaterBridge") {
       AppUpdaterBridge.shared.register(with: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BiometricAuthBridge") {
+      BiometricAuthBridge.shared.register(with: registrar.messenger())
+    }
   }
 }
