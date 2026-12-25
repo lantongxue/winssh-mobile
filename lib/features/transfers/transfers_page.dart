@@ -66,7 +66,6 @@ class _TransfersPageState extends State<TransfersPage> {
           title: selecting
               ? 'transfers.selectedCount'.trParams({'count': '$selCount'})
               : 'transfers.title'.tr,
-          subtitle: selecting ? null : 'transfers.subtitle'.tr,
           centerTitle: selecting,
           showBack: !selecting,
           bordered: true,

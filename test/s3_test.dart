@@ -951,16 +951,15 @@ void main() {
         expect(sessions.entries.first.s3DisplayPath, '/prod-assets/releases/v2.4');
         expect(sessions.hasActiveSessionForHost('s3-deep'), isTrue);
 
-        // 2. Pop S3Page -> session remains alive in Hosts live strip and SessionsPage
+        // 2. Pop S3Page -> session remains alive without the home live strip
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
 
         expect(sessions.activeCount, 1);
-        expect(find.text('Live sessions'), findsOneWidget);
-        expect(find.textContaining('/prod-assets/releases/v2.4'), findsOneWidget);
+        expect(find.text('Live sessions'), findsNothing);
 
         // 3. Open Sessions tab -> S3 session card shows path preview without SFTP/Disconnect buttons
-        await tester.tap(find.text('All sessions →'));
+        await tester.tap(find.text('Sessions').first);
         await tester.pumpAndSettle();
         expect(find.text('OSS Deep'), findsOneWidget);
         expect(find.text('/prod-assets/releases/v2.4'), findsOneWidget);

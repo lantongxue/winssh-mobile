@@ -10,7 +10,6 @@ import '../../state/easytier_controller.dart';
 import '../../state/hosts_controller.dart';
 import '../../state/sessions_controller.dart';
 import '../../state/settings_controller.dart';
-import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/chip.dart';
 import '../../ui/feedback.dart';
@@ -24,7 +23,7 @@ import '../../ui/tokens.dart';
 import 'host_actions.dart';
 
 /// 主机浏览器（V3 精密主机工作台）：
-/// 范围/分组快跳轨 + 活跃会话直跳微卡（含终端尾输出）+ 一体化可折叠机架分组卡 / 双列卡片网格
+/// 范围/分组快跳轨 + 一体化可折叠机架分组卡 / 双列卡片网格
 /// + 真实 OS 徽标 + 行内左滑快捷操作 + 长按原地抬升浮层。
 ///
 /// 紧凑壳主机页与平板侧栏共用同一个组件；[dense] 只调整内缩与信息密度，
@@ -49,9 +48,7 @@ class HostBrowser extends StatelessWidget {
             : const _EmptyHostsOnboarding();
       }
 
-      final activeSessions = sessions.readyEntries.toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final activeCount = activeSessions.length;
+      final activeCount = sessions.readyEntries.length;
 
       // 最后一个活跃会话关闭后自动退出「仅看活跃」筛选，避免列表空掉。
       if (activeCount == 0 && hosts.activeOnly.value) {
@@ -63,11 +60,6 @@ class HostBrowser extends StatelessWidget {
       final views = hosts.grouped;
       final isGrid = !dense && settings.hostsGridView.value;
       final query = hosts.query.value;
-      final isNarrowed =
-          query.trim().isNotEmpty ||
-          hosts.activeOnly.value ||
-          hosts.kindFilter.value != null ||
-          hosts.groupFilter.value != null;
 
       return Column(
         children: [
@@ -84,10 +76,6 @@ class HostBrowser extends StatelessWidget {
                 : CustomScrollView(
                     cacheExtent: 420,
                     slivers: [
-                      if (!dense && activeSessions.isNotEmpty && !isNarrowed)
-                        SliverToBoxAdapter(
-                          child: _LiveSessionsStrip(sessions: activeSessions),
-                        ),
                       for (final view in views)
                         if (isGrid)
                           _FleetGridGroupSection(
@@ -332,235 +320,6 @@ class _ScopeDivider extends StatelessWidget {
         height: 14,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         color: color,
-      ),
-    );
-  }
-}
-
-/// V3 运行中会话直跳微卡条（替代 V2 文本横幅）：
-/// 展示实时运行中的 SSH 会话及其 1 行终端尾输出，点按 1 次直达目标终端；无活跃会话时不渲染。
-class _LiveSessionsStrip extends StatelessWidget {
-  const _LiveSessionsStrip({required this.sessions});
-
-  final List<SessionEntry> sessions;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final shell = Get.find<ShellController>();
-
-    Widget cards;
-    if (sessions.length == 1) {
-      cards = _LiveMiniCard(entry: sessions.first);
-    } else if (sessions.length == 2) {
-      cards = Row(
-        children: [
-          Expanded(child: _LiveMiniCard(entry: sessions[0])),
-          const SizedBox(width: 8),
-          Expanded(child: _LiveMiniCard(entry: sessions[1])),
-        ],
-      );
-    } else {
-      cards = SizedBox(
-        height: 68,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: sessions.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (_, i) =>
-              SizedBox(width: 176, child: _LiveMiniCard(entry: sessions[i])),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 2, right: 2, bottom: 7),
-            child: Row(
-              children: [
-                AppStatusDot(color: t.teal, size: 6.5, glow: true),
-                const SizedBox(width: 6),
-                Text(
-                  'hosts.liveStripTitle'.tr,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: t.mutedForeground,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-                const Spacer(),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => shell.switchTab(1),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(
-                      'hosts.allSessions'.tr,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: t.teal,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          cards,
-        ],
-      ),
-    );
-  }
-}
-
-class _LiveMiniCard extends StatelessWidget {
-  const _LiveMiniCard({required this.entry});
-
-  final SessionEntry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final shell = Get.find<ShellController>();
-    final radius = t.isMiuix ? 18.0 : 14.0;
-    final elapsedMins = DateTime.now().difference(entry.createdAt).inMinutes;
-    final statusBadge = elapsedMins < 1
-        ? 'session.stateReady'.tr
-        : '${elapsedMins}m';
-
-    return AppSolidScope(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
-          onTap: () => shell.openSession(entry.id),
-          child: Ink(
-            padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
-            decoration: BoxDecoration(
-              color: (t.isMiuix || t.isForui) ? t.card : null,
-              gradient: (t.isMiuix || t.isForui)
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        t.teal.withValues(alpha: t.isDark ? 0.11 : 0.085),
-                        t.card,
-                      ],
-                      stops: const [0.0, 0.72],
-                    ),
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: t.tealRing),
-              boxShadow: t.cardShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        entry.host.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                          color: t.foreground,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5.5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.tealSoft,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Text(
-                        statusBadge,
-                        style: TextStyle(
-                          fontFamily: 'JetBrains Mono',
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                          color: t.teal,
-                          height: 1.05,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Obx(() {
-                  final isS3 = entry.isS3;
-                  final isWebdav = entry.isWebdav;
-                  final tail = isS3
-                      ? (entry.s3Path.value == '/' &&
-                                entry.host.s3Settings.bucket.trim().isEmpty
-                            ? 's3.allBuckets'.tr
-                            : entry.s3DisplayPath)
-                      : isWebdav
-                      ? entry.webdavDisplayPath
-                      : (entry.recentLines.isNotEmpty
-                            ? entry.recentLines.last
-                            : _displayEndpoint(entry.host));
-                  final prefix = isS3
-                      ? 'S3 '
-                      : isWebdav
-                      ? 'DAV '
-                      : r'$ ';
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: t.termMiniBg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: t.dividerHairline),
-                    ),
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: prefix,
-                            style: TextStyle(
-                              fontFamily: 'JetBrains Mono',
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: isS3 ? t.warning : t.teal,
-                            ),
-                          ),
-                          TextSpan(
-                            text: tail,
-                            style: TextStyle(
-                              fontFamily: 'JetBrains Mono',
-                              fontSize: 10,
-                              color: t.mutedForeground,
-                            ),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

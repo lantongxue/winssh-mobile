@@ -1012,11 +1012,11 @@ void main() {
       Navigator.of(tester.element(find.text('下载'))).pop();
       await tester.pumpAndSettle();
 
-      // 3. Back to Hosts -> active session strip shows DAV /documents/reports
+      // 3. Back to Hosts -> live strip is hidden while WebDAV session stays active
       await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
-      expect(find.text('运行中会话'), findsOneWidget);
-      expect(find.textContaining('/documents/reports'), findsOneWidget);
+      expect(find.text('运行中会话'), findsNothing);
+      expect(sessions.activeCount, 1);
 
       // 4. SessionsPage shows WebDAV session card & resumes exact path on tap
       shell.push(Routes.sessions);

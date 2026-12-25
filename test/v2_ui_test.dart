@@ -111,7 +111,7 @@ void main() {
       final entry = sessions.entries.first;
       expect(sessions.hasActiveSessionForHost(entry.host.id), isTrue);
 
-      // 返回主机页：标题旁出现交互式在线胶囊 + 顶部运行中会话直跳微卡条，点「全部会话 →」直达会话页。
+      // 返回主机页：标题旁出现交互式在线胶囊，首页不再展示运行中会话条；切到会话页。
       Get.back(id: NavIds.hosts);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -119,9 +119,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('1 live'), findsAtLeastNWidgets(1));
-      expect(find.text('Live sessions'), findsOneWidget);
+      expect(find.text('Live sessions'), findsNothing);
 
-      await tester.tap(find.text('All sessions →'));
+      await tester.tap(find.text('Sessions').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 

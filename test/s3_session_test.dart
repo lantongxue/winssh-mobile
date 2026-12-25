@@ -220,12 +220,12 @@ void main() {
     expect(find.text('app.apk'), findsOneWidget);
     expect(sessions.activeCount, 1);
 
-    // 2. 点击左上角返回回到主机页 -> 活跃会话条显示 S3 深路径
+    // 2. 点击左上角返回回到主机页 -> 首页不再展示运行中会话条，但会话保持存活
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
 
-    expect(find.text('运行中会话'), findsOneWidget);
-    expect(find.textContaining('/prod-assets/releases/v2.4'), findsOneWidget);
+    expect(find.text('运行中会话'), findsNothing);
+    expect(sessions.activeCount, 1);
 
     // 3. 进入会话页 -> 展示 S3 会话卡与路径预览，且无 SFTP/断开按钮
     shell.push(Routes.sessions);
