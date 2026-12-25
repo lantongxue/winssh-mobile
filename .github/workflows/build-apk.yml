@@ -344,3 +344,36 @@ jobs:
           body_path: NOTES.md
           generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+  # 正式发版成功后按「满 20 删前 19」滚动清理过时的 release 与 tag，与桌面端
+  # `winssh-pro` 保持一致的版本清理策略（满 20 进 1，例如 v0.0.20 → v0.1.0）：
+  # 清理永远至少保留最新的 1 个版本，下次发版的 git-cliff 仍能找到上一个 tag
+  # 生成区间变更日志。
+  #
+  # 拆成独立 job 而不是塞进 release job 的最后一步：
+  # * 清理跑在发版之后，哪怕清理遇到 GitHub API 抖动，release 已经变绿，
+  #   点「Re-run failed jobs」只重跑清理即可，不会重复上传 APK。
+  # * 顶层权限为 contents: read，这里显式声明 contents: write 才能删除
+  #   release 与远端 tag。
+  cleanup:
+    name: Clean up outdated releases
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out cleanup script
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tool/cleanup_releases.py
+          sparse-checkout-cone-mode: false
+
+      - name: Prune outdated releases and tags
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CURRENT_TAG: ${{ github.ref_name }}
+        run: python3 tool/cleanup_releases.py --current-tag "${CURRENT_TAG}"
