@@ -253,7 +253,7 @@ class _ScopeRail extends StatelessWidget {
     ];
 
     if (showGroups) {
-      items.add(_ScopeDivider(color: t.borderStrong));
+      items.add(const SizedBox(width: 4));
       for (final g in hosts.groups) {
         final label = g.name.isEmpty ? 'hosts.ungrouped'.tr : g.name;
         final c = groupCounts[g.id] ?? 0;
@@ -271,7 +271,7 @@ class _ScopeRail extends StatelessWidget {
     }
 
     if (showKinds) {
-      items.add(_ScopeDivider(color: t.borderStrong));
+      items.add(const SizedBox(width: 4));
       for (final kind in presentKinds) {
         final c = kindCounts[kind];
         items.add(
@@ -292,9 +292,9 @@ class _ScopeRail extends StatelessWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(padding, 0, 0, dense ? 8 : 10),
+      padding: EdgeInsets.fromLTRB(padding, 2, 0, dense ? 8 : 10),
       child: SizedBox(
-        height: dense ? 25 : 27,
+        height: dense ? 26 : 29,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.only(right: padding),
@@ -307,27 +307,9 @@ class _ScopeRail extends StatelessWidget {
   }
 }
 
-class _ScopeDivider extends StatelessWidget {
-  const _ScopeDivider({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 1,
-        height: 14,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        color: color,
-      ),
-    );
-  }
-}
-
-/// V3 一体化可折叠「机架」分组卡片（列表态）：
-/// 保持 [SliverMainAxisGroup] + pinned [SliverPersistentHeader] + 虚拟化 [SliverList]，
-/// 展开态顶栏与主机行严丝合缝构成完整模块，折叠态收拢为 44pt 摘要条并预览组内 OS 微标。
+/// V3 无分隔线极简分组（列表态）：
+/// 展开态分组标题轻量浮于画布之上（无顶栏底箱、无分隔横线），下方主机行聚合为一体圆角卡片；
+/// 折叠态收拢为 48pt 摘要卡片并预览组内 OS / 协议微标。
 class _RackGroupSection extends StatefulWidget {
   const _RackGroupSection({
     super.key,
@@ -454,11 +436,12 @@ class _RackGroupSectionState extends State<_RackGroupSection>
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
               final host = view.hosts[index];
+              final isFirst = index == 0;
               final isLast = index == view.hosts.length - 1;
               final row = _HostRow(
                 host: host,
                 dense: widget.dense,
-                isFirst: false,
+                isFirst: isFirst,
                 isLast: isLast,
                 radius: cardRadius,
                 hPad: hPad,
@@ -472,22 +455,24 @@ class _RackGroupSectionState extends State<_RackGroupSection>
               );
             }, childCount: view.hosts.length),
           ),
-        SliverToBoxAdapter(child: SizedBox(height: widget.dense ? 8 : 11)),
+        SliverToBoxAdapter(child: SizedBox(height: widget.dense ? 10 : 14)),
       ],
     );
   }
 }
 
-/// 机架分组卡片行外壳：延续机架顶栏的左右描边与底色，末行闭合底部圆角；
-/// MIUIX 模式使用无硬描边卡片，并保留内部分隔细线。
+/// 分组卡片行外壳：首尾行闭合圆角，行间零分隔线（靠留白与 40×40 实心图标建立自然节奏）。
+/// MIUIX 模式无外描边；Classic / Forui 仅保留卡片外廓 1px 描边。
 class _RackRowShell extends StatelessWidget {
   const _RackRowShell({
     super.key,
+    required this.isFirst,
     required this.isLast,
     required this.radius,
     required this.child,
   });
 
+  final bool isFirst;
   final bool isLast;
   final double radius;
   final Widget child;
@@ -496,23 +481,17 @@ class _RackRowShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final classic = !AppStyle.isMiuix(context);
-    final borderRadius = isLast
-        ? BorderRadius.vertical(bottom: Radius.circular(radius))
-        : null;
+    final BorderRadius? borderRadius;
+    if (isFirst && isLast) {
+      borderRadius = BorderRadius.circular(radius);
+    } else if (isFirst) {
+      borderRadius = BorderRadius.vertical(top: Radius.circular(radius));
+    } else if (isLast) {
+      borderRadius = BorderRadius.vertical(bottom: Radius.circular(radius));
+    } else {
+      borderRadius = null;
+    }
     final side = BorderSide(color: t.cardBorder);
-    final inner = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        child,
-        if (!isLast)
-          Divider(
-            height: 1,
-            indent: 62,
-            endIndent: 12,
-            color: t.dividerHairline,
-          ),
-      ],
-    );
     return AppSolidScope(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -520,15 +499,16 @@ class _RackRowShell extends StatelessWidget {
           borderRadius: borderRadius,
           border: classic
               ? Border(
+                  top: isFirst ? side : BorderSide.none,
                   left: side,
                   right: side,
                   bottom: isLast ? side : BorderSide.none,
                 )
               : null,
         ),
-        child: isLast
-            ? ClipRRect(borderRadius: borderRadius!, child: inner)
-            : inner,
+        child: borderRadius != null
+            ? ClipRRect(borderRadius: borderRadius, child: child)
+            : child,
       ),
     );
   }
@@ -566,7 +546,7 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
   final void Function(BuildContext)? onMenu;
 
   double get _height =>
-      openBottom ? (dense ? 34.0 : 38.0) : (dense ? 38.0 : 44.0);
+      openBottom ? (dense ? 30.0 : 34.0) : (dense ? 40.0 : 48.0);
 
   @override
   double get minExtent => _height;
@@ -582,50 +562,58 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     final t = context.tokens;
     final classic = !AppStyle.isMiuix(context);
-    final corners = openBottom
-        ? BorderRadius.vertical(top: Radius.circular(radius))
-        : BorderRadius.circular(radius);
-    final side = BorderSide(color: t.cardBorder);
 
+    // 展开态：轻量标题栏直接浮于画布之上（无卡片头框、无底部分隔线），
+    // 吸顶滚动时自然以画布底色遮盖下方滚过的主机行，彻底杜绝圆角露直角与重线条感。
+    if (openBottom) {
+      return SizedBox(
+        height: _height,
+        child: ColoredBox(
+          color: background,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: _RackHeaderContent(
+              title: title,
+              count: count,
+              liveCount: liveCount,
+              expanded: expanded,
+              openBottom: true,
+              dense: dense,
+              previewPlatforms: previewPlatforms,
+              onTap: onTap,
+              onMenu: onMenu,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 折叠态：独立圆角摘要卡片，展示组名与 OS / 协议微标预览。
+    final corners = BorderRadius.circular(radius);
     return SizedBox(
       height: _height,
       child: ColoredBox(
-        color: overlapsContent ? background : Colors.transparent,
+        color: background,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: hPad),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: openBottom ? t.cardHeader : t.card,
+              color: t.card,
               borderRadius: corners,
-              border: classic
-                  ? Border(
-                      top: side,
-                      left: side,
-                      right: side,
-                      bottom: openBottom ? BorderSide.none : side,
-                    )
-                  : null,
+              border: classic ? Border.all(color: t.cardBorder) : null,
             ),
             child: ClipRRect(
               borderRadius: corners,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: _RackHeaderContent(
-                      title: title,
-                      count: count,
-                      liveCount: liveCount,
-                      expanded: expanded,
-                      openBottom: openBottom,
-                      dense: dense,
-                      previewPlatforms: previewPlatforms,
-                      onTap: onTap,
-                      onMenu: onMenu,
-                    ),
-                  ),
-                  if (openBottom)
-                    Divider(height: 1, thickness: 1, color: t.dividerHairline),
-                ],
+              child: _RackHeaderContent(
+                title: title,
+                count: count,
+                liveCount: liveCount,
+                expanded: expanded,
+                openBottom: false,
+                dense: dense,
+                previewPlatforms: previewPlatforms,
+                onTap: onTap,
+                onMenu: onMenu,
               ),
             ),
           ),
@@ -689,7 +677,12 @@ class _RackHeaderContent extends StatelessWidget {
         onTap: onTap,
         onLongPress: onMenu == null ? null : () => onMenu!(context),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(dense ? 10 : 12, 0, dense ? 6 : 8, 0),
+          padding: EdgeInsets.fromLTRB(
+            openBottom ? 4 : (dense ? 12 : 14),
+            0,
+            openBottom ? 0 : (dense ? 6 : 8),
+            0,
+          ),
           child: Row(
             children: [
               // 左侧标题组独占 Expanded，避免 Flexible + Spacer 平分剩余空间导致右侧 ⋮ 偏中。
@@ -697,60 +690,43 @@ class _RackHeaderContent extends StatelessWidget {
                 child: Row(
                   children: [
                     AnimatedRotation(
-                      turns: expanded ? 0.25 : 0,
+                      turns: openBottom ? 0.25 : 0,
                       duration: motion,
                       curve: AppMotion.curve,
                       child: AppIcon(
                         AppIcons.chevronRight,
-                        size: 12.5,
+                        size: 11.5,
                         color: t.faintForeground,
+                        preserveColor: true,
                       ),
                     ),
                     const SizedBox(width: 6),
-                    AppIcon(
-                      expanded ? AppIcons.folderOpen : AppIcons.folder,
-                      size: dense ? 13.5 : 15,
-                      color: t.coral,
-                    ),
-                    const SizedBox(width: 7),
                     Flexible(
                       child: Text(
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: dense ? 12 : (openBottom ? 12.5 : 13),
+                          fontSize: dense ? 12 : (openBottom ? 12.5 : 13.5),
                           fontWeight: FontWeight.w600,
                           letterSpacing: -0.1,
-                          color: openBottom
-                              ? t.foreground.withValues(alpha: 0.84)
-                              : t.foreground,
+                          color: openBottom ? t.mutedForeground : t.foreground,
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6.5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.well,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Text(
-                        '$count',
-                        style: TextStyle(
-                          fontFamily: 'JetBrains Mono',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: t.mutedForeground,
-                          height: 1.05,
-                        ),
+                    Text(
+                      '$count',
+                      style: TextStyle(
+                        fontFamily: 'JetBrains Mono',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: t.faintForeground,
+                        height: 1.05,
                       ),
                     ),
                     if (liveCount > 0) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 7),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,
@@ -835,6 +811,7 @@ class _GroupMenuButton extends StatelessWidget {
               AppIcons.ellipsisVertical,
               size: 14.5,
               color: t.faintForeground,
+              preserveColor: true,
             ),
           ),
         ),
@@ -869,7 +846,7 @@ class _FleetGridGroupSection extends StatelessWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg + 2,
+              AppSpacing.lg + 4,
               2,
               AppSpacing.lg,
               8,
@@ -883,9 +860,12 @@ class _FleetGridGroupSection extends StatelessWidget {
                     child: Row(
                       children: [
                         AppIcon(
-                          view.expanded ? AppIcons.folderOpen : AppIcons.folder,
-                          size: 14.5,
-                          color: t.coral,
+                          view.expanded
+                              ? AppIcons.chevronDown
+                              : AppIcons.chevronRight,
+                          size: 11.5,
+                          color: t.faintForeground,
+                          preserveColor: true,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -896,29 +876,19 @@ class _FleetGridGroupSection extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: t.foreground.withValues(alpha: 0.84),
+                              color: t.mutedForeground,
                             ),
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6.5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: t.well,
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text(
-                            '${view.count}',
-                            style: TextStyle(
-                              fontFamily: 'JetBrains Mono',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: t.mutedForeground,
-                              height: 1.05,
-                            ),
+                        Text(
+                          '${view.count}',
+                          style: TextStyle(
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: t.faintForeground,
+                            height: 1.05,
                           ),
                         ),
                         if (liveInGroup > 0) ...[
@@ -1125,7 +1095,6 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                   label: 'hosts.desktopOnly'.tr,
                                   fg: t.faintForeground,
                                   bg: t.well,
-                                  border: t.cardBorder,
                                 )
                               else if (host.isS3)
                                 _MicroBadge(
@@ -1189,13 +1158,8 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                             color: t.mutedForeground,
                           ),
                           const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.only(top: 7),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                top: BorderSide(color: t.dividerHairline),
-                              ),
-                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
                             child: Row(
                               children: [
                                 if (host.connectable) ...[
@@ -1296,12 +1260,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 if (host.connectable)
                                   Material(
                                     color: t.well,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7),
-                                      side: classic
-                                          ? BorderSide(color: t.cardBorder)
-                                          : BorderSide.none,
-                                    ),
+                                    borderRadius: BorderRadius.circular(7),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => shell.openHostSftp(host),
@@ -1316,7 +1275,8 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                             AppIcon(
                                               AppIcons.folder,
                                               size: 11,
-                                              color: t.coral,
+                                              color: t.mutedForeground,
+                                              preserveColor: true,
                                             ),
                                             const SizedBox(width: 3.5),
                                             Text(
@@ -1325,7 +1285,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                                 fontFamily: 'JetBrains Mono',
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w600,
-                                                color: t.coral,
+                                                color: t.mutedForeground,
                                                 height: 1.0,
                                               ),
                                             ),
@@ -1337,12 +1297,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 else if (host.isFtp)
                                   Material(
                                     color: t.tealSoft,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7),
-                                      side: BorderSide(
-                                        color: t.teal.withValues(alpha: 0.28),
-                                      ),
-                                    ),
+                                    borderRadius: BorderRadius.circular(7),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => shell.openFtp(host.id),
@@ -1358,6 +1313,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                               AppIcons.folder,
                                               size: 11,
                                               color: t.teal,
+                                              preserveColor: true,
                                             ),
                                             const SizedBox(width: 3.5),
                                             Text(
@@ -1378,14 +1334,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 else if (host.isS3)
                                   Material(
                                     color: t.warningSoft,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7),
-                                      side: BorderSide(
-                                        color: t.warning.withValues(
-                                          alpha: 0.28,
-                                        ),
-                                      ),
-                                    ),
+                                    borderRadius: BorderRadius.circular(7),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => shell.openS3(host.id),
@@ -1405,6 +1354,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                                   : AppIcons.folder,
                                               size: 11,
                                               color: t.warning,
+                                              preserveColor: true,
                                             ),
                                             const SizedBox(width: 3.5),
                                             Text(
@@ -1428,12 +1378,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 else if (host.isWebdav)
                                   Material(
                                     color: t.tealSoft,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7),
-                                      side: BorderSide(
-                                        color: t.teal.withValues(alpha: 0.28),
-                                      ),
-                                    ),
+                                    borderRadius: BorderRadius.circular(7),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => shell.openWebdav(host.id),
@@ -1449,6 +1394,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                               AppIcons.folder,
                                               size: 11,
                                               color: t.teal,
+                                              preserveColor: true,
                                             ),
                                             const SizedBox(width: 3.5),
                                             Text(
@@ -1468,16 +1414,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                 else if (host.isEasyTier)
                                   Material(
                                     color: isLive ? t.tealSoft : t.well,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(7),
-                                      side: BorderSide(
-                                        color: isLive
-                                            ? t.tealRing
-                                            : (classic
-                                                  ? t.cardBorder
-                                                  : Colors.transparent),
-                                      ),
-                                    ),
+                                    borderRadius: BorderRadius.circular(7),
                                     clipBehavior: Clip.antiAlias,
                                     child: InkWell(
                                       onTap: () => toggleEasyTierHost(host),
@@ -1495,6 +1432,7 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                               color: isLive
                                                   ? t.teal
                                                   : t.mutedForeground,
+                                              preserveColor: true,
                                             ),
                                             const SizedBox(width: 3.5),
                                             Text(
@@ -1838,6 +1776,7 @@ class _HostRowState extends State<_HostRow>
         padding: EdgeInsets.symmetric(horizontal: widget.hPad),
         child: _RackRowShell(
           key: _shellKey,
+          isFirst: widget.isFirst,
           isLast: widget.isLast,
           radius: widget.radius,
           child: body,
@@ -1876,7 +1815,7 @@ class _SwipeActionPill extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppIcon(icon, size: 13.5, color: fg),
+              AppIcon(icon, size: 13.5, color: fg, preserveColor: true),
               const SizedBox(height: 2),
               Text(
                 label,
@@ -1955,7 +1894,6 @@ Widget _hostTileBody(
   bool interactive = true,
 }) {
   final t = context.tokens;
-  final classic = !AppStyle.isMiuix(context);
   final hosts = Get.find<HostsController>();
   final shell = Get.find<ShellController>();
   final easytier = Get.isRegistered<EasyTierController>()
@@ -1976,10 +1914,10 @@ Widget _hostTileBody(
 
   final content = Padding(
     padding: EdgeInsets.fromLTRB(
-      dense ? 11 : 13,
-      dense ? 8 : 10,
+      dense ? 11 : 14,
+      dense ? 8.5 : 11.5,
       dense ? 10 : 12,
-      dense ? 8 : 10,
+      dense ? 8.5 : 11.5,
     ),
     child: Row(
       children: [
@@ -1989,10 +1927,10 @@ Widget _hostTileBody(
           connectable: host.connectable,
           live: isLive,
           s3RootMode: s3RootMode,
-          size: dense ? 30.0 : 38.0,
-          radius: dense ? 8.5 : 11.0,
+          size: dense ? 30.0 : 40.0,
+          radius: dense ? 8.5 : 12.0,
         ),
-        SizedBox(width: dense ? 9 : 11),
+        SizedBox(width: dense ? 9 : 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2044,12 +1982,16 @@ Widget _hostTileBody(
                             monospace: true,
                           ),
                         ],
-                        const SizedBox(width: 5),
-                        _MicroBadge(
-                          label: 'hosts.desktopOnly'.tr,
-                          fg: t.faintForeground,
-                          bg: t.well,
-                          border: t.cardBorder,
+                        const SizedBox(width: 5.5),
+                        Text(
+                          'hosts.desktopOnly'.tr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                            color: t.faintForeground,
+                          ),
                         ),
                       ] else if (host.isSupported &&
                           host.isS3 &&
@@ -2204,8 +2146,9 @@ Widget _hostTileBody(
             padding: const EdgeInsets.only(right: 2),
             child: AppIcon(
               AppIcons.chevronRight,
-              size: 15,
+              size: 14,
               color: t.faintForeground,
+              preserveColor: true,
             ),
           ),
         ],
@@ -2216,10 +2159,7 @@ Widget _hostTileBody(
               message: 'ftp.openBrowser'.tr,
               child: Material(
                 color: t.tealSoft,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(classic ? 10 : 11),
-                  side: BorderSide(color: t.teal.withValues(alpha: 0.28)),
-                ),
+                borderRadius: BorderRadius.circular(10),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => shell.openFtp(host.id),
@@ -2227,7 +2167,12 @@ Widget _hostTileBody(
                     width: 34,
                     height: 34,
                     child: Center(
-                      child: AppIcon(AppIcons.folder, size: 15, color: t.teal),
+                      child: AppIcon(
+                        AppIcons.folder,
+                        size: 15,
+                        color: t.teal,
+                        preserveColor: true,
+                      ),
                     ),
                   ),
                 ),
@@ -2238,12 +2183,7 @@ Widget _hostTileBody(
               message: 'hosts.sftpShortcut'.tr,
               child: Material(
                 color: t.well,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(classic ? 10 : 11),
-                  side: classic
-                      ? BorderSide(color: t.cardBorder)
-                      : BorderSide.none,
-                ),
+                borderRadius: BorderRadius.circular(10),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => shell.openHostSftp(host),
@@ -2251,7 +2191,12 @@ Widget _hostTileBody(
                     width: 34,
                     height: 34,
                     child: Center(
-                      child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
+                      child: AppIcon(
+                        AppIcons.folder,
+                        size: 15,
+                        color: t.mutedForeground,
+                        preserveColor: true,
+                      ),
                     ),
                   ),
                 ),
@@ -2263,11 +2208,15 @@ Widget _hostTileBody(
               height: 34,
               decoration: BoxDecoration(
                 color: t.well,
-                borderRadius: BorderRadius.circular(classic ? 10 : 11),
-                border: classic ? Border.all(color: t.cardBorder) : null,
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
-                child: AppIcon(AppIcons.folder, size: 15, color: t.coral),
+                child: AppIcon(
+                  AppIcons.folder,
+                  size: 15,
+                  color: t.mutedForeground,
+                  preserveColor: true,
+                ),
               ),
             ),
         ],
@@ -2278,14 +2227,7 @@ Widget _hostTileBody(
               message: isLive ? 'easytier.stop'.tr : 'easytier.start'.tr,
               child: Material(
                 color: isLive ? t.tealSoft : t.well,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(classic ? 10 : 11),
-                  side: isLive
-                      ? BorderSide(color: t.tealRing)
-                      : (classic
-                            ? BorderSide(color: t.cardBorder)
-                            : BorderSide.none),
-                ),
+                borderRadius: BorderRadius.circular(10),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => toggleEasyTierHost(host),
@@ -2297,6 +2239,7 @@ Widget _hostTileBody(
                         AppIcons.power,
                         size: 15,
                         color: isLive ? t.teal : t.mutedForeground,
+                        preserveColor: true,
                       ),
                     ),
                   ),
@@ -2309,14 +2252,14 @@ Widget _hostTileBody(
               height: 34,
               decoration: BoxDecoration(
                 color: isLive ? t.tealSoft : t.well,
-                borderRadius: BorderRadius.circular(classic ? 10 : 11),
-                border: classic ? Border.all(color: t.cardBorder) : null,
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
                 child: AppIcon(
                   AppIcons.power,
                   size: 15,
                   color: isLive ? t.teal : t.mutedForeground,
+                  preserveColor: true,
                 ),
               ),
             ),
@@ -2352,14 +2295,12 @@ class _MicroBadge extends StatelessWidget {
     required this.label,
     required this.fg,
     required this.bg,
-    this.border,
     this.monospace = false,
   });
 
   final String label;
   final Color fg;
   final Color bg;
-  final Color? border;
   final bool monospace;
 
   @override
@@ -2369,7 +2310,6 @@ class _MicroBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.full),
-        border: border != null ? Border.all(color: border!) : null,
       ),
       child: Text(
         label,
@@ -2443,6 +2383,7 @@ class _AuthGlyph extends StatelessWidget {
         isKey ? AppIcons.key : AppIcons.lock,
         size: 11.5,
         color: isKey ? t.teal.withValues(alpha: 0.85) : t.faintForeground,
+        preserveColor: true,
       ),
     );
   }

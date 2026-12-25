@@ -66,14 +66,12 @@ class _HostsPageState extends State<HostsPage> {
     final shell = Get.find<ShellController>();
     final t = context.tokens;
     final classic = AppStyle.isClassic(context);
-    final bordered = !AppStyle.isMiuix(context);
 
     return AppPage(
       title: 'hosts.title'.tr,
       large: true,
       titleTrailing: Obx(() {
         final active = sessions.activeCount;
-        final total = hosts.hosts.length;
         if (active > 0) {
           return _LiveHeaderPill(
             activeCount: active,
@@ -83,25 +81,7 @@ class _HostsPageState extends State<HostsPage> {
             },
           );
         }
-        if (total == 0) return const SizedBox.shrink();
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: t.well,
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            border: bordered ? Border.all(color: t.cardBorder) : null,
-          ),
-          child: Text(
-            '$total',
-            style: TextStyle(
-              fontFamily: 'JetBrains Mono',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: t.mutedForeground,
-              height: 1.15,
-            ),
-          ),
-        );
+        return const SizedBox.shrink();
       }),
       actions: [
         Obx(() {
@@ -165,7 +145,8 @@ class _HostsPageState extends State<HostsPage> {
                   prefix: AppIcon(
                     AppIcons.search,
                     size: 15,
-                    color: hasQuery ? t.primary : t.mutedForeground,
+                    color: hasQuery ? t.primary : t.faintForeground,
+                    preserveColor: true,
                   ),
                   suffix: hasQuery
                       ? GestureDetector(
@@ -185,6 +166,7 @@ class _HostsPageState extends State<HostsPage> {
                                 AppIcons.x,
                                 size: 11,
                                 color: t.mutedForeground,
+                                preserveColor: true,
                               ),
                             ),
                           ),
@@ -269,7 +251,12 @@ class _LiveHeaderPill extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2.5),
-              AppIcon(AppIcons.arrowUpRight, size: 11, color: t.teal),
+              AppIcon(
+                AppIcons.arrowUpRight,
+                size: 11,
+                color: t.teal,
+                preserveColor: true,
+              ),
             ],
           ),
         ),

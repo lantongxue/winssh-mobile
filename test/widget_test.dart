@@ -18,6 +18,7 @@ import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/floating_dock.dart';
 import 'package:winssh/ui/list_item.dart';
 import 'package:winssh/ui/style.dart';
+import 'package:winssh/ui/tokens.dart';
 import 'package:xterm/xterm.dart' hide TerminalController;
 
 /// 壳层与核心连接流程（§4.1 / §5.3 / §7.5）：
@@ -285,6 +286,13 @@ void main() {
       tester.getTopLeft(find.text('Default')).dy,
       moreOrLessEquals(pinnedY),
     );
+    // 吸顶组头外层必须使用不透明画布底色遮挡下方滚过的主机行，防止顶圆角露直角。
+    final pinnedHeaderBg = tester.widget<ColoredBox>(
+      find
+          .ancestor(of: find.text('Default'), matching: find.byType(ColoredBox))
+          .first,
+    );
+    expect(pinnedHeaderBg.color, AppTokens.classicLight.background);
 
     // 滚到第二组：首组组头随组滚出，第二组组头接管吸顶位置。
     await tester.drag(list, const Offset(0, -3000));
