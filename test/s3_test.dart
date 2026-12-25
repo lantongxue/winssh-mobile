@@ -786,7 +786,9 @@ void main() {
       await tester.tap(find.text('Add your first host'));
       await tester.pumpAndSettle();
 
-      // Switch to S3 Storage
+      // Open protocol dropdown and switch to S3 Storage
+      await tester.tap(find.text('SSH Host'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('S3 Storage'));
       await tester.pumpAndSettle();
 

@@ -403,7 +403,9 @@ void main() {
       await tester.tap(find.byTooltip('Add host'));
       await tester.pumpAndSettle();
 
-      // 切换到 EasyTier Mesh
+      // 打开协议下拉并切换到 EasyTier Mesh
+      await tester.tap(find.text('SSH Host'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('EasyTier Mesh'));
       await tester.pumpAndSettle();
 

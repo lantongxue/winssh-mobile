@@ -230,6 +230,14 @@ class AppListItem extends StatelessWidget {
           child: item,
         );
       }
+      item = ClipPath(
+        // MiuixBasicComponent 内部的 MiuixPressable 遮罩默认无圆角裁剪；
+        // 统一按 12dp 超椭圆裁剪，使悬停/按压态与选中态圆角保持一致。
+        clipper: const ShapeBorderClipper(
+          shape: MiuixSquircleBorder(cornerRadius: 12),
+        ),
+        child: item,
+      );
       if (onLongPress != null) {
         item = GestureDetector(
           behavior: HitTestBehavior.translucent,

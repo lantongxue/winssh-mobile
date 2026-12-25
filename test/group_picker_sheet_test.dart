@@ -1,16 +1,19 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:winssh/engine/api.dart';
 import 'package:winssh/engine/dart_engine.dart';
 import 'package:winssh/features/hosts/group_picker_sheet.dart';
+import 'package:winssh/features/hosts/host_edit_page.dart';
 import 'package:winssh/l10n/translations.dart';
 import 'package:winssh/state/hosts_controller.dart';
 import 'package:winssh/ui/field.dart';
 import 'package:winssh/ui/button.dart';
+import 'package:winssh/ui/icon_tile.dart';
 import 'package:winssh/ui/list_item.dart';
 import 'package:winssh/ui/style.dart';
 import 'package:winssh/ui/theme.dart';
@@ -246,5 +249,88 @@ void main() {
       Navigator.of(rootCtx, rootNavigator: true).pop();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Miuix 分组选择项统一按 12dp 超椭圆裁剪悬停/按压态', (tester) async {
+    setPhoneViewport(tester);
+    await engine.hosts.createGroup('生产环境');
+    await engine.hosts.createGroup('OSS');
+    await Get.find<HostsController>().load();
+
+    late BuildContext rootCtx;
+    await tester.pumpWidget(
+      buildHarness(style: VisualStyle.miuix, onContext: (c) => rootCtx = c),
+    );
+
+    showGroupPickerSheet(rootCtx, selectedGroupId: 1);
+    await tester.pumpAndSettle();
+
+    final items = find.byType(AppListItem);
+    expect(items, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final clipFinder = find.descendant(
+        of: items.at(i),
+        matching: find.byType(ClipPath),
+      );
+      expect(clipFinder, findsOneWidget);
+      final clip = tester.widget<ClipPath>(clipFinder);
+      final clipper = clip.clipper! as ShapeBorderClipper;
+      expect(clipper.shape, const MiuixSquircleBorder(cornerRadius: 12));
+    }
+  });
+
+  testWidgets('新建主机页使用协议下拉选择，并展示新版分组行（图标瓦片 + 主机数）', (
+    tester,
+  ) async {
+    setPhoneViewport(tester);
+    final prod = await engine.hosts.createGroup('生产环境');
+    await engine.hosts.create(
+      HostRow(
+        id: '',
+        groupId: prod.id,
+        name: 'api-01',
+        user: 'root',
+        hostname: '10.0.0.10',
+      ),
+    );
+    await Get.find<HostsController>().load();
+    Get.put(HostEditController());
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(393, 852)),
+        child: GetMaterialApp(
+          translations: AppTranslations(),
+          locale: const Locale('zh'),
+          fallbackLocale: const Locale('en'),
+          theme: buildAppTheme(Brightness.light, style: VisualStyle.miuix),
+          home: const HostEditPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 默认以单行下拉触发器呈现协议选择，不平铺 5 个按钮。
+    expect(find.text('连接类型'), findsOneWidget);
+    expect(find.text('SSH 主机'), findsOneWidget);
+    expect(find.text('WebDAV'), findsNothing);
+    expect(find.byType(AppIconTile), findsNWidgets(2));
+
+    // 打开协议下拉弹层并切换至 S3 存储。
+    await tester.tap(find.text('SSH 主机'));
+    await tester.pumpAndSettle();
+    expect(find.text('WebDAV'), findsOneWidget);
+    await tester.tap(find.text('S3 存储'));
+    await tester.pumpAndSettle();
+    expect(find.text('S3 存储'), findsOneWidget);
+    expect(find.text('SSH 主机'), findsNothing);
+
+    // 点按分组行打开「选择分组」，切换至「生产环境」后展示对应名称与主机数。
+    await tester.tap(find.text('Default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('生产环境'));
+    await tester.pumpAndSettle();
+    expect(find.text('生产环境'), findsOneWidget);
+    expect(find.text('1 台主机'), findsOneWidget);
   });
 }

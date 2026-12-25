@@ -9,6 +9,7 @@ import '../../state/hosts_controller.dart';
 import '../../ui/button.dart';
 import '../../ui/field.dart';
 import '../../ui/icon.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/sheet.dart';
@@ -27,8 +28,7 @@ Future<int?> showGroupPickerSheet(
   return showAppSheet<int>(
     context,
     title: 'edit.groupHint'.tr,
-    leadingIcon: AppIcons.folder,
-    leadingIconColor: t.coral,
+    leading: AppIconTile(icon: AppIcons.folderFill, color: t.coral),
     child: _GroupPickerBody(
       selectedGroupId: selectedGroupId,
       allowCreate: allowCreate,
@@ -237,32 +237,42 @@ class _GroupPickerBodyState extends State<_GroupPickerBody> {
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
                         itemCount: filtered.length,
-                        separatorBuilder: (_, _) => isMiuix
-                            ? const Padding(
-                                padding: EdgeInsets.only(left: 56, right: 16),
-                                child: MiuixHorizontalDivider(),
-                              )
-                            : style == VisualStyle.forui
-                            ? Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 52,
-                                  right: AppSpacing.lg,
-                                ),
-                                child: FDivider(
-                                  style: FDividerStyleDelta.delta(
-                                    color: t.dividerHairline,
-                                    padding: EdgeInsetsGeometryDelta.value(
-                                      EdgeInsets.zero,
+                        separatorBuilder: (_, index) {
+                          if (isMiuix) {
+                            final adjacentSelected =
+                                filtered[index].id == widget.selectedGroupId ||
+                                filtered[index + 1].id ==
+                                    widget.selectedGroupId;
+                            if (adjacentSelected) {
+                              return const SizedBox(height: 2);
+                            }
+                            return const Padding(
+                              padding: EdgeInsets.only(left: 56, right: 16),
+                              child: MiuixHorizontalDivider(),
+                            );
+                          }
+                          return style == VisualStyle.forui
+                              ? Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 56,
+                                    right: AppSpacing.lg,
+                                  ),
+                                  child: FDivider(
+                                    style: FDividerStyleDelta.delta(
+                                      color: t.dividerHairline,
+                                      padding: EdgeInsetsGeometryDelta.value(
+                                        EdgeInsets.zero,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              )
-                            : Divider(
-                                height: 1,
-                                indent: 52,
-                                endIndent: AppSpacing.lg,
-                                color: t.dividerHairline,
-                              ),
+                                )
+                              : Divider(
+                                  height: 1,
+                                  indent: 56,
+                                  endIndent: AppSpacing.lg,
+                                  color: t.dividerHairline,
+                                );
+                        },
                         itemBuilder: (context, index) {
                           final g = filtered[index];
                           final name = g.name.isEmpty
@@ -317,7 +327,12 @@ class _GroupedListSurface extends StatelessWidget {
       );
     }
     if (AppStyle.isMiuix(context)) {
-      return MiuixCard(child: child);
+      return ClipPath(
+        clipper: const ShapeBorderClipper(
+          shape: MiuixSquircleBorder(cornerRadius: 16),
+        ),
+        child: MiuixCard(child: child),
+      );
     }
     final t = context.tokens;
     return Material(
@@ -357,13 +372,18 @@ class _GroupRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final leading = AppIcon(
-      selected ? AppIcons.folderOpen : AppIcons.folder,
-      size: isClassic ? 18 : 20,
-      color: t.coral,
+    final leading = AppIconTile(
+      icon: AppIcons.folderFill,
+      color: selected ? t.primary : t.coral,
+      size: isClassic ? 30 : 32,
     );
     final trailing = selected
-        ? AppIcon(AppIcons.check, size: 17, color: t.primary)
+        ? AppIcon(
+            AppIcons.check,
+            size: 17,
+            color: t.primary,
+            preserveColor: true,
+          )
         : null;
 
     return AppListItem(

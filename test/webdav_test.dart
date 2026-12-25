@@ -908,7 +908,9 @@ void main() {
       await tester.tap(find.text('Add your first host'));
       await tester.pumpAndSettle();
 
-      // Switch to WebDAV
+      // Open protocol dropdown and switch to WebDAV
+      await tester.tap(find.text('SSH Host'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('WebDAV'));
       await tester.pumpAndSettle();
 
