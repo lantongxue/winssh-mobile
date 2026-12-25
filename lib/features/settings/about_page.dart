@@ -9,6 +9,7 @@ import '../../state/update_controller.dart';
 import '../../ui/badge.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icon.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
@@ -86,9 +87,8 @@ class AboutPage extends StatelessWidget {
               children: [
                 Obx(
                   () => AppListItem(
-                    leading: _AboutIcon(
-                      icon: AppIcons.refresh,
-                      bg: t.primaryContainer,
+                    leading: AppIconTile(
+                      icon: AppIcons.refreshFill,
                       color: t.primary,
                     ),
                     title: 'settings.autoCheckUpdates'.tr,
@@ -110,9 +110,8 @@ class AboutPage extends StatelessWidget {
                   );
 
                   return AppListItem(
-                    leading: _AboutIcon(
-                      icon: AppIcons.download,
-                      bg: t.skySoft,
+                    leading: AppIconTile(
+                      icon: AppIcons.downloadFill,
                       color: t.sky,
                     ),
                     title: 'settings.checkUpdates'.tr,
@@ -141,9 +140,8 @@ class AboutPage extends StatelessWidget {
           AppGroup(
             children: [
               AppListItem(
-                leading: _AboutIcon(
-                  icon: AppIcons.fileText,
-                  bg: t.primaryContainer,
+                leading: AppIconTile(
+                  icon: AppIcons.fileTextFill,
                   color: t.primary,
                 ),
                 title: 'about.licenses'.tr,
@@ -162,9 +160,8 @@ class AboutPage extends StatelessWidget {
                 ),
               ),
               AppListItem(
-                leading: _AboutIcon(
-                  icon: AppIcons.externalLink,
-                  bg: t.skySoft,
+                leading: AppIconTile(
+                  icon: AppIcons.externalLinkFill,
                   color: t.sky,
                 ),
                 title: 'about.feedback'.tr,
@@ -181,11 +178,7 @@ class AboutPage extends StatelessWidget {
                 },
               ),
               AppListItem(
-                leading: _AboutIcon(
-                  icon: AppIcons.link,
-                  bg: t.skySoft,
-                  color: t.sky,
-                ),
+                leading: AppIconTile(icon: AppIcons.linkFill, color: t.sky),
                 title: 'about.source'.tr,
                 subtitle: sourceUrl,
                 trailing: AppIcon(
@@ -197,9 +190,8 @@ class AboutPage extends StatelessWidget {
                 onLongPress: () => _copyLink(sourceUrl),
               ),
               AppListItem(
-                leading: _AboutIcon(
-                  icon: AppIcons.globe,
-                  bg: t.tealSoft,
+                leading: AppIconTile(
+                  icon: AppIcons.compassFill,
                   color: t.teal,
                 ),
                 title: 'about.website'.tr,
@@ -298,28 +290,6 @@ class AboutPage extends StatelessWidget {
       AppIcons.chevronRight,
       size: AppIconSize.sm,
       color: t.mutedForeground,
-    );
-  }
-}
-
-class _AboutIcon extends StatelessWidget {
-  const _AboutIcon({required this.icon, required this.bg, required this.color});
-
-  final String icon;
-  final Color bg;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 26,
-      height: 26,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(7.5),
-      ),
-      alignment: Alignment.center,
-      child: AppIcon(icon, size: 14, color: color),
     );
   }
 }

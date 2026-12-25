@@ -85,4 +85,34 @@ abstract final class AppIcons {
   static const String layers = 'layers';
   static const String cornerUpLeft = 'corner-up-left';
   static const String cloud = 'cloud';
+
+  // 主机/协议及设置项徽标实心字形（与 assets/icons/os/*.svg 面性体量统一）
+  static const String layersFill = 'layers-fill';
+  static const String hardDriveFill = 'hard-drive-fill';
+  static const String cloudFill = 'cloud-fill';
+  static const String folderFill = 'folder-fill';
+  static const String meshFill = 'mesh-fill';
+  static const String terminalFill = 'terminal-fill';
+  static const String displayFill = 'display-fill';
+  static const String remoteDesktopFill = 'remote-desktop-fill';
+  static const String serialFill = 'serial-fill';
+  static const String moonFill = 'moon-fill';
+  static const String paletteFill = 'palette-fill';
+  static const String bellFill = 'bell-fill';
+  static const String keepaliveFill = 'keepalive-fill';
+  static const String shieldCheckFill = 'shield-check-fill';
+  static const String keyFill = 'key-fill';
+  static const String infoFill = 'info-fill';
+  static const String gridFill = 'grid-fill';
+  static const String refreshFill = 'refresh-fill';
+  static const String downloadFill = 'download-fill';
+  static const String fileFill = 'file-fill';
+  static const String fileTextFill = 'file-text-fill';
+  static const String externalLinkFill = 'external-link-fill';
+  static const String linkFill = 'link-fill';
+  static const String compassFill = 'compass-fill';
+  static const String archiveFill = 'archive-fill';
+  static const String circleCheckFill = 'circle-check-fill';
+  static const String circleAlertFill = 'circle-alert-fill';
+  static const String triangleAlertFill = 'triangle-alert-fill';
 }

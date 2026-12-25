@@ -8,6 +8,7 @@ import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icon.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/sheet.dart';
 import '../../ui/tokens.dart';
@@ -29,7 +30,10 @@ Future<void> showUpdateSheet(
     await showAppSheet<void>(
       context,
       title: 'update.title'.tr,
-      leadingIcon: AppIcons.download,
+      leading: AppIconTile(
+        icon: AppIcons.downloadFill,
+        color: context.tokens.sky,
+      ),
       titleTrailing: AppBadge(
         label: 'v${update.version}',
         tone: AppBadgeTone.primary,
@@ -284,7 +288,7 @@ class _StatusCard extends StatelessWidget {
 
     if (state.phase == UpdatePhase.ready) {
       return _BannerRow(
-        icon: AppIcons.circleCheck,
+        icon: AppIcons.circleCheckFill,
         color: t.success,
         bg: t.success.withValues(alpha: t.isDark ? 0.14 : 0.10),
         text: 'update.ready'.tr,
@@ -318,7 +322,7 @@ class _StatusCard extends StatelessWidget {
 
     if (state.phase == UpdatePhase.failed) {
       return _BannerRow(
-        icon: AppIcons.circleAlert,
+        icon: AppIcons.circleAlertFill,
         color: t.destructive,
         bg: t.destructive.withValues(alpha: t.isDark ? 0.14 : 0.10),
         text: state.errorMessage ?? 'update.downloadFailed'.tr,
@@ -329,7 +333,7 @@ class _StatusCard extends StatelessWidget {
       final isInfo = manualReason == UpdateManualReason.iosPlatform;
       final accent = isInfo ? t.sky : t.warning;
       return _BannerRow(
-        icon: isInfo ? AppIcons.info : AppIcons.triangleAlert,
+        icon: isInfo ? AppIcons.infoFill : AppIcons.triangleAlertFill,
         color: accent,
         bg: accent.withValues(alpha: t.isDark ? 0.14 : 0.10),
         text: _manualReasonText(manualReason!),
@@ -379,7 +383,12 @@ class _BannerRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: AppIcon(icon, size: 15, color: color),
+            child: AppIcon(
+              icon,
+              size: 15,
+              color: color,
+              preserveColor: true,
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(

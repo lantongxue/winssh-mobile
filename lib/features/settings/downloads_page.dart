@@ -9,6 +9,7 @@ import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
 import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
@@ -216,10 +217,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
                 children: [
                   Row(
                     children: [
-                      AppIcon(
-                        AppIcons.hardDrive,
-                        size: AppIconSize.sm,
-                        color: t.mutedForeground,
+                      const AppIconTile(
+                        icon: AppIcons.hardDriveFill,
+                        neutral: true,
+                        size: 24,
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
@@ -333,15 +334,10 @@ class _DownloadsPageState extends State<DownloadsPage> {
                           value: c.selected.contains(f.path),
                           onChanged: (_) => c.toggleSelect(f.path),
                         )
-                      : Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: t.skySoft,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          alignment: Alignment.center,
-                          child: AppIcon(AppIcons.file, size: 15, color: t.sky),
+                      : AppIconTile(
+                          icon: AppIcons.fileFill,
+                          color: t.sky,
+                          size: 30,
                         ),
                   title: f.name,
                   subtitleWidget: Column(

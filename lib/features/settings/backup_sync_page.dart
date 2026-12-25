@@ -12,6 +12,7 @@ import '../../ui/feedback.dart';
 import '../../ui/field.dart';
 import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/menu.dart';
@@ -512,9 +513,10 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
           Row(
             children: [
               AppIcon(
-                failed ? AppIcons.circleAlert : AppIcons.circleCheck,
+                failed ? AppIcons.circleAlertFill : AppIcons.circleCheckFill,
                 size: AppIconSize.sm,
-                color: failed ? t.destructive : t.mutedForeground,
+                color: failed ? t.destructive : t.hostTileNeutral.fg,
+                preserveColor: true,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -706,7 +708,11 @@ class _BackupSyncPageState extends State<BackupSyncPage> {
           else
             for (final file in files)
               AppListItem(
-                leading: const AppIcon(AppIcons.archive),
+                leading: AppIconTile(
+                  icon: AppIcons.archiveFill,
+                  color: t.primary,
+                  size: 30,
+                ),
                 title: file.updatedAt ?? file.name,
                 subtitle: file.name,
                 trailing: Row(

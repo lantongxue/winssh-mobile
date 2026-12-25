@@ -678,7 +678,14 @@ class _RackGroupSectionState extends State<_RackGroupSection>
             hPad: hPad,
             background: widget.dense ? t.recessed : t.background,
             previewPlatforms: previewHosts
-                .map((h) => (h.platform, h.connectable, h.kind))
+                .map(
+                  (h) => (
+                    h.platform,
+                    h.connectable,
+                    h.kind,
+                    h.isS3 && h.s3Settings.bucket.trim().isEmpty,
+                  ),
+                )
                 .toList(growable: false),
             onTap: _handleToggle,
             onMenu: view.group.id == -1 ? null : _handleMenu,
@@ -795,7 +802,7 @@ class _RackHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double radius;
   final double hPad;
   final Color background;
-  final List<(String, bool, String)> previewPlatforms;
+  final List<(String, bool, String, bool)> previewPlatforms;
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
@@ -904,7 +911,7 @@ class _RackHeaderContent extends StatelessWidget {
   final bool expanded;
   final bool openBottom;
   final bool dense;
-  final List<(String, bool, String)> previewPlatforms;
+  final List<(String, bool, String, bool)> previewPlatforms;
   final VoidCallback onTap;
   final void Function(BuildContext)? onMenu;
 
@@ -1035,6 +1042,7 @@ class _RackHeaderContent extends StatelessWidget {
                     platform: previewPlatforms[i].$1,
                     connectable: previewPlatforms[i].$2,
                     kind: previewPlatforms[i].$3,
+                    s3RootMode: previewPlatforms[i].$4,
                   ),
                 ],
                 const SizedBox(width: 4),
@@ -1497,6 +1505,27 @@ class _FleetGridCardState extends State<_FleetGridCard> {
                                       ),
                                     ),
                                   ),
+                                ] else if (!host.isSupported) ...[
+                                  Text(
+                                    HostKind.fromStrOrDefault(host.kind).label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'JetBrains Mono',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: t.faintForeground,
+                                    ),
+                                  ),
+                                  if (host.tags.isNotEmpty) ...[
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: _TagMicroPill(
+                                        tag: host.tags.first,
+                                        query: widget.query,
+                                      ),
+                                    ),
+                                  ],
                                 ] else if (host.tags.isNotEmpty)
                                   Flexible(
                                     child: _TagMicroPill(
@@ -2247,7 +2276,16 @@ Widget _hostTileBody(
                           _TagMicroPill(tag: tag, query: query),
                         ],
                       if (!host.isSupported && showStatus) ...[
-                        const SizedBox(width: 5.5),
+                        if (showExtra) ...[
+                          const SizedBox(width: 5.5),
+                          _MicroBadge(
+                            label: HostKind.fromStrOrDefault(host.kind).label,
+                            fg: t.mutedForeground,
+                            bg: t.well,
+                            monospace: true,
+                          ),
+                        ],
+                        const SizedBox(width: 5),
                         _MicroBadge(
                           label: 'hosts.desktopOnly'.tr,
                           fg: t.faintForeground,

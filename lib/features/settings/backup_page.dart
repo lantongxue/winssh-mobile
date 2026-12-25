@@ -9,6 +9,7 @@ import '../../ui/badge.dart';
 import '../../ui/button.dart';
 import '../../ui/dialog.dart';
 import '../../ui/field.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/page.dart';
 import '../../ui/sheet.dart';
@@ -136,8 +137,7 @@ class _BackupPageState extends State<BackupPage> {
     final result = await showAppSheet<bool>(
       context,
       title: 'backup.restoreConfirmTitle'.tr,
-      leadingIcon: AppIcons.archive,
-      leadingIconColor: t.primary,
+      leading: AppIconTile(icon: AppIcons.archiveFill, color: t.primary),
       child: Builder(
         builder: (sheetCtx) => Column(
           mainAxisSize: MainAxisSize.min,

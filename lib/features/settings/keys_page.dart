@@ -7,8 +7,8 @@ import 'package:get/get.dart';
 import '../../engine/api.dart';
 import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
-import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/menu.dart';
@@ -140,19 +140,10 @@ class _KeysPageState extends State<KeysPage> {
                     for (final e in _entries)
                       Builder(
                         builder: (itemContext) => AppListItem(
-                          leading: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: t.coralSoft,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            alignment: Alignment.center,
-                            child: AppIcon(
-                              AppIcons.key,
-                              size: 15,
-                              color: t.coral,
-                            ),
+                          leading: AppIconTile(
+                            icon: AppIcons.keyFill,
+                            color: t.coral,
+                            size: 30,
                           ),
                           title: e.name,
                           subtitleWidget: Column(

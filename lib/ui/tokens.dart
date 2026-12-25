@@ -593,7 +593,18 @@ class AppTokens extends ThemeExtension<AppTokens> {
     } else {
       fg = primary;
     }
-    return (fg: fg, bg: fg.withValues(alpha: isDark ? 0.14 : 0.10));
+    return hostTileTone(fg);
+  }
+
+  /// 主机 / 协议徽标统一柔和底托配方（与 [osStyle] 同源：深色 14% / 浅色 10%，无描边）。
+  ({Color fg, Color bg}) hostTileTone(Color fg) =>
+      (fg: fg, bg: fg.withValues(alpha: isDark ? 0.14 : 0.10));
+
+  /// 桌面端只读协议（RDP / VNC / Telnet / Serial）中性石板徽标配色：
+  /// 与彩色 OS / 协议徽标保持同一柔和明度层级，同时清晰传达只读弱化语义。
+  ({Color fg, Color bg}) get hostTileNeutral {
+    final fg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    return hostTileTone(fg);
   }
 
   @override

@@ -4,8 +4,8 @@ import 'package:get/get.dart';
 import '../../engine/api.dart';
 import '../../ui/dialog.dart';
 import '../../ui/feedback.dart';
-import '../../ui/icon.dart';
 import '../../ui/icon_button.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/list_item.dart';
 import '../../ui/page.dart';
@@ -74,19 +74,10 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                   children: [
                     for (final e in _entries)
                       AppListItem(
-                        leading: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: t.tealSoft,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          alignment: Alignment.center,
-                          child: AppIcon(
-                            AppIcons.shieldCheck,
-                            size: 15,
-                            color: t.teal,
-                          ),
+                        leading: AppIconTile(
+                          icon: AppIcons.shieldCheckFill,
+                          color: t.teal,
+                          size: 30,
                         ),
                         title: '${e.hostname}:${e.port}',
                         subtitleWidget: Column(

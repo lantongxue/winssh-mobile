@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../ui/field.dart';
 import '../../ui/icon.dart';
+import '../../ui/icon_tile.dart';
 import '../../ui/icons.dart';
 import '../../ui/sheet.dart';
 import '../../ui/terminal_schemes.dart';
@@ -22,10 +23,11 @@ Future<void> showTerminalSchemeSheet(
   required String followLabel,
   required ValueChanged<String> onSelected,
 }) {
+  final t = context.tokens;
   return showAppSheet(
     context,
     title: 'scheme.title'.tr,
-    leadingIcon: AppIcons.palette,
+    leading: AppIconTile(icon: AppIcons.paletteFill, color: t.teal),
     child: _SchemePicker(
       selected: selected,
       followLabel: followLabel,
@@ -272,7 +274,12 @@ class _SchemeTile extends StatelessWidget {
                 ),
                 if (selected) ...[
                   const SizedBox(width: 8),
-                  AppIcon(AppIcons.check, size: 16, color: t.primary),
+                  AppIcon(
+                    AppIcons.check,
+                    size: 16,
+                    color: t.primary,
+                    preserveColor: true,
+                  ),
                 ],
               ],
             ),

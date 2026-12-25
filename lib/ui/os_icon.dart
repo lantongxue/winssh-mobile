@@ -26,13 +26,136 @@ String? normalizeOsPlatform(String raw) {
   return null;
 }
 
+/// 主机 / 协议徽标的统一视觉描述：
+/// 所有类型共用同一套「无描边柔和语义底托 + 同色面性（实心）字形」设计语言，
+/// 确保 OS 品牌标（SVG）与协议标（Cupertino 实心字形）在同一列中体量、色彩、边界一致。
+final class _HostTileVisual {
+  const _HostTileVisual({
+    required this.fg,
+    required this.bg,
+    this.osAssetKey,
+    this.iconName,
+  });
+
+  final Color fg;
+  final Color bg;
+  final String? osAssetKey;
+  final String? iconName;
+
+  static _HostTileVisual resolve(
+    AppTokens t, {
+    required String kind,
+    required String platform,
+    required bool connectable,
+    required bool live,
+    bool s3RootMode = false,
+  }) {
+    final parsedKind = HostKind.fromStrOrDefault(kind);
+    switch (parsedKind) {
+      case HostKind.easyTier:
+        final tone = t.hostTileTone(live ? t.teal : t.sky);
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.meshFill,
+        );
+      case HostKind.s3:
+        final tone = t.hostTileTone(t.warning);
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: s3RootMode ? AppIcons.layersFill : AppIcons.hardDriveFill,
+        );
+      case HostKind.webdav:
+        final tone = t.hostTileTone(t.teal);
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.cloudFill,
+        );
+      case HostKind.ftp:
+        final tone = t.hostTileTone(t.teal);
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.folderFill,
+        );
+      case HostKind.rdp:
+        final tone = t.hostTileNeutral;
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.displayFill,
+        );
+      case HostKind.vnc:
+        final tone = t.hostTileNeutral;
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.remoteDesktopFill,
+        );
+      case HostKind.telnet:
+        final tone = t.hostTileNeutral;
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.terminalFill,
+        );
+      case HostKind.serial:
+        final tone = t.hostTileNeutral;
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.serialFill,
+        );
+      case HostKind.ssh:
+      case HostKind.sftp:
+        final osKey = connectable ? normalizeOsPlatform(platform) : null;
+        if (osKey != null) {
+          final palette = t.osStyle(osKey);
+          return _HostTileVisual(
+            fg: palette.fg,
+            bg: palette.bg,
+            osAssetKey: osKey,
+          );
+        }
+        final tone = t.hostTileTone(live ? t.teal : t.primary);
+        return _HostTileVisual(
+          fg: tone.fg,
+          bg: tone.bg,
+          iconName: AppIcons.terminalFill,
+        );
+    }
+  }
+
+  Widget buildGlyph({required double svgSize, required double iconSize}) {
+    final key = osAssetKey;
+    if (key != null) {
+      return SvgPicture.asset(
+        'assets/icons/os/$key.svg',
+        width: svgSize,
+        height: svgSize,
+        colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+      );
+    }
+    return AppIcon(
+      iconName ?? AppIcons.terminalFill,
+      size: iconSize,
+      color: fg,
+      preserveColor: true,
+    );
+  }
+}
+
 /// V3 主机 OS / 协议徽标瓦片：
-/// - SSH/SFTP 且有已知平台：渲染 `assets/icons/os/*.svg` + 克制 OS 语义底色；
-/// - SSH/SFTP 无平台信息：渲染精密终端图标（在线着 teal / 空闲着 primary）；
-/// - S3 对象存储：渲染琥珀色立方体（固定桶）/ 层叠（根模式全部桶）图标；
-/// - EasyTier 组网：渲染天蓝/青绿地球图标；
-/// - 桌面端只读协议（RDP / VNC 等）：渲染等宽缩写铭牌；
-/// - 存在活跃会话时叠加柔和 teal 光环与右下角在线圆点。
+/// 统一「无描边柔和语义底托 + 同色面性实心图标」视觉语言；
+/// - SSH/SFTP 且有已知平台：渲染 `assets/icons/os/*.svg` + OS 语义底色；
+/// - SSH/SFTP 无平台信息：渲染实心终端图标（在线着 teal / 空闲着 primary）；
+/// - S3 对象存储：渲染琥珀色实心立方体（固定桶）/ 实心层叠（根模式全部桶）；
+/// - EasyTier 组网：渲染天蓝/青绿实心网状节点图标；
+/// - WebDAV / FTP：渲染青绿实心云盘 / 实心文件夹图标；
+/// - 桌面端只读协议（RDP / VNC / Telnet / Serial）：渲染中性石板色实心协议图标；
+/// - 存在活跃会话时统一叠加柔和 teal 光环与右下角在线圆点。
 class OsPlatformTile extends StatelessWidget {
   const OsPlatformTile({
     super.key,
@@ -56,120 +179,29 @@ class OsPlatformTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final parsedKind = HostKind.fromStrOrDefault(kind);
-    final isEasyTier = parsedKind == HostKind.easyTier;
-    final isS3 = parsedKind == HostKind.s3;
-    final isWebdav = parsedKind == HostKind.webdav;
-    final isFtp = parsedKind == HostKind.ftp;
-    final osKey = connectable ? normalizeOsPlatform(platform) : null;
-    final iconSize = (size * 0.48).clamp(13.0, 20.0);
-
-    final BoxDecoration deco;
-    final Widget inner;
-
-    if (isEasyTier) {
-      final accent = live ? t.teal : t.sky;
-      deco = BoxDecoration(
-        color: accent.withValues(alpha: t.isDark ? 0.16 : 0.11),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: live ? t.tealRing : accent.withValues(alpha: 0.28),
-          width: live ? 1.4 : 1.0,
-        ),
-      );
-      inner = AppIcon(AppIcons.globe, size: iconSize, color: accent);
-    } else if (isS3) {
-      deco = BoxDecoration(
-        color: t.warningSoft,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: t.warning.withValues(alpha: t.isDark ? 0.30 : 0.26),
-        ),
-      );
-      inner = AppIcon(
-        s3RootMode ? AppIcons.layers : AppIcons.hardDrive,
-        size: iconSize,
-        color: t.warning,
-      );
-    } else if (isWebdav) {
-      deco = BoxDecoration(
-        color: t.tealSoft,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: live
-              ? t.tealRing
-              : t.teal.withValues(alpha: t.isDark ? 0.30 : 0.26),
-          width: live ? 1.4 : 1.0,
-        ),
-      );
-      inner = AppIcon(AppIcons.cloud, size: iconSize, color: t.teal);
-    } else if (isFtp) {
-      deco = BoxDecoration(
-        color: t.tealSoft,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: live
-              ? t.tealRing
-              : t.teal.withValues(alpha: t.isDark ? 0.30 : 0.26),
-          width: live ? 1.4 : 1.0,
-        ),
-      );
-      inner = AppIcon(AppIcons.folder, size: iconSize, color: t.teal);
-    } else if (!connectable) {
-      deco = BoxDecoration(
-        color: t.well,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: t.cardBorder),
-      );
-      inner = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            _kindTileLabel(kind),
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: 'JetBrains Mono',
-              fontSize: size <= 32 ? 9 : 10,
-              fontWeight: FontWeight.w700,
-              color: t.mutedForeground,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ),
-      );
-    } else if (osKey != null) {
-      final palette = t.osStyle(osKey);
-      deco = BoxDecoration(
-        color: palette.bg,
-        borderRadius: BorderRadius.circular(radius),
-        border: live ? Border.all(color: t.tealRing, width: 1.4) : null,
-      );
-      inner = SvgPicture.asset(
-        'assets/icons/os/$osKey.svg',
-        width: iconSize,
-        height: iconSize,
-        colorFilter: ColorFilter.mode(palette.fg, BlendMode.srcIn),
-      );
-    } else {
-      final accent = live ? t.teal : t.primary;
-      deco = BoxDecoration(
-        color: accent.withValues(alpha: t.isDark ? 0.16 : 0.11),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: live ? t.tealRing : accent.withValues(alpha: 0.24),
-          width: live ? 1.4 : 1.0,
-        ),
-      );
-      inner = AppIcon(AppIcons.terminal, size: iconSize, color: accent);
-    }
+    final visual = _HostTileVisual.resolve(
+      t,
+      kind: kind,
+      platform: platform,
+      connectable: connectable,
+      live: live,
+      s3RootMode: s3RootMode,
+    );
+    // OS SVG 占满 24×24 viewBox，Cupertino 字体字形带少量内边距；
+    // 略微校准光学尺寸使两类面性字形视觉大小一致。
+    final svgSize = (size * 0.47).clamp(13.0, 19.0);
+    final iconSize = (size * 0.51).clamp(14.0, 21.0);
 
     final tile = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: deco,
-      child: inner,
+      decoration: BoxDecoration(
+        color: visual.bg,
+        borderRadius: BorderRadius.circular(radius),
+        border: live ? Border.all(color: t.tealRing, width: 1.4) : null,
+      ),
+      child: visual.buildGlyph(svgSize: svgSize, iconSize: iconSize),
     );
 
     if (!live) return tile;
@@ -194,21 +226,6 @@ class OsPlatformTile extends StatelessWidget {
       ],
     );
   }
-
-  static String _kindTileLabel(String raw) {
-    return switch (HostKind.fromStrOrDefault(raw)) {
-      HostKind.ssh => 'SSH',
-      HostKind.sftp => 'SFTP',
-      HostKind.ftp => 'FTP',
-      HostKind.s3 => 'S3',
-      HostKind.webdav => 'DAV',
-      HostKind.vnc => 'VNC',
-      HostKind.rdp => 'RDP',
-      HostKind.telnet => 'TEL',
-      HostKind.serial => 'SER',
-      HostKind.easyTier => 'ET',
-    };
-  }
 }
 
 /// 折叠态机架摘要栏右侧的微型 OS / 协议预览图标（18×18）。
@@ -218,96 +235,34 @@ class OsPlatformMiniDot extends StatelessWidget {
     required this.platform,
     required this.connectable,
     this.kind = 'ssh',
+    this.s3RootMode = false,
   });
 
   final String platform;
   final bool connectable;
   final String kind;
+  final bool s3RootMode;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final parsedKind = HostKind.fromStrOrDefault(kind);
-    if (parsedKind == HostKind.s3) {
-      return Container(
-        width: 18,
-        height: 18,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.warningSoft,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: AppIcon(AppIcons.hardDrive, size: 10, color: t.warning),
-      );
-    }
-    if (parsedKind == HostKind.webdav) {
-      return Container(
-        width: 18,
-        height: 18,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.tealSoft,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: AppIcon(AppIcons.cloud, size: 10, color: t.teal),
-      );
-    }
-    if (parsedKind == HostKind.ftp) {
-      return Container(
-        width: 18,
-        height: 18,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.tealSoft,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: AppIcon(AppIcons.folder, size: 10, color: t.teal),
-      );
-    }
-    if (parsedKind == HostKind.easyTier) {
-      return Container(
-        width: 18,
-        height: 18,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: t.skySoft,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: AppIcon(AppIcons.globe, size: 10, color: t.sky),
-      );
-    }
-    final osKey = connectable ? normalizeOsPlatform(platform) : null;
-    if (osKey != null) {
-      final palette = t.osStyle(osKey);
-      return Container(
-        width: 18,
-        height: 18,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: palette.bg,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: SvgPicture.asset(
-          'assets/icons/os/$osKey.svg',
-          width: 10,
-          height: 10,
-          colorFilter: ColorFilter.mode(palette.fg, BlendMode.srcIn),
-        ),
-      );
-    }
+    final visual = _HostTileVisual.resolve(
+      t,
+      kind: kind,
+      platform: platform,
+      connectable: connectable,
+      live: false,
+      s3RootMode: s3RootMode,
+    );
     return Container(
       width: 18,
       height: 18,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: connectable ? t.primaryContainer : t.well,
+        color: visual.bg,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: AppIcon(
-        connectable ? AppIcons.terminal : AppIcons.laptop,
-        size: 10,
-        color: connectable ? t.primary : t.mutedForeground,
-      ),
+      child: visual.buildGlyph(svgSize: 10, iconSize: 11),
     );
   }
 }
